@@ -172,7 +172,7 @@ function resolveSafeStaticPath(rootDir, urlPathname) {
   const normalized = decoded.replace(/\\/g, '/');
   const cleanPath = normalized === '/' ? '/index.html' : normalized;
   const segments = cleanPath.split('/').filter(Boolean);
-  if (segments.some(seg => seg.startsWith('.') || seg === '..' || ['node_modules', 'server.js', 'package.json', 'vercel.json'].includes(seg.toLowerCase()))) {
+  if (segments.some(seg => seg.startsWith('.') || seg === '..' || ['node_modules', 'server', 'api', 'server.js', 'package.json', 'package-lock.json', 'vercel.json'].includes(seg.toLowerCase()))) {
     return { blocked: true };
   }
   const resolvedRoot = path.resolve(rootDir);
@@ -235,7 +235,7 @@ function createRateLimiter(rateOpts) {
   };
 }
 
-/* `hosted`: berjalan sebagai fungsi di hosting (lihat api/ai/[action].js); berkas statis dilayani hostingnya */
+/* `hosted`: berjalan sebagai fungsi di hosting (lihat api/ai/[action].mjs); berkas statis dilayani hostingnya */
 function createRequestHandler(options) {
   const opts = options || {};
   const rootDir = path.resolve(opts.rootDir || __dirname);
@@ -245,6 +245,7 @@ function createRequestHandler(options) {
   const checkRateLimit = createRateLimiter(opts.rateLimit);
   const logFn = opts.logFn;
   const hosted = Boolean(opts.hosted);
+  const authorize = opts.authorize;
   let reqSeq = 0;
 
   const getKeys = () => ({
@@ -296,6 +297,9 @@ function createRequestHandler(options) {
             { 'Retry-After': String(rl.retryAfterSec) }
           );
         }
+        /* mode server: hanya akun yang sudah masuk, dan jatahnya dihitung di database */
+        const refusal = authorize ? await authorize(req) : null;
+        if (refusal) return sendError(res, refusal.status, refusal.code, refusal.message, refusal.headers);
       }
 
       if (req.method === 'POST' && pathname === '/api/ai/scan-nota') {
@@ -533,8 +537,25 @@ function createRequestHandler(options) {
   };
 }
 
+/* Tanpa DATABASE_URL: aplikasi lokal dengan IndexedDB. Dengan DATABASE_URL: akun dan buku lewat /api/app/*. */
 function createAppServer(options) {
-  return http.createServer(createRequestHandler(options));
+  const opts = options || {};
+  const fileEnv = loadEnvFile(path.join(path.resolve(opts.rootDir || __dirname), '.env'));
+  const env = { ...fileEnv, ...(opts.env || process.env) };
+  let loading = null;
+  const appApi = () => (loading ||= import('./server/app-api.mjs').then(({ createAppApi }) => createAppApi({ env, pool: opts.pool })));
+  const serverMode = Boolean(opts.pool || env.DATABASE_URL);
+  const handle = createRequestHandler({ ...opts, ...(serverMode ? { authorize: async req => (await appApi()).authorizeAi(req) } : {}) });
+  return http.createServer(async (req, res) => {
+    if (!String(req.url).startsWith('/api/app/')) return handle(req, res);
+    if (!serverMode) return sendJson(res, 200, { ok: true, mode: 'lokal' });
+    try {
+      return (await appApi()).handle(req, res);
+    } catch (error) {
+      console.error('Mode server gagal dimuat:', error.code || error.name);
+      return sendError(res, 503, 'SERVER_NOT_READY', 'Mode server belum siap. Jalankan npm install dulu.');
+    }
+  });
 }
 
 if (require.main === module) {
@@ -552,4 +573,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createAppServer, createRequestHandler, loadEnvFile, resolveSafeStaticPath };
+module.exports = { createAppServer, createRequestHandler, sendJson, sendError, isSameSiteOrigin, clientAddress, loadEnvFile, resolveSafeStaticPath };

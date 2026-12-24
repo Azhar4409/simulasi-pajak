@@ -7,8 +7,7 @@
 #masuk .btn{min-height:46px;justify-content:center}
 #masuk .galat{color:var(--red);font-weight:600}
 #masuk .galat:empty{display:none}
-#masuk details{font-size:14px;color:var(--mute)}
-#masuk summary{cursor:pointer}
-#masuk code{overflow-wrap:anywhere}
+#masuk .lihat{display:flex;align-items:center;gap:8px;font-weight:400}
+#masuk .lihat input{width:18px;min-height:18px;height:18px}
 /* nama akun sudah ada di menu samping */
 @media(min-width:900px) and (max-width:1500px){.top .me span{display:none}}

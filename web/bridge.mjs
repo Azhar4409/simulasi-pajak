@@ -1,6 +1,6 @@
-/* Penghubung tampilan (web/app.js) dengan core: login, hak akses, IndexedDB, dan AI.
-   Tampilan membaca/menulis secara sinkron lewat CoreLS; di sini disalin ke IndexedDB secara berurutan. */
-import { createLocalCore } from '../src/core/core.mjs';
+/* Penghubung tampilan (web/app.js) dengan core: login, hak akses, penyimpanan, dan AI.
+   Tampilan membaca/menulis secara sinkron lewat CoreLS; di sini disalin secara berurutan ke core:
+   IndexedDB (../src/core/core.mjs) saat lokal, atau server (server-core.mjs) bila server memakai database. */
 import { roleHasPermission } from '../src/core/permissions.mjs';
 import { DEMO_COMPANY_ID, DEMO_COMPANY_NAME } from '../src/core/web-book.mjs';
 
@@ -13,34 +13,54 @@ const roleName = role => ROLE_NAMES[role] || role;
 const denied = message => Object.assign(new Error(message), { izin: true });
 const isSessionError = error => /^(UNAUTHENTICATED|NOT_AUTHENTICATED|SESSION|AUTH_REQUIRED)/.test(error.code || '');
 
-function showLogin(core, message = '') {
+const passwordField = (name, label, complete) => `<label>${label}<input name="${name}" type="password" autocomplete="${complete}" required></label>`;
+
+/* satu kartu di atas aplikasi; `submit` mengembalikan akun bila berhasil masuk */
+function askForm(html, message, submit) {
   const box = document.createElement('div');
   box.id = 'masuk';
-  box.innerHTML = `<form class="card" novalidate><h1>Masuk</h1><p class="hint">Pembukuan Pajak. Menu dan hak akses mengikuti peran akun.</p>
-    <label>Nama pengguna<input name="u" autocomplete="username" autocapitalize="none" required></label>
-    <label>Kata sandi<input name="p" type="password" autocomplete="current-password" required></label>
-    <p class="galat" role="alert"></p><button class="btn" type="submit">Masuk</button>
-    <details><summary>Akun demo</summary><p style="margin-top:8px">Kata sandi semua akun: <code>Demo123!</code><br><code>direktur</code>, <code>admin</code>, <code>manager.finance</code>, <code>staff.finance</code>, <code>pihak.lain</code></p></details></form>`;
+  box.innerHTML = `<form class="card" novalidate>${html}
+    <label class="lihat"><input type="checkbox"> Tampilkan kata sandi</label>
+    <p class="galat" role="alert"></p><button class="btn" type="submit">Masuk</button></form>`;
   document.body.appendChild(box);
   document.getElementById('app').inert = true;
   const form = box.querySelector('form'), error = box.querySelector('.galat'), button = box.querySelector('button');
+  const secrets = [...form.querySelectorAll('[type=password]')];
+  form.querySelector('.lihat input').addEventListener('change', event => { for (const input of secrets) input.type = event.target.checked ? 'text' : 'password'; });
   error.textContent = message;
-  form.elements.u.focus();
+  form.querySelector('input').focus();
   return new Promise(resolve => form.addEventListener('submit', async event => {
     event.preventDefault();
     button.disabled = true;
     error.textContent = '';
     try {
-      const user = await core.auth.login(form.elements.u.value, form.elements.p.value);
+      const result = await submit(form.elements);
       box.remove();
       document.getElementById('app').inert = false;
-      resolve(user);
+      resolve(result);
     } catch (failure) {
       error.textContent = failure.message;
       button.disabled = false;
-      form.elements.p.select();
+      secrets[0].select();
     }
   }));
+}
+
+async function showLogin(core) {
+  let temporary = '';
+  const user = await askForm(`<h1>Masuk</h1><p class="hint">Pembukuan Pajak. Menu dan hak akses mengikuti peran akun.</p>
+    <label>Nama pengguna<input name="u" autocomplete="username" autocapitalize="none" required></label>${passwordField('p', 'Kata sandi', 'current-password')}`, '',
+  async fields => {
+    temporary = fields.p.value;
+    return core.auth.login(fields.u.value, temporary);
+  });
+  if (user) return user;
+  return askForm(`<h1>Ganti kata sandi</h1><p class="hint">Kata sandi Anda masih sementara. Buat yang baru, minimal 10 karakter.</p>
+    ${passwordField('baru', 'Kata sandi baru', 'new-password')}${passwordField('ulang', 'Ulangi kata sandi baru', 'new-password')}`, '',
+  async fields => {
+    if (fields.baru.value !== fields.ulang.value) throw new Error('Kedua kata sandi baru tidak sama.');
+    return core.auth.changePassword(temporary, fields.baru.value);
+  });
 }
 
 function createStorage(core, user, companies) {
@@ -55,7 +75,7 @@ function createStorage(core, user, companies) {
   }
   const known = companies.map(company => company.id);
   const stored = localStorage.getItem(activeKey);
-  const active = known.includes(stored) ? stored : DEMO_COMPANY_ID;
+  const active = known.includes(stored) ? stored : (core.server && known.find(id => id !== DEMO_COMPANY_ID)) || DEMO_COMPANY_ID;
   for (const company of companies) {
     const json = saved.get(company.id).json;
     if (!json && company.id === DEMO_COMPANY_ID) continue; /* data contoh dibuat oleh tampilan */
@@ -187,7 +207,18 @@ function createStorage(core, user, companies) {
     aturAkses: (id, userId, allowed) => core.webBook.setAccess(id, userId, allowed),
     cadangan: async () => { await chain; return core.exportBackup(); },
     async pulihkan(text) { await chain; await core.importBackup(JSON.parse(text)); reload(); },
-    async keluar() { await chain; core.auth.logout(); reload(); }
+    async keluar() {
+      await chain;
+      try { await core.auth.logout(); } catch (error) { return notify(`Belum keluar. ${error.message}`); }
+      reload();
+    },
+    /* hanya ada di mode server */
+    server: core.server ? {
+      akun: core.accounts, riwayat: core.history,
+      gantiSandi: (lama, baru) => core.auth.changePassword(lama, baru),
+      pindahkan: async text => { await chain; return core.migrate(text); },
+      muatUlang: reload
+    } : null
   };
 }
 
@@ -252,8 +283,26 @@ function createAi() {
   };
 }
 
+const NOT_READY = {
+  database: 'Database server belum dipasang. Isi DATABASE_URL di pengaturan hosting.',
+  tabel: 'Tabel database belum dibuat. Jalankan node tools/siapkan-server.mjs.',
+  akun: 'Belum ada akun. Jalankan node tools/siapkan-server.mjs untuk membuat akun pertama.',
+  koneksi: 'Database belum bisa dihubungi. Coba lagi sebentar.'
+};
+async function openCore() {
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  let status = null;
+  try { status = await (await fetch('api/app/status')).json(); } catch { /* server statis biasa */ }
+  if (status && status.mode === 'server') {
+    if (!status.siap) throw new Error(NOT_READY[status.kurang] || NOT_READY.koneksi);
+    return (await import('./server-core.mjs')).createServerCore();
+  }
+  if (!local) throw new Error('Server tidak bisa dihubungi. Coba muat ulang halaman.');
+  return (await import('../src/core/core.mjs')).createLocalCore({ sessionStorage: window.sessionStorage });
+}
+
 async function start() {
-  const core = await createLocalCore({ sessionStorage: window.sessionStorage });
+  const core = await openCore();
   const user = (await core.auth.getCurrentUser()) || await showLogin(core);
   window.CoreLS = createStorage(core, user, await core.webBook.list());
   window.CoreAI = createAi();

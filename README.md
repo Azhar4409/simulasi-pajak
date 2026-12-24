@@ -4,44 +4,64 @@ Simulasi pembukuan dan pajak untuk usaha di Indonesia: jurnal, laporan keuangan,
 
 Hasil hitungannya perkiraan. Periksa lagi sebelum dipakai melapor pajak.
 
-## Menjalankan di komputer sendiri
+## Dua cara menjalankan
 
-Butuh Node.js 22 atau lebih baru. Tidak ada paket yang perlu dipasang.
+| | Lokal | Server |
+|---|---|---|
+| Aktif bila | `DATABASE_URL` tidak diisi | `DATABASE_URL` diisi |
+| Data | IndexedDB di browser | PostgreSQL |
+| Akun | Akun simulasi di browser | Akun server, kata sandi bcrypt, sesi di cookie HttpOnly |
+| Untuk | Belajar dan mencoba sendiri | Beberapa pengguna dan perusahaan |
+
+Di Vercel, aplikasi selalu memakai mode server. Tanpa database, aplikasi tidak bisa dibuka.
+
+### Lokal
+
+Butuh Node.js 22 atau lebih baru.
 
 ```bash
 node server.js
 ```
 
-Buka http://127.0.0.1:3000. Akun demo: `direktur` dengan sandi `Demo123!`.
+Buka http://127.0.0.1:3000. Untuk scan nota dan asisten AI, salin `.env.example` menjadi `.env`, lalu isi `GEMINI_API_KEY`. Jangan mengunggah `.env`.
 
-Untuk memakai scan nota dan asisten AI, salin `.env.example` menjadi `.env`, lalu isi `GEMINI_API_KEY`. Jangan mengunggah `.env`.
+Akun simulasi lokal dibuat di `src/core/seed.mjs`. Akun itu hanya berlaku di browser sendiri dan tidak ikut ke hosting.
 
-## Data dan keamanan
+### Server
 
-- Pembukuan disimpan di IndexedDB pada browser masing-masing. Data tidak tersinkron antarperangkat atau antarpengguna, dan hilang bila data browser dihapus. Unduh cadangan secara rutin.
-- Login dan hak akses diperiksa di browser. Aplikasi ini belum siap menjadi sistem banyak pengguna.
-- Alamat yang diunggah ke internet bisa dibuka siapa saja, dan akun demonya tertulis di kode.
+```bash
+npm install
+node tools/siapkan-server.mjs   # membuat tabel dan akun Direktur pertama
+```
+
+Alat ini menanyakan alamat database dan kata sandi tanpa menampilkannya. Akun lain ditambah dari Pengaturan di aplikasi.
+
+Untuk memindahkan data lokal: di aplikasi lokal buka Pengaturan, unduh cadangan lengkap, lalu di aplikasi server buka Pengaturan dan pilih file itu di "Pindahkan dari aplikasi lokal". Isi di server dibandingkan dengan file, dan data lokal tidak berubah.
+
+## Deploy ke Vercel
+
+1. Impor repo ini di Vercel dengan preset "Other". Perintah build dan folder hasil sudah ada di `vercel.json`.
+2. Isi variabel di Settings, Environment Variables. Jangan menaruhnya di repo.
+3. Jalankan `node tools/siapkan-server.mjs` sekali untuk database tersebut.
+
+| Variabel | Perlu? | Kegunaan |
+|---|---|---|
+| `DATABASE_URL` | Ya | Alamat PostgreSQL. Pakai alamat "pooled" bila penyedianya punya |
+| `GEMINI_API_KEY` | Untuk AI | Kunci Gemini, hanya dibaca server |
+| `GEMINI_MODEL` | Tidak | Model Gemini |
+| `OPENROUTER_API_KEY` | Tidak | Penyedia cadangan; mati bila kosong |
+| `OPENROUTER_VISION_MODEL` | Tidak | Model OpenRouter |
+| `AI_DAILY_LIMIT` | Tidak | Batas permintaan AI per hari untuk semua akun, bawaan 300 |
+
+Pakai database terpisah untuk Preview dan Production.
 
 ## Tes dan build
 
 ```bash
-npm test            # semua tes
+npm test            # semua tes; tes server memakai PGlite, jadi tidak perlu memasang PostgreSQL
 npm run build:ui    # membuat ulang index.html dan web/ dari berkas desain
 npm run build       # menyalin berkas aplikasi ke public/ untuk hosting
 ```
-
-## Deploy ke Vercel
-
-Pengaturannya ada di `vercel.json`: halaman statis dari `public/`, dan AI sebagai fungsi di `api/ai/[action].js`. Isi variabel berikut di Vercel (Settings, Environment Variables), jangan di repo:
-
-| Variabel | Perlu? | Kegunaan |
-|---|---|---|
-| `GEMINI_API_KEY` | Untuk fitur AI | Kunci Gemini, hanya dibaca server |
-| `GEMINI_MODEL` | Tidak | Model Gemini |
-| `OPENROUTER_API_KEY` | Tidak | Penyedia cadangan |
-| `OPENROUTER_VISION_MODEL` | Tidak | Model OpenRouter |
-
-`/api/ai/*` tidak memakai login server. Batasi pemakaian kuncinya di Google AI Studio sebelum dipasang.
 
 ## Dokumentasi
 

@@ -1,10 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": "",
   "buildCommand": "node tools/build-public.mjs",
   "outputDirectory": "public",
-  "functions": { "api/ai/[action].js": { "maxDuration": 90 } },
+  "functions": { "api/ai/*.mjs": { "maxDuration": 90 }, "api/app/*.mjs": { "maxDuration": 30 } },
   "headers": [
     {
       "source": "/(.*)",

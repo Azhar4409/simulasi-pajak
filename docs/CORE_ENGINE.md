@@ -61,3 +61,22 @@ Penjagaan pajak di `web-book.mjs`:
 Tahun buku (`web/tahun-buku.js`): data tahunan tahun kedua dan seterusnya disimpan di `book.tahunBuku[tahun]`. Saldo awalnya selalu dihitung dari saldo akhir tahun sebelumnya dan tidak pernah disimpan. Izinnya diperiksa per tahun, sama dengan data tahun pertama.
 
 Mesin akuntansi tampilan ini berasal dari file desain. Aturan dan tarif pajaknya dari `tax.js`, sama dengan `index-lama.html`. `engine.js` dan `pajak.js` hanya melayani `index-lama.html`, kecuali daftar aturan di `pajak.js` yang disalin saat build. Transaksi tampilan lama tidak dipindahkan otomatis.
+
+## Mode server (PostgreSQL)
+
+Aktif bila `DATABASE_URL` diisi, dan selalu di hosting. Aturan bisnis tidak ditulis dua kali: `src/core/core-api.mjs` dan `src/core/web-book.mjs` dijalankan dengan penyimpanan dan akun yang berbeda.
+
+| Berkas | Isi |
+|---|---|
+| `server/schema.sql` | Tabel di skema `akpajak`. Aman dijalankan berulang |
+| `server/pg-store.mjs` | Penyimpanan PostgreSQL dengan bentuk yang sama seperti `LocalDataStore` |
+| `server/accounts.mjs` | Kata sandi bcrypt, sesi, pembatas percobaan |
+| `server/app-api.mjs` | `/api/app/*`: sesi, izin, transaksi database, riwayat, pemindahan |
+| `web/server-core.mjs` | Pasangannya di browser |
+
+- Satu buku per perusahaan disimpan utuh di `books.book`. Jurnal dan laporan tetap dihitung dari transaksi oleh mesin yang ada, jadi tidak disimpan terpisah.
+- Setiap simpan berjalan dalam satu transaksi database, mengunci perusahaannya, dan membandingkan `rev`. Yang kalah cepat mendapat `WEB_BOOK_CONFLICT`.
+- Peran dan akses dibaca ulang dari database di setiap permintaan. Izin dihitung dari selisih isi buku, sama seperti di lokal.
+- Server memeriksa izin, kunci periode, dan urutan status, tetapi tidak menghitung ulang jurnal.
+- Menghapus perusahaan hanya menyembunyikannya. Pemulihan cadangan menyimpan salinan isi sebelumnya di `book_copies`.
+- Data contoh tetap di IndexedDB browser dan ditolak server.

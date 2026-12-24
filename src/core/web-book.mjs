@@ -438,12 +438,13 @@ function profileOf(setup) {
 }
 
 function conflict() {
-  const error = new Error('Data perusahaan ini baru saja diubah di tab lain. Halaman dimuat ulang supaya tidak saling menimpa.');
+  const error = new Error('Data perusahaan ini baru saja diubah di tab lain atau oleh pengguna lain. Halaman dimuat ulang supaya tidak saling menimpa.');
   error.code = 'WEB_BOOK_CONFLICT';
   return error;
 }
 
-export function createWebBookApi({ store, auth, companies, clock = () => Date.now() }) {
+/* `demo: false` di server: data contoh tidak dibagi antar pengguna, jadi tidak disimpan di sana */
+export function createWebBookApi({ store, auth, companies, demo = true, clock = () => Date.now() }) {
   const now = () => new Date(clock()).toISOString();
   const dateOf = time => { const d = new Date(time); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(part => String(part).padStart(2, '0')).join('-'); };
   const read = companyId => store.get(STORES.entities, webBookId(companyId));
@@ -483,7 +484,7 @@ export function createWebBookApi({ store, auth, companies, clock = () => Date.no
 
   return Object.freeze({
     list: async () => {
-      await ensureDemo(await auth.assertPermission('company:read'));
+      if (demo) await ensureDemo(await auth.assertPermission('company:read'));
       const user = await auth.assertPermission('company:read');
       const allowed = new Set(user.companyIds || []);
       const books = new Map((await store.list(STORES.entities, { entityType: WEB_BOOK_TYPE })).map(row => [row.companyId, row]));
@@ -516,6 +517,7 @@ export function createWebBookApi({ store, auth, companies, clock = () => Date.no
     },
     create: async (companyId, book) => {
       validateBook(book);
+      if (!demo && companyId === DEMO_COMPANY_ID) throw new TypeError('Data contoh tidak disimpan di server.');
       const user = await auth.assertPermission('company:create');
       if ((book.docs.length || book.drafts.length)) await auth.assertPermission('data:restore');
       await companies.create({
