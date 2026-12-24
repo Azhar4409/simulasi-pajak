@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="id" data-core-auth="required">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f2a5c">
+<meta name="referrer" content="no-referrer">
+<title>Simulasi Pembukuan Pajak</title>
+<meta name="claude:search" content="Simulasi aplikasi pembukuan dan pajak Coretax: input transaksi, jurnal otomatis, laporan keuangan, faktur, SPT Masa PPN, PPh, uji pajak dan ekualisasi untuk sektor dagang, manufaktur dan jasa.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script>if(typeof MutationObserver!=='undefined'){new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const t=c.closest('table');c.dataset.l=t&&t.rows[0]&&t.rows[0].cells[i]?t.rows[0].cells[i].textContent:''}}).observe(document,{childList:true,subtree:true})}</script>
+</head>
+<body>
+<div id="app" class="app"><div style="grid-column:1/-1;min-height:100vh;display:grid;place-items:center;padding:24px"><div class="card" style="max-width:360px;width:100%;text-align:center;margin:0"><b style="display:block;font-size:16px;margin-bottom:4px">Pembukuan Pajak</b><span style="color:var(--mute);font-size:14px">Memuat aplikasi…</span></div></div></div>
+<script src="data.js"></script>
+<script src="tax.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+<script src="excel.js"></script>
+<script src="ai.js"></script>
+<script src="akun.js"></script>
+<script src="pajak.js"></script>
+<script src="main.js"></script>
+<script type="module" src="src/core/browser-entry.mjs"></script>
+</body>
+</html>

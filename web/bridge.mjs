@@ -1,0 +1,280 @@
+/* Penghubung tampilan (web/app.js) dengan core: login, hak akses, IndexedDB, dan AI.
+   Tampilan membaca/menulis secara sinkron lewat CoreLS; di sini disalin ke IndexedDB secara berurutan. */
+import { createLocalCore } from '../src/core/core.mjs';
+import { roleHasPermission } from '../src/core/permissions.mjs';
+import { DEMO_COMPANY_ID, DEMO_COMPANY_NAME } from '../src/core/web-book.mjs';
+
+const KEY = 'sim-web-akpajak-v1', RKEY = `${KEY}_perusahaan`, slotKey = id => `${KEY}__${id}`;
+const ROLE_NAMES = {
+  DIREKTUR: 'Direktur', ADMIN: 'Admin', MANAGER_FINANCE: 'Manager Finance', STAFF_FINANCE: 'Staff Finance', PIHAK_LAIN: 'Pihak lain'
+};
+const USER_ROLES = new Set(['STAFF_FINANCE', 'PIHAK_LAIN']);
+const roleName = role => ROLE_NAMES[role] || role;
+const denied = message => Object.assign(new Error(message), { izin: true });
+const isSessionError = error => /^(UNAUTHENTICATED|NOT_AUTHENTICATED|SESSION|AUTH_REQUIRED)/.test(error.code || '');
+
+function showLogin(core, message = '') {
+  const box = document.createElement('div');
+  box.id = 'masuk';
+  box.innerHTML = `<form class="card" novalidate><h1>Masuk</h1><p class="hint">Pembukuan Pajak. Menu dan hak akses mengikuti peran akun.</p>
+    <label>Nama pengguna<input name="u" autocomplete="username" autocapitalize="none" required></label>
+    <label>Kata sandi<input name="p" type="password" autocomplete="current-password" required></label>
+    <p class="galat" role="alert"></p><button class="btn" type="submit">Masuk</button>
+    <details><summary>Akun demo</summary><p style="margin-top:8px">Kata sandi semua akun: <code>Demo123!</code><br><code>direktur</code>, <code>admin</code>, <code>manager.finance</code>, <code>staff.finance</code>, <code>pihak.lain</code></p></details></form>`;
+  document.body.appendChild(box);
+  document.getElementById('app').inert = true;
+  const form = box.querySelector('form'), error = box.querySelector('.galat'), button = box.querySelector('button');
+  error.textContent = message;
+  form.elements.u.focus();
+  return new Promise(resolve => form.addEventListener('submit', async event => {
+    event.preventDefault();
+    button.disabled = true;
+    error.textContent = '';
+    try {
+      const user = await core.auth.login(form.elements.u.value, form.elements.p.value);
+      box.remove();
+      document.getElementById('app').inert = false;
+      resolve(user);
+    } catch (failure) {
+      error.textContent = failure.message;
+      button.disabled = false;
+      form.elements.p.select();
+    }
+  }));
+}
+
+function createStorage(core, user, companies) {
+  const memory = new Map(), saved = new Map(), legacy = new Map();
+  const activeKey = `pembukuan-web-aktif:${user.id}`;
+  let waiting = new Map(), chain = Promise.resolve(), busy = 0, leaving = false;
+  const can = permission => roleHasPermission(user.role, permission);
+
+  for (const company of companies) {
+    legacy.set(company.id, company.legacyTransactions);
+    saved.set(company.id, { rev: company.rev, json: company.book ? JSON.stringify(company.book) : null });
+  }
+  const known = companies.map(company => company.id);
+  const stored = localStorage.getItem(activeKey);
+  const active = known.includes(stored) ? stored : DEMO_COMPANY_ID;
+  for (const company of companies) {
+    const json = saved.get(company.id).json;
+    if (!json && company.id === DEMO_COMPANY_ID) continue; /* data contoh dibuat oleh tampilan */
+    memory.set(company.id === active ? KEY : slotKey(company.id), json || JSON.stringify({
+      pid: company.id, __baru: { nama: company.nama, npwp: company.npwp, bentuk: company.bentuk || 'CV', pkp: company.pkp }
+    }));
+  }
+  memory.set(RKEY, JSON.stringify({
+    aktif: active, sesi: 'coba',
+    daftar: companies.map(({ id, nama, book }) => ({
+      id, nama: id === DEMO_COMPANY_ID ? DEMO_COMPANY_NAME : nama, user: (book && book.user) || '', kons: (book && book.kons) || ''
+    }))
+  }));
+
+  /* tahun buku: tanggal tetap selama halaman terbuka, jadi pindah tahun atau pindah dari data contoh = muat ulang */
+  const yearKey = id => `pembukuan-web-tahun:${user.id}:${id}`;
+  const datesFor = (id, book) => window.TahunBuku.tanggal({
+    contoh: id === DEMO_COMPANY_ID, pilih: localStorage.getItem(yearKey(id)),
+    pertama: book && book.setup && book.v ? window.TahunBuku.awal(book) : new Date().getFullYear()
+  });
+  window.TAHUN = datesFor(active, JSON.parse(memory.get(KEY) || 'null'));
+  const flushAndReload = async message => {
+    if (leaving) return;
+    leaving = true;
+    sessionStorage.setItem('pembukuan-web-pesan', message);
+    document.getElementById('app').inert = true;
+    while (busy) await chain;
+    location.reload();
+  };
+
+  const reload = () => { leaving = true; location.reload(); };
+  const notify = message => { if (window.__ui) window.__ui.toast(message); };
+  const reject = (id, error) => {
+    console.warn('Perubahan ditolak:', error.message);
+    waiting.delete(id);
+    if (isSessionError(error)) return reload();
+    const last = saved.get(id);
+    if (error.code === 'WEB_BOOK_CONFLICT' || !last || !last.json || !window.SIM) {
+      alert(error.message);
+      return reload();
+    }
+    const registry = JSON.parse(memory.get(RKEY));
+    if (registry.aktif === id) {
+      memory.set(KEY, last.json);
+      window.SIM.PRS.ulang();
+      window.__ui.rerender();
+    } else memory.set(slotKey(id), last.json);
+    const message = error.code === 'PERMISSION_DENIED' ? `Peran ${roleName(user.role)} tidak punya izin untuk perubahan ini.` : error.message;
+    setTimeout(() => notify(`Tidak disimpan. ${message}`), 0);
+  };
+  const enqueue = task => {
+    busy++;
+    chain = chain.then(task).catch(error => {
+      if (isSessionError(error)) return reload();
+      alert(error.message);
+      reload();
+    }).finally(() => { busy--; });
+    return chain;
+  };
+  const schedule = (id, json) => {
+    const last = saved.get(id);
+    if (json.includes('"__baru"') || (last && last.json === json && !waiting.has(id))) return;
+    if (!last && !can('company:create')) throw denied(`Peran ${roleName(user.role)} tidak boleh membuat perusahaan baru.`);
+    const queued = waiting.has(id);
+    waiting.set(id, json);
+    if (queued) return;
+    enqueue(async () => {
+      const text = waiting.get(id);
+      waiting.delete(id);
+      if (text === undefined) return;
+      const current = saved.get(id);
+      try {
+        const rev = current ? await core.webBook.save(id, JSON.parse(text), current.rev) : await core.webBook.create(id, JSON.parse(text));
+        saved.set(id, { rev, json: text });
+      } catch (error) { reject(id, error); }
+    });
+  };
+
+  window.addEventListener('beforeunload', event => { if (busy && !leaving) event.preventDefault(); });
+
+  return {
+    akun: { id: user.id, nama: user.displayName || user.username, label: roleName(user.role), peran: USER_ROLES.has(user.role) ? 'user' : 'kons' },
+    namaPeran: roleName,
+    boleh: can,
+    harus(permission) { if (!can(permission)) throw denied(`Peran ${roleName(user.role)} tidak punya izin untuk ini.`); },
+    get: key => (memory.has(key) ? memory.get(key) : null),
+    set(key, value) {
+      if (key === RKEY) {
+        memory.set(key, value);
+        localStorage.setItem(activeKey, JSON.parse(value).aktif);
+        return;
+      }
+      schedule(key === KEY ? JSON.parse(value).pid : key.slice(KEY.length + 2), value);
+      memory.set(key, value);
+    },
+    del: key => memory.delete(key),
+    /* dipanggil setiap kali isi buku diganti; ditunda supaya penyimpanan yang sedang berjalan selesai dulu */
+    cekTahun() {
+      setTimeout(() => {
+        const book = window.TahunBuku.bakukan(window.SIM.S), next = datesFor(book.pid, book);
+        if (['Y', 'POS', 'pertama'].every(key => next[key] === window.TAHUN[key])) return;
+        flushAndReload(`Sekarang membuka ${book.setup.nama}, tahun buku ${next.Y}`);
+      }, 0);
+    },
+    gantiTahun(year) {
+      if (year === window.TAHUN.Y) return;
+      localStorage.setItem(yearKey(window.SIM.S.pid), String(year));
+      flushAndReload(`Sekarang membuka tahun buku ${year}`);
+    },
+    tolak: reject,
+    hapus(id) {
+      waiting.delete(id);
+      return enqueue(async () => {
+        if (!saved.has(id)) return;
+        if (id === DEMO_COMPANY_ID) {
+          await core.webBook.resetDemo();
+          saved.set(id, { rev: 0, json: null });
+        } else {
+          await core.deleteCompany(id);
+          saved.delete(id);
+        }
+      });
+    },
+    lama: id => legacy.get(id) || 0,
+    /* riwayat ditulis core saat menyimpan, jadi ditunggu sampai simpanan terakhir selesai */
+    riwayatPajak: async id => { await chain; return core.webBook.taxHistory(id); },
+    revisi: id => `${(saved.get(id) || {}).rev || 0}|${waiting.has(id)}`,
+    pengguna: id => core.webBook.users(id),
+    aturAkses: (id, userId, allowed) => core.webBook.setAccess(id, userId, allowed),
+    cadangan: async () => { await chain; return core.exportBackup(); },
+    async pulihkan(text) { await chain; await core.importBackup(JSON.parse(text)); reload(); },
+    async keluar() { await chain; core.auth.logout(); reload(); }
+  };
+}
+
+/* ---------- AI: memakai ai.js + server.js yang sudah ada ---------- */
+async function toDataUrl(blob) {
+  const bitmap = await createImageBitmap(blob);
+  const scale = Math.min(1, 1800 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.85);
+}
+
+export function scanToForm(result) {
+  const purchase = result.jenis === 'Pembelian Barang';
+  const { subtotal = 0, discount = 0, ppn = 0 } = result.financial || {};
+  /* PPN di luar harga hanya bila subtotal - diskon + PPN lebih dekat ke total */
+  const exclusive = ppn > 0 && subtotal > 0 &&
+    Math.abs(subtotal - discount + ppn - result.total) < Math.abs(subtotal - discount - result.total);
+  const clean = /^Tidak ditemukan anomali/i.test(result.anomaly || '');
+  return {
+    jenis: purchase ? 'Pembelian' : 'Biaya', mitra: result.lawan, npwp: result.npwp, tanggal: result.tgl, no_nota: result.no,
+    no_faktur: '', termasuk_ppn: ppn > 0 && !exclusive, cara: result.lunas === false ? 'Kredit' : 'Bank',
+    lines: (result.items || []).filter(item => item.name || item.total_price).map(item => ({
+      nama: item.name, qty: item.quantity || 1, harga: Math.round((item.total_price / (item.quantity || 1)) * 100) / 100 || item.unit_price, ppn: ppn > 0
+    })),
+    dpp: exclusive ? subtotal - discount : result.total, ppn, total: result.total,
+    akun_biaya: purchase ? '' : String(result.kat || '').split(' ')[0], pph: '', tarif_pph: 0,
+    deskripsi: result.memo, yakin: result.yakin, ragu: clean ? [] : [result.anomaly]
+  };
+}
+
+function createAi() {
+  const ai = window.AIMod;
+  const detecting = ai.detectBackend();
+  return {
+    siap: () => ai.isReady(),
+    scan: async () => {
+      await detecting;
+      if (!ai.isReady()) return null;
+      return {
+        json: async (prompt, { images }) => {
+          const setup = window.SIM.S.setup;
+          return scanToForm(await ai.scanNota({
+            dataUrl: await toDataUrl(images[0]), fileName: 'nota.jpg', year: window.SIM.Y,
+            categories: { 'Pembelian Barang': ['Barang dagangan'], Biaya: window.__AK_BIAYA.map(row => row[1]) },
+            companyContext: { nama: setup.nama, sektor: 'dagang', pkp: setup.pkp !== false }
+          }));
+        }
+      };
+    },
+    tanya: async (systemPrompt, history, rules) => {
+      while (history.length && history[0].role !== 'user') history.shift();
+      const answer = await ai.askTax({ systemPrompt, history });
+      const check = ai.verifyTaxAssistantResponse(answer.text, rules);
+      const source = `${answer.usedProvider === 'openrouter' ? 'OpenRouter' : 'Gemini'}`;
+      const status = check.unverifiedCitations.length ? `Perlu dicek: ${check.unverifiedCitations.join(', ')} tidak ada di koleksi aturan`
+        : check.needsReview ? 'Perlu dicek manual' : `Rujukan cocok dengan koleksi aturan nomor ${check.verifiedIds.join(', ')}`;
+      return { t: answer.text, k: `${source} · ${status}` };
+    }
+  };
+}
+
+async function start() {
+  const core = await createLocalCore({ sessionStorage: window.sessionStorage });
+  const user = (await core.auth.getCurrentUser()) || await showLogin(core);
+  window.CoreLS = createStorage(core, user, await core.webBook.list());
+  window.CoreAI = createAi();
+  const session = core.auth.getSession();
+  if (session) setTimeout(() => window.CoreLS.keluar(), Math.max(0, session.expiresAt - Date.now()));
+  await new Promise((resolve, fail) => {
+    const script = document.createElement('script');
+    script.src = 'web/app.js';
+    script.onload = resolve;
+    script.onerror = () => fail(new Error('web/app.js tidak termuat. Jalankan node tools/build-ui.mjs.'));
+    document.body.appendChild(script);
+  });
+  const message = sessionStorage.getItem('pembukuan-web-pesan');
+  sessionStorage.removeItem('pembukuan-web-pesan');
+  if (message && window.__ui) window.__ui.toast(message);
+}
+
+if (typeof document !== 'undefined') {
+  start().catch(error => {
+    console.error(error);
+    const view = document.getElementById('view');
+    view.textContent = `Aplikasi gagal dibuka: ${error.message}`;
+  });
+}

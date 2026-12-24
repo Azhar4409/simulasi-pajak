@@ -1,0 +1,40 @@
+# kunci dan pengaturan lokal
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.vercel/
+
+# hasil build dan paket
+node_modules/
+public/
+
+# data dan cadangan pengguna
+*.xlsx
+*.xls
+*.csv
+*.db
+*.sqlite*
+*.bak
+*cadangan*
+*backup*.json
+*.zip
+
+# dokumen kerja, tidak diunggah ke repo publik
+*.pdf
+*.drawio
+/*_REPORT.md
+/*_AUDIT.md
+/*_BASELINE.md
+/Simulasi web akuntansi dan pajak.html
+/Simulasi web akuntansi dan pajak (2).html
+
+# berkas sementara
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.claude/

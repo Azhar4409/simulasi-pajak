@@ -1,0 +1,364 @@
+/* Membangun tampilan aplikasi dari satu file HTML desain.
+   Pakai:  node tools/build-ui.mjs ["nama file desain.html"]
+   Hasil:  index.html, web/app.js, web/style.css (jangan diedit manual, ubah desainnya atau tambalan di bawah) */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { yearText } from './teks-tahun.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SOURCE = process.argv[2] || 'Simulasi web akuntansi dan pajak (2) (1).html';
+const html = fs.readFileSync(path.resolve(ROOT, SOURCE), 'utf8').replace(/\r\n/g, '\n');
+
+function between(text, start, end, from = 0) {
+  const a = text.indexOf(start, from);
+  const b = text.indexOf(end, a + start.length);
+  if (a < 0 || b < 0) throw new Error(`Bagian tidak ditemukan: ${start}`);
+  return { text: text.slice(a + start.length, b), start: a, end: b + end.length };
+}
+
+const css = between(html, '<style>', '</style>').text;
+const labels = between(html, '<script>new MutationObserver', '</script>').text;
+const bodyAt = html.indexOf('<body>') + '<body>'.length;
+const script = between(html, '<script>', '</script>', bodyAt);
+const shell = html.slice(bodyAt, script.start);
+
+/* [keterangan, teks lama, teks baru]: teks lama wajib ada tepat satu kali */
+const PATCHES = [
+  ['penyimpanan ke core', 'const LS=(()=>{const M={};', 'const LS=window.CoreLS||(()=>{const M={};'],
+  ['perusahaan baru dari profil core', 'const o=JSON.parse(LS.get(k));if(o&&o.v===1&&o.docs)return migrasiCoa(o)',
+    'const o=JSON.parse(LS.get(k));if(o&&o.__baru){const s=emptyTotal();Object.assign(s.setup,o.__baru);s.pid=o.pid;return s}if(o&&o.v===1&&o.docs)return migrasiCoa(o)'],
+  ['tolak simpan tanpa izin', 'return true}catch(e){gagalSimpan();return false}}', 'return true}catch(e){if(e&&e.izin)CoreLS.tolak(S.pid,e);else gagalSimpan();return false}}'],
+  ['peran dari akun', "peran:()=>regBaca().peran==='kons'?'kons':'user'", 'peran:()=>CoreLS.akun.peran'],
+  ['nama dari akun', "sebagai(){return this.peran()==='user'?S.user||'User':S.kons||'Konsultan'}", 'sebagai(){return CoreLS.akun.nama}'],
+  ['izin tambah perusahaan', 'tambah(nama,isi,user,kons){', "tambah(nama,isi,user,kons){CoreLS.harus('company:create');"],
+  ['izin hapus perusahaan', 'hapus(id){if(id===S.pid)', "hapus(id){CoreLS.harus(id==='contoh'?'transaction:reject':'company:delete');if(id===S.pid)"],
+  ['hapus perusahaan di core', 'r.daftar=r.daftar.filter(p=>p.id!==id);regTulis(r)}', 'r.daftar=r.daftar.filter(p=>p.id!==id);regTulis(r);CoreLS.hapus(id)}'],
+  ['peran di riwayat', 'u:PRS.sebagai(),a,d}', 'u:PRS.sebagai(),p:PRS.peran(),a,d}'],
+  ['pembuat transaksi', "x.src=x.src||'Form';x.by='Anda';", "x.src=x.src||'Form';x.by=SIM.PRS.sebagai();"],
+  ['pekerjaan user', "S.log.filter(l=>l.u===(S.user||'User')||(l.u==='Anda'))", "S.log.filter(l=>l.p?l.p==='user':l.u===(S.user||'User')||l.u==='Anda')"],
+  ['tanpa ganti peran', "const tukarPeran=P.kunci()?'':", "const tukarPeran=window.CoreLS?'':"],
+  ['akun di menu samping', "const k=P.kunci();\n if(k)s.outerHTML=`<div class=\"akun\"><span>${esc(P.sebagai())}<small>${k.peran==='user'?'User':'Konsultan'}</small>",
+    "const k=CoreLS.akun;\n if(k)s.outerHTML=`<div class=\"akun\"><span>${esc(k.nama)}<small>${esc(k.label)}</small>"],
+  ['keluar lewat core', 'const keluar=()=>{', 'const keluar=()=>{if(window.CoreLS){CoreLS.keluar();return}'],
+  ['peran terkunci pada akun', "window.__gantiPeran=v=>{if(P.kunci()){toast('Keluar dulu untuk masuk dengan akun lain');return}",
+    "window.__gantiPeran=v=>{if(window.CoreLS){toast('Peran mengikuti akun. Keluar dulu untuk masuk dengan akun lain');return}"],
+  ['tombol versi konsultan', "if(P.kunci())V.querySelectorAll('[data-pu=\"kons\"]'+(SS().pid==='contoh'?'':',[data-sim=\"seed\"]'))", "V.querySelectorAll('[data-pu=\"kons\"]')"],
+  ['batas lampiran', '.length+add<4.6e6', '.length+add<25e6'],
+  ['scan lewat ai.js', "sampleFn=window.claude&&await window.claude.use('sample')", 'sampleFn=await window.CoreAI.scan()'],
+  ['teks scan 1', 'Claude sedang membaca nota…\';', 'AI sedang membaca nota…\';'],
+  ['teks scan 2', '<p>Claude sedang membaca nota…</p>', '<p>AI sedang membaca nota…</p>'],
+  ['teks scan 3', 'Foto dibaca oleh Claude:', 'Foto dibaca oleh AI:'],
+  ['teks scan 4', 'Baca otomatis hanya tersedia saat artifact dibuka di Claude. Di sini foto', 'Baca otomatis belum aktif: jalankan server.js dan isi kunci AI di .env. Sementara itu foto'],
+  ['teks scan 5', 'Baca ulang dengan Claude', 'Baca ulang dengan AI'],
+  ['teks scan 6', "'Claude membaca isi nota dan mengisi form'", "'AI membaca isi nota dan mengisi form'"],
+  ['teks scan 7', 'dibaca Claude, yakin', 'dibaca AI, yakin'],
+  ['pesan gagal scan', "'Nota belum bisa dibaca otomatis; isi manual.'}", "'Nota belum bisa dibaca otomatis; isi manual.'+(err&&err.message?' ('+err.message+')':'')}"],
+  ['layar yang sudah tersambung', "pengingat:1,asisten:1,pengaturan:1,coa:0", 'pengingat:1,coa:0'],
+  ['kode akun aplikasi sendiri tidak ditebak ulang', " const n=String(name).toLowerCase();const kl=KLS[String(code).trim()[0]];",
+    " const n=String(name).toLowerCase();{const k=String(code).trim(),r=!COA[k]&&COA_INDUK_NAMA(k);if(COA[k]&&COA[k][0].trim().toLowerCase()===n.trim())return {a:k,c:99,why:'Kode dan nama sama dengan akun aplikasi'};if(r&&r.trim().toLowerCase()===n.trim())return {a:'',c:0,why:'Akun '+k+' ada di COA Coretax tetapi belum dipakai perusahaan ini. Tambahkan lewat COA, atau pilih akun lain'}}const kl=KLS[String(code).trim()[0]];"],
+  ['akses nama COA induk', 'const SIM={Y,POS,', "window.COA_INDUK_NAMA=k=>{const r=COA_INDUK.find(z=>z[0]===k);return r?r[1]:''};\nconst SIM={Y,POS,"],
+  ['jurnal bukan mutasi bank', "window.__upSalah=(rows,fname)=>{", "window.__upSalah=(rows,fname)=>{if(rows.slice(0,15).some(r=>{const h=r.map(c=>String(c??'').trim().toLowerCase());return h.some(c=>/^(kode|no\\.?) ?akun/.test(c))&&h.some(c=>/^deb[ie]t/.test(c))&&h.some(c=>/^(kredit|credit)/.test(c))}))return fname+' berisi jurnal, bukan daftar transaksi. '+(SIM.PRS.peran()==='user'?'Minta konsultan mengunggahnya di menu Upload GL / TB.':'Unggah di menu Upload GL / TB (cara input nomor 5).');"],
+  /* ----- pajak: aturan dari tax.js, pembacaan jurnal dari web/pajak-inti.js ----- */
+  ['tarif PPN dari tax.js 1', "const ppnRate=(tgl,mewah)=>tgl<'2022-04-01'?0.10:tgl<'2025-01-01'?0.11:mewah?0.12:0.11;",
+    "const ppnBawaan=(tgl,mewah)=>PajakInti.ppn(tgl,mewah)||{tarif:10,frac:1};\nconst ppnRate=(tgl,mewah)=>{const P=ppnBawaan(tgl,mewah);return Math.round(P.tarif*P.frac*1e4)/1e6};"],
+  ['tarif PPN dari tax.js 2', "const tarif=+x.tarifM||(t<'2022-04-01'?10:t<'2025-01-01'?11:12);", "const B0=ppnBawaan(t,!!(l&&l.mewah));const tarif=+x.tarifM||B0.tarif;"],
+  ['tarif PPN dari tax.js 3', "/100:(tarif===12&&t>='2025-01-01'&&!(l&&l.mewah)?11/12:1);", "/100:(tarif===B0.tarif?B0.frac:1);"],
+  ['tarif PPh dari tax.js', "const TARIF=k=>/^28-403/.test(k)?10:/^24-10[123]/.test(k)?15:2;", "const TARIF=(k,t)=>PajakInti.tarifKop(k,t)??(/^28-403/.test(k)?10:/^24-10[123]/.test(k)?15:2);"],
+  ['tarif PPh per tanggal', 'return {kop,jenis,tarif:TARIF(kop)}}', 'return {kop,jenis,tarif:TARIF(kop,x.tgl)}}'],
+  ['jurnal bebas dibaca mesin pajak', "if(x.sub==='Jurnal universal'&&window.__taxUni)window.__taxUni(x,T,m,npkp);",
+    "if(x.sub==='Jurnal universal'&&window.__taxUni)window.__taxUni(x,T,m,npkp);\n  PajakInti.tambahRekap(x,T,m,npkp);"],
+  ['PPN masukan tidak dipindahkan dua kali', "const t=D(m,lastDay(m));if(t<=POS&&T0.ppnM[m])ds.push(",
+    "const t=D(m,lastDay(m)),sdh=PajakInti.sudahKompensasi(ds,m);T0.ppnM[m]=sdh?Math.max(0,T0.ppnM[m]-sdh):T0.ppnM[m];if(t<=POS&&T0.ppnM[m])ds.push("],
+  ['setoran dari jurnal bebas', "nilai:x.total,ntpn:x.ntpn||''})));", "nilai:x.total,ntpn:x.ntpn||''})).concat(PajakInti.setoranJurnal(docs)));"],
+  ['nama bukti potong', "x.pphJ==='PPh 23'?'BPPU (PPh 23)':'BPPU (PPh 4(2))'", "x.pphJ==='PPh 26'?'BPNR (PPh 26)':'BPPU ('+x.pphJ+')'"],
+  ['nomor bukti potong tidak dikarang', "no:D(m+1,18)<=POS?(x.pphJ==='PPh 21'", "no:x.nbp?x.nbp:S.pid!=='contoh'?'(belum terbit)':D(m+1,18)<=POS?(x.pphJ==='PPh 21'"],
+  ['bukti potong bunga tidak dikarang', "no:'BCA'+pad(m)+'2026'+(7000+m),tgl:x.tgl,masa:m,mitra:'Bank BCA'", "no:S.pid==='contoh'?'BCA'+pad(m)+'2026'+(7000+m):x.nbp||'(menunggu bupot)',tgl:x.tgl,masa:m,mitra:S.pid==='contoh'?'Bank BCA':an(rekDoc(x)).slice(8)"],
+  ['bukti potong dari jurnal', " docs.filter(x=>x.bunga).forEach(x=>{const m=mon(x.tgl);if(D(m+1,20)>POS)return;bp.push(", " bp.push(...PajakInti.bupotJurnal(docs));\n docs.filter(x=>x.bunga).forEach(x=>{const m=mon(x.tgl);if(D(m+1,20)>POS)return;bp.push("],
+  ['masa yang wajib lapor', 'const KMK=0.0105;', `const KMK=0.0105;
+/* kewajiban lapor mengikuti keadaan perusahaan: PKP (dan sejak kapan), serta ada tidaknya objek PPh di masa itu */
+const masaBuku=m=>{const t=S.setup.saTgl;return !(t&&t>'2025-12-31'&&D(m,lastDay(m))<=t)};
+const ppnWajib=m=>S.setup.pkp!==false&&masaBuku(m)&&!(S.setup.pkpTgl&&S.setup.pkpTgl>D(m,lastDay(m)));
+const adaObjek=(j,m)=>j==='SPT Masa PPN'?ppnWajib(m):masaBuku(m)&&(/21/.test(j)?['bruto21','pph21']:['dpp23','pph23','dpp42','pph42','dpp22','pph22','dpp26','pph26']).some(k=>TX[k][m])||(/21/.test(j)&&!!window.__g21Lebih&&window.__g21Lebih(m).v>0);
+window.__adaObjek=adaObjek;`],
+  ['status lapor tanpa objek', "}else if(due<POS){st='Belum lapor';cls='p-bad'}", "}else if(due<POS&&!adaObjek(j,m)){st='Tidak ada objek';cls='p-mute'}else if(due<POS){st='Belum lapor';cls='p-bad'}"],
+  ['wajib lapor PPN', "lapor:dueEnd(m),denda:500000,wajibLapor:true,", "lapor:dueEnd(m),denda:500000,wajibLapor:window.__adaObjek('SPT Masa PPN',m),"],
+  ['DPP di rincian pajak', "+(x.ket?' · '+x.ket:''),n:p})};", "+(x.ket?' · '+x.ket:''),n:p,dpp:v})};"],
+  ['catatan contoh di dashboard 1', '<p class="hint">Mei: PPN masukan naik karena beli rak & freezer. Beras dan gula dibebaskan PPN, jadi PPN keluaran lebih kecil dari omzet.</p>', '${SIM.S.pid===\'contoh\'?\'<p class="hint">Mei: PPN masukan naik karena beli rak & freezer. Beras dan gula dibebaskan PPN, jadi PPN keluaran lebih kecil dari omzet.</p>\':\'\'}'],
+  ['catatan contoh di dashboard 2', '<div class="note" style="margin-top:12px">SPT Masa PPh November jatuh tempo 20 Des, SPT Masa PPN November 31 Des. Setoran PPh 21, 23 dan 4(2) November sudah masuk 12 Des.</div>', '${window.__catatanTempo?window.__catatanTempo():\'\'}'],
+  ['identitas di Upload GL 1', "d:/^(debit|debet|dr)/,k:/^(kredit|credit|cr)/});\n if(!h||h.ix.kode==null", "d:/^(debit|debet|dr)/,k:/^(kredit|credit|cr)/,mitra:/^(partner|lawan|mitra|customer|vendor|nama (pelanggan|pemasok))/,nfp:/^(no\\.?|nomor)\\s*(seri\\s*)?faktur/,nbp:/^(no\\.?|nomor)\\s*(bupot|bukti potong)/,ntpn:/^(no\\.?\\s*)?ntpn/});\n if(!h||h.ix.kode==null"],
+  ['identitas di Upload GL 2', "d:num(c[ix.d]),k:num(c[ix.k])})).filter(r=>r.kode&&(r.d||r.k))}", "d:num(c[ix.d]),k:num(c[ix.k]),...Object.fromEntries(['mitra','nfp','nbp','ntpn'].filter(q=>ix[q]!=null&&String(c[ix[q]]??'').trim()).map(q=>[q,String(c[ix[q]]).trim()]))})).filter(r=>r.kode&&(r.d||r.k))}"],
+  ['identitas di Upload GL 3', "VV.forEach(v=>{const d={jenis:'Lain',sub:'Jurnal manual',pre:'JU',tgl:v.t,mitra:'–',no:v.no,ket:v.ket||('Impor '+v.no),jl:v.J,", "VV.forEach(v=>{const I=Object.fromEntries(['mitra','nfp','nbp','ntpn'].map(q=>[q,(v.L.find(r=>r[q])||{})[q]]).filter(q=>q[1]));const d={jenis:'Lain',sub:'Jurnal manual',pre:'JU',tgl:v.t,mitra:'–',no:v.no,ket:v.ket||('Impor '+v.no),...I,jl:v.J,"],
+  /* PPN jasa luar negeri: disetor sendiri, terpisah dari PPN keluaran − masukan */
+  ['PPN JLN: akun', "PAJAK_AK['PPh 22']='2191-07';", "PAJAK_AK['PPN JLN']='2191-09';PAJAK_AK['PPh final 0,5%']='5399-02';PAJAK_AK['PPh 22']='2191-07';"],
+  ['PPN JLN: rekap', "PajakInti.tambahRekap(x,T,m,npkp);", "PajakInti.tambahRekap(x,T,m,npkp);T.jln[m]+=PajakInti.ppnJln(x);"],
+  ['PPN JLN: kolom rekap', "dpp26:z(),pph26:z(),pend:z()", "dpp26:z(),pph26:z(),jln:z(),pend:z()"],
+  ['PPN JLN: jatuh tempo', "['PPh 26',TX.pph26[m],D(m+1,15)],['PPh 25',p25", "['PPh 26',TX.pph26[m],D(m+1,15)],['PPN JLN',TX.jln[m],D(m+1,15)],['PPh 25',p25"],
+  ['PPN JLN: kewajiban', "  {k:'PPh 25',n:'Angsuran PPh 25',spt:null,", "  ...(TX.jln[m]?[{k:'PPN JLN',n:'PPN jasa luar negeri',spt:null,dasar:0,buku:TX.jln[m],wajib:TX.jln[m],setor:D(m+1,15),lapor:due20(m),denda:0,wajibLapor:false,src:'PPN jasa dari luar negeri yang disetor sendiri',setorK:['PPN JLN']}]:[]),\n  {k:'PPh 25',n:'Angsuran PPh 25',spt:null,"],
+  ['PPN JLN: status', "else if(r.k==='PPh 25'&&kurang<=1000)", "else if((r.k==='PPh 25'||r.k==='PPN JLN'||r.k==='PPh final 0,5%')&&kurang<=1000)"],
+  ['PPN JLN: saldo akun', "'PPh 22':'pph22','PPh 26':'pph26'}[p]]", "'PPh 22':'pph22','PPh 26':'pph26','PPN JLN':'jln'}[p]]"],
+  ['PPN JLN: nama awam', "'PPh 26':'Pajak ke luar negeri (PPh 26)'}", "'PPh 26':'Pajak ke luar negeri (PPh 26)','PPN JLN':'PPN jasa dari luar negeri'}"],
+  /* ----- tahun buku & tanggal (web/tahun-buku.js) ----- */
+  ['tahun 1: tanggal posisi', "const Y=2026,POS='2026-12-14',POSD=14;", "window.TAHUN=window.TAHUN||TahunBuku.tanggal({contoh:true});\nlet Y=TAHUN.Y,POS=TAHUN.POS;const POSD=+POS.slice(8),HARI=TAHUN.hari;"],
+  ['tahun 2: buku disimpan bentuk baku', "LS.set(r.aktif===S.pid?KEY:slotK(S.pid),JSON.stringify(S));if(ubah)", "LS.set(r.aktif===S.pid?KEY:slotK(S.pid),JSON.stringify(TahunBuku.bakukan(S)));if(ubah)"],
+  ['tahun 3: hapus', "LS.set(KEY,JSON.stringify(S));LS.del(slotK(S.pid));r.aktif=S.pid}", "LS.set(KEY,JSON.stringify(TahunBuku.bakukan(S)));LS.del(slotK(S.pid));r.aktif=S.pid}"],
+  ['tahun 4: ganti buku', "COA_J=null;S=migrasiCoa(s);rebuild();", "COA_J=null;S=TahunBuku.sajikan(migrasiCoa(s),Y,tutupTahun);rebuild();if(CoreLS.cekTahun)CoreLS.cekTahun();"],
+  ['tahun 5: buku pertama dibuka', "S=load()||Object.assign(genSeed(),{pid:'contoh'});rebuild();", "S=TahunBuku.sajikan(load()||Object.assign(genSeed(),{pid:'contoh'}),Y,tutupTahun);rebuild();"],
+  ['tahun 6: saldo akhir', "function rebuild(){", `/* saldo akhir tahun y sebagai saldo awal tahun berikutnya; memakai mesin yang sama, tanpa menyimpan apa pun */
+function tutupTahun(book,y){const lama=[S,Y,POS];let h;
+ try{Y=y;POS=y+'-12-31';S=TahunBuku.sajikan(clone(book),y,tutupTahun);rebuild();
+  const B=badan(POS),E=B.E,sa={};Object.entries(E.bal).forEach(([a,v])=>{if(/^[123]/.test(a)&&Math.abs(v)>=.5)sa[a]=v});
+  const ld=(sa['3200-01']||0)+Object.entries(E.bal).reduce((s,[a,v])=>/^[123]/.test(a)?s:s+v,0);if(Math.abs(ld)>=.5)sa['3200-01']=ld;else delete sa['3200-01'];
+  const lunas={};docs.filter(p=>p.jenis==='Terima'||p.jenis==='Bayar').forEach(p=>{const k=p.jenis+'|'+p.ref;lunas[k]=(lunas[k]||0)+p.total});
+  const saInv=[];(S.saInv||[]).slice().sort((a,b)=>String(a.tgl).localeCompare(String(b.tgl))).forEach(n=>{const j=n.j==='Piutang'?'Terima':'Bayar';let v=+n.v||0;[j+'|'+n.no,j+'|Saldo awal'].forEach(k=>{const p=Math.min(v,lunas[k]||0);if(p>0){v-=p;lunas[k]-=p}});if(v>.5)saInv.push({...n,v})});
+  docs.filter(x=>x.cara==='Kredit'&&x.total-(x.lunas||0)>.5).forEach(x=>saInv.push({j:x.jenis==='Penjualan'?'Piutang':'Utang',mitra:x.mitra,no:x.no,tgl:x.tgl,v:x.total-(x.lunas||0)}));
+  const lapis=E.fifo?fifoRun(docs,POS).lay:{},barang={};E.items.forEach(i=>{barang[i.n]={awal:i.qty,...(i.qty>0?{hb:i.nilai/i.qty}:{}),...(lapis[i.n]?{lapis:lapis[i.n]}:{})}});
+  let lb=+((S.setup.saPajak||{}).ppnLb)||0;for(let m=1;m<=12;m++)lb=Math.max(0,lb-(TX.ppnK[m]-TX.ppnM[m]));
+  const rugi={};let pakai=B.komp;Object.entries((S.setup.saPajak||{}).rugi||{}).sort().forEach(([t,v])=>{const p=Math.min(pakai,+v||0);pakai-=p;if(+v-p>0&&+t>=y-4)rugi[t]=+v-p});if(B.fiskal<0&&B.skema!=='final')rugi[y]=-B.fiskal;
+  const balik=docs.filter(x=>+x.tgl.slice(5,7)===12&&x.jenis==='Lain'&&(x.balik&&!x.auto||x.sub==='Penilaian ulang valas')).map(x=>({asal:x.id,pre:x.pre||'JU',ket:x.ket||'',jl:(x.jl||[]).map(j=>[j[0],+j[2]||0,+j[1]||0])}));
+  h=clone({sa,saInv,barang,aset:ASET.filter(a=>!a.sold).map(({sold,...a})=>a),ppnLb:lb,rugi,balik,LR:{pj:E.L.pj,hpp:E.L.hpp,beban:E.L.beban,lain:E.L.lain,laba:E.L.laba}});
+ }finally{[S,Y,POS]=lama}
+ return h}
+/* dihitung ulang sesudah semua layar memasang kaitannya (valas, PPh 22/26) */
+function segarTahun(){if(TahunBuku.turunan(S)){S=TahunBuku.sajikan(TahunBuku.bakukan(S),Y,tutupTahun);rebuild()}}
+const masaPertama=()=>{const L=S.docs.filter(d=>d.tgl&&d.tgl<=POS);return !L.length?13:L.some(d=>+d.tgl.slice(0,4)<Y)?1:Math.min(...L.map(d=>mon(d.tgl)))};
+
+function rebuild(){`],
+  ['tahun 7: jurnal balik dari Desember tahun lalu', " ds.sort((a,b)=>a.tgl<b.tgl?-1:a.tgl>b.tgl?1:a.id-b.id);\n const seq={}", " ((TahunBuku.info(S)||{akhir:{}}).akhir.balik||[]).forEach((x,i)=>ds.push(calc({id:4e6+i,auto:true,jenis:'Lain',sub:'Jurnal balik',tgl:Y+'-01-01',mitra:'–',jl:clone(x.jl),ket:'Jurnal balik '+(Y-1)+': '+x.ket,pre:x.pre,balikDari:x.asal})));\n ds.sort((a,b)=>a.tgl<b.tgl?-1:a.tgl>b.tgl?1:a.id-b.id);\n const seq={}"],
+  ['tahun 8: persediaan awal FIFO', "BRG.forEach(b=>lay[b.n]=b.awal>0?[{q:b.awal,c:b.hb}]:[]);", "BRG.forEach(b=>lay[b.n]=b.lapis?clone(b.lapis):b.awal>0?[{q:b.awal,c:b.hbA??b.hb}]:[]);"],
+  ['tahun 9: persediaan awal rata-rata', "(o.awal*b.hb+o.vb)/(o.awal+o.beli)", "(o.awal*(b.hbA??b.hb)+o.vb)/(o.awal+o.beli)"],
+  ['tahun 10: bulan berjalan', "const cutOf=m=>m>=12?POS:D(m,lastDay(m));", "const cutOf=m=>m>=mon(POS)?POS:D(m,lastDay(m));"],
+  ['tahun 11: bulan berjalan di tutup buku', "mCut=m=>m>=12?POS:mE(m);", "mCut=m=>m>=mon(POS)?POS:mE(m);"],
+  ['tahun 12: pajak Desember disetor tahun berikutnya', ".concat(PajakInti.setoranJurnal(docs)));", ".concat(PajakInti.setoranJurnal(docs),setoranDes()));"],
+  ['tahun 13: pajak Desember', "const due20=m=>D(m+1,20)", `const setoranDes=()=>{const L=S.docs.filter(x=>x.tgl&&x.tgl.slice(0,4)===String(Y+1)&&x.tgl<=HARI);
+ return L.filter(x=>x.sub==='Bayar pajak'&&+x.masa===0).map(x=>({pajak:x.pajak,masa:12,tgl:x.tgl,nilai:calc(clone(x)).total,ntpn:x.ntpn||''})).concat(PajakInti.setoranJurnal(L).filter(s=>s.masa===0).map(s=>({...s,masa:12})))};
+const due20=m=>D(m+1,20)`],
+  ['tahun 14: pintu mesin', "const SIM={Y,POS,", "const SIM={Y,POS,HARI,segarTahun,masaPertama,"],
+  ['tahun 15: pembanding', "const LY={pj:1984500000,hpp:1658200000,beban:268400000,lain:1520000,laba:59420000};", "const LY={};['pj','hpp','beban','lain','laba'].forEach(k=>Object.defineProperty(LY,k,{get:()=>TahunBuku.pembanding(SIM.S)[k]}));"],
+  ['tahun 16: pembanding kosong', "const ch=(L.pj-ytdLY)/ytdLY;", "const ch=ytdLY?(L.pj-ytdLY)/ytdLY:null;"],
+  ['tahun 17: pembanding kosong', "`<span class=\"${ch>=0?'up':'dn'}\">${ch>=0?'▲':'▼'} ${pct(Math.abs(ch))}</span> vs periode sama 2025`", "ch==null?'belum ada pembanding tahun lalu':`<span class=\"${ch>=0?'up':'dn'}\">${ch>=0?'▲':'▼'} ${pct(Math.abs(ch))}</span> vs periode sama 2025`"],
+  ['tahun 18: periode bawaan', "const ST={per:12,", "const ST={per:TAHUN.bulan,"],
+  ['tahun 19: pilihan periode', "fBln.innerHTML=BLN.map((b,i)=>`<option value=\"${i+1}\"${i===11?' selected':''}>${i===11?'Jan – 14 Des':'s.d. '+b}</option>`).join('');", "fBln.innerHTML=BLN.slice(0,TAHUN.bulan).map((b,i)=>`<option value=\"${i+1}\"${i===TAHUN.bulan-1?' selected':''}>${i===TAHUN.bulan-1?'Jan – '+TAHUN.posPendek:'s.d. '+b}</option>`).join('');"],
+  ['tahun 20: pilihan tahun', "document.getElementById('fThn').onchange=e=>{if(e.target.value!=='2026'){toast('Simulasi: tahun 2025 sudah tutup buku, angkanya tampil sebagai pembanding di laporan');e.target.value='2026'}};", "{const f=document.getElementById('fThn');f.innerHTML=TAHUN.pilihan.map(y=>`<option${y===Y?' selected':''}>${y}</option>`).join('');f.onchange=()=>CoreLS.gantiTahun(+f.value)}"],
+  ['tahun 21: teks periode', "const cutTxt=()=>ST.per===12?'14 Des 2026'", "const cutTxt=()=>ST.per>=TAHUN.bulan?TAHUN.posTxt"],
+  ['tahun 22: penyusutan', "for(let y=2020;y<=2026;y++)", "for(let y=2020;y<=Y;y++)"],
+  ['tahun 23: profil', "Tanggal simulasi dikunci di 14 Des 2026 supaya status jatuh tempo pajak bisa dicoba.", "${TAHUN.contoh?'Tanggal data contoh dikunci di '+TAHUN.posTxt+' supaya status jatuh tempo pajak bisa dicoba.':'Posisi data: '+TAHUN.posTxt+' ('+TAHUN.sebut+'). Tahun buku dipilih di bagian atas layar.'}"],
+  ['tahun 24: tanggal saldo awal', '<input name="t" type="date" min="2025-12-31" max="2026-11-30" value="${saTgl()}">', '<input name="t" type="date" min="2015-12-31" max="${addD(TAHUN.hari,-1)}" value="${saTgl()}">'],
+  ['tahun 25: tanggal saldo awal', "if(!v||v<'2025-12-31'){toast('Tanggal paling awal 31 Des 2025');return}const S=SS();", "if(!v||v<'2015-12-31'||v>=TAHUN.hari){toast('Tanggal harus sesudah 30 Des 2015 dan sebelum hari ini');return}const S=SS();{const n=[...S.docs,...S.drafts].filter(d=>d.tgl&&d.tgl<=v).length;if(n){toast('Ada '+n+' transaksi bertanggal sampai '+fd(v)+'. Hapus atau pindahkan dulu.');return}if(S.pid==='contoh'&&v!=='2025-12-31'&&!v.startsWith('2026')){toast('Data contoh hanya untuk tahun 2026');return}}"],
+  ['tahun 26: rugi 5 tahun', "const SA_RY=[2021,2022,2023,2024,2025];", "const SA_RY=[5,4,3,2,1].map(n=>Y-n);"],
+  ['tahun 27: rugi 5 tahun', "kerugian 2021 sampai 2025", "kerugian ${Y-5} sampai 2025"],
+  ['tahun 28: rugi 5 tahun', "Total sisa kerugian fiskal 2021–2025", "Total sisa kerugian fiskal ${Y-5}–2025"],
+  ['tahun 29: rugi 5 tahun', "(tanpa rugi 2021)</span><b>${rp(Math.max(0,B.rg-B.komp-(+rg[2021]||0)))}", "(tanpa rugi ${Y-5})</span><b>${rp(Math.max(0,B.rg-B.komp-(+rg[Y-5]||0)))}"],
+  ['tahun 30: buka kunci saldo awal', "ACT['sa-buka']=()=>{", "ACT['sa-buka']=()=>{if(TahunBuku.turunan(SIM.S)){toast('Saldo awal '+Y+' dihitung dari saldo akhir '+(Y-1)+'. Betulkan transaksinya di tahun '+(Y-1)+'.');return}"],
+  ['tahun 31: buka kunci Januari', "S.setup.kunci=m>1?mE(m-1):'';", "S.setup.kunci=m>1?mE(m-1):TahunBuku.turunan(S)?(Y-1)+'-12-31':'';"],
+  ['tahun 32: cadangan', "JSON.stringify(SS(),null,1)", "JSON.stringify(TahunBuku.bakukan(SS()),null,1)"],
+  ['tahun 33: masa pertama', "const m1=S.docs.length?Math.min(...S.docs.map(d=>mon(d.tgl))):13;", "const m1=SIM.masaPertama();"],
+  ['tahun 34: masa pertama', "const m1=Math.min(...S.docs.map(d=>mon(d.tgl))),per=ST.per;", "const m1=SIM.masaPertama(),per=ST.per;"],
+  ['tahun 35: status hari ini', "const s=dDiff(POS,r.setor);return s<0", "const s=dDiff(SIM.HARI,r.setor);return s<0"],
+  ['tahun 36: status hari ini', ":due<POS?pill('Belum dilapor · lewat'", ":due<SIM.HARI?pill('Belum dilapor · lewat'"],
+  ['tahun 37: status hari ini', "&&r.perluLapor&&!r.spt&&dDiff(POS,r.lapor)<=7", "&&r.perluLapor&&!r.spt&&dDiff(SIM.HARI,r.lapor)<=7"],
+  ['tahun 38: tanggal lapor', "${dateIn('lapor',POS).replace('min=\"2026-01-01\"','min=\"2026-01-01\"')}", "${dateIn('lapor',SIM.HARI).replace(/max=\"[^\"]*\"/,'max=\"'+SIM.HARI+'\"')}"],
+  ['tahun 39: jurnal balik Desember', "Tanggal Desember: pembalik jatuh di tahun berikutnya, di luar simulasi 2026.", "Tanggal Desember: dibalik otomatis 1 Januari tahun berikutnya."],
+  ['tahun 40: tutup Desember', "'Desember baru bisa ditutup setelah 31 Des (tanggal simulasi '+fd(POS)+').'", "'Desember baru bisa ditutup setelah 31 Des (sekarang '+fd(SIM.HARI)+').'"],
+  ['tahun 42: perkiraan setahun', "const fakt=365/348;", "const fakt=365/TAHUN.keHari;"],
+  ['tahun 43: perusahaan baru mulai tahun ini', "s.setup={nama:'Usaha baru',npwp:'',metode:'Periodik',auto:false,pph25:0,bentuk:'CV'};", "s.setup={nama:'Usaha baru',npwp:'',metode:'Periodik',auto:false,pph25:0,bentuk:'CV',saTgl:(now.getFullYear()-1)+'-12-31'};"],
+  ['kode objek bukti potong 1', "const kopOf=x=>{const c=", "const kopOf=x=>{const pilih=window.__kopBupot&&window.__kopBupot(x);if(pilih)return pilih;const c="],
+  ['kode objek bukti potong 2', "const k=(KOP[x.kat.slice(0,4)]||KOP._)[0];", "const k=window.__kopBupot&&window.__kopBupot(x)||(KOP[x.kat.slice(0,4)]||KOP._)[0];"],
+  ['kotak unggah SPT yang tidak berfungsi', '\n <div class="drop" style="margin-top:12px"><b>Unggah file SPT / BPE / bupot (PDF, XML, Excel)</b><br><small>Contoh tampilan: pembacaan file belum aktif di simulasi.</small></div></form>', '</form>'],
+  ['nomor BPE wajib', 'placeholder="dari bukti penerimaan elektronik"></label>', 'placeholder="wajib, dari bukti penerimaan elektronik" required></label>'],
+  ['tahun 44: hanya persediaan yang ada barangnya yang ditutup ke HPP', "if(!fifo){const pa=SA['1401-01']||0;", "if(!fifo){const paB=R(BRG.reduce((s,b)=>s+(+b.awal||0)*(b.hbA??b.hb),0)),pa=TahunBuku.turunan(S)&&Math.abs(paB-(SA['1401-01']||0))>=1?paB:SA['1401-01']||0;"],
+  /* ----- buku vs Coretax (web/cocok-coretax.js) ----- */
+  ['cocok 1: faktur masukan dari semua jurnal', "const fmDocs=()=>docs.filter(x=>(x.jenis==='Pembelian'||x.jenis==='Biaya')&&(+x.ppn||0)>0&&inY(x));", "const fmDocs=()=>window.__dokPajak('ppnM').filter(x=>x.ppn>0);"],
+  ['cocok 2: bukti potong pelanggan dari semua jurnal', "const bpDocs=()=>docs.filter(x=>x.jenis==='Terima'&&(+x.pphPel||0)>0&&inY(x));", "const bpDocs=()=>window.__dokPajak('hak').filter(x=>x.pphPel>0);"],
+  ['cocok 3: faktur keluaran dari semua jurnal', "const fkDocs=m=>docs.filter(x=>x.jenis==='Penjualan'&&inY(x)&&mon(x.tgl)===m&&(+x.ppn||0)>0&&dig(mitraOf(x.mitra).id).length===16);", "const fkDocs=m=>window.__dokPajak('ppnK').filter(x=>mon(x.tgl)===m&&window.__berfaktur(x));"],
+  ['cocok 4: bukti potong dari semua jurnal', "const bpdDocs=m=>docs.filter(x=>x.jenis==='Biaya'&&x.pph&&x.pphJ!=='PPh 21'&&inY(x)&&mon(x.tgl)===m);", "const bpdDocs=m=>['23','42','22','26'].flatMap(c=>window.__dokPajak('pph'+c)).filter(x=>mon(x.tgl)===m&&x.pph>0);"],
+  ['cocok 5: satu cara memasangkan', "const used=new Set(),pairs=[];const pd=new Set();\n const take=(d,r,how)=>{", "return window.__pasangFM(D_,rows,C);const used=new Set(),pairs=[];const pd=new Set();\n const take=(d,r,how)=>{"],
+  ['cocok 6: satu cara memasangkan', "function cocokRows(D_,rows,o){", "function cocokRows(D_,rows,o){return window.__pasangRows(D_,rows,o);"],
+  ['cocok 7: hak dari semua jurnal', "const bpB=sum(BUPOT.filter(b=>b.arah==='Diterima'&&b.masa===m&&/pelanggan/.test(b.jenis)),b=>b.pph)", "const bpB=sum(bpDocs().filter(x=>mon(x.tgl)===m),x=>x.pphPel)"],
+  ['cocok 8: batas selisih dan penjelasan', "const nt=(C.note||{})[m+'|'+r.k];\n  r.d=d;r.st=r.c==null?(r.b?'Belum lapor':'Tidak ada'):Math.abs(d)<=1000?'Sama':nt?'Dijelaskan':'Beda';r.note=nt;return r})}", "const q=CocokCoretax.status(r,(C.jelas||{})[m+'|'+r.k]||(C.note||{})[m+'|'+r.k],window.__ambang());\n  r.d=d;r.st=q.st;r.note=q.teks;r.basi=q.basi;return r})}"],
+  ['cocok 9: pintu', "window.__bvc={posBC,", "window.__bvc={samePartner,matchFM,selMC,mitraNo:n=>dig(mitraOf(n).id),CK,posBC,"],
+  ['cocok 10: rincian per akun', "window.__rinciBC=rinciBC;", "window.__rinciBC=rinciBC;window.__kartuBC=m=>kartuBC(m);"],
+  ['cocok 11: koreksi selalu lewat verifikasi', "if(S.setup.auto){S.docs.push(x);logAct(wasEdit?'Mengubah & menyetujui'", "if(S.setup.auto&&x.src!==CocokCoretax.SUMBER){S.docs.push(x);logAct(wasEdit?'Mengubah & menyetujui'"],
+  ['cocok 12: isian usulan koreksi', "if(o)x={tgl:today(),ref:o.id,ket:'',jl:[['',0,0],['',0,0]]}}", "if(o)x={tgl:today(),ref:o.id,ket:'',jl:[['',0,0],['',0,0]],...(ST.jkIsi&&ST.jkIsi.ref===o.id?ST.jkIsi:{})}}"],
+  ['cocok 13: tanda usulan koreksi', "novalidate>${editBar(ed,route)}<div class=\"form\"><label>Tanggal${dateIn('tgl',x.tgl)}</label>${jkF}", "novalidate>${editBar(ed,route)}${x.bvc?`<input type=\"hidden\" name=\"bvc\" value=\"${esc(x.bvc)}\"><p class=\"note i\" style=\"margin-top:0\">Usulan koreksi dari Buku vs Coretax. Periksa akun dan nilainya. Setelah disimpan, usulan ini menunggu persetujuan di Kotak verifikasi.</p>`:''}<div class=\"form\"><label>Tanggal${dateIn('tgl',x.tgl)}</label>${jkF}"],
+  ['cocok 14: tanda usulan koreksi', "...(jk?{ref:rd?rd.id:null,", "...(jk&&f.elements.bvc?{bvc:f.elements.bvc.value,src:CocokCoretax.SUMBER,mitra:rd&&rd.mitra||'–'}:{}),...(jk?{ref:rd?rd.id:null,"],
+  ['cocok 15: isian dipakai sekali', "if(x.pre==='JK')ST.jkRef=null;", "if(x.pre==='JK'){ST.jkRef=null;ST.jkIsi=null}"],
+  ['cocok 16: isian koreksi biasa', "ACT['jk-dari']=b=>{ST.jkRef=+b.dataset.id;", "ACT['jk-dari']=b=>{ST.jkIsi=null;ST.jkRef=+b.dataset.id;"],
+  ['batas selisih 1', "Math.abs(d)<=1000?'OK':'TELUSURI'", "Math.abs(d)<=window.__ambang()?'OK':'TELUSURI'"],
+  ['batas selisih 2', "Math.abs(pr.buku-pr.spt)>1000?'PERHATIAN'", "Math.abs(pr.buku-pr.spt)>window.__ambang()?'PERHATIAN'"],
+  ['batas selisih 3', "Math.abs(sel)<=1000?'Cocok'", "Math.abs(sel)<=window.__ambang()?'Cocok'"],
+  ['batas selisih 4', "if(A.tanpa>1000)", "if(A.tanpa>window.__ambang())"],
+  ['batas selisih 5', "Math.abs(c.d)<=1000)return []", "Math.abs(c.d)<=window.__ambang())return []"],
+  ['batas selisih 6', "return Math.abs(p.buku-p.spt)>1000?", "return Math.abs(p.buku-p.spt)>window.__ambang()?"],
+  ['cocok 17: koreksi ikut transaksi asalnya', "const pasang=(id,v,ket)=>{const d=byId.get(id);if(!d)return false;", "const pasang=(id,v,ket)=>{const d=byId.get(id);if(!d)return false;window.__bagianKoreksi(r.k,id).forEach(j=>{const z=byId.get(j.id);if(z){z.c=j.v;z.g.c+=j.v;left-=j.v;v-=j.v}});"],
+  ['ekualisasi 1: penjelasan bernilai', "?'OK':'TELUSURI'})}", "?'OK':window.__eqJelas(p.k+'|'+m,d)?'DIJELASKAN':'TELUSURI'})}"],
+  ['ekualisasi 2: warna dijelaskan', "s==='TELUSURI'?'var(--redf);color:var(--red)':'var(--soft);color:var(--mute)'", "s==='TELUSURI'?'var(--redf);color:var(--red)':s==='DIJELASKAN'?'var(--bluef,#dbeafe);color:var(--blue)':'var(--soft);color:var(--mute)'"],
+  ['ekualisasi 3: keterangan warna', "['Cocok (toleransi Rp1.000)','#16a34a'],['Telusuri','#dc2626'],", "['Cocok (selisih paling banyak Rp'+rp(window.__ambang())+')','#16a34a'],['Telusuri','#dc2626'],['Dijelaskan','#2563eb'],"],
+  ['ekualisasi 4: batas selisih di teks', "'selisih ≤ Rp1.000'", "'selisih paling banyak Rp'+rp(window.__ambang())"],
+  ['ekualisasi 5: biaya objek dari semua jurnal', "window.__eqJasaP=(m,J)=>objDocs(m).filter(x=>objekOf(x).jenis===J).reduce((a,x)=>a+x.dpp,0);window.__eqPotP=(m,J)=>objDocs(m).filter(x=>objekOf(x).jenis===J).reduce((a,x)=>a+seharusnya(x),0);", "/* yang sudah dipotong dari semua jurnal (form, jurnal bebas, Upload GL) ditambah biaya objek yang belum dipotong */\nconst semuaObjek=(m,J)=>{const P=window.__dokPajak(J==='PPh 23'?'pph23':'pph42').filter(x=>mon(x.tgl)===m),id=new Set(P.map(x=>x.id));return [...P,...objDocs(m).filter(x=>objekOf(x).jenis===J&&!id.has(x.id)).map(x=>({...x,pph:seharusnya(x)}))]};\nwindow.__eqJasaP=(m,J)=>semuaObjek(m,J).reduce((a,x)=>a+x.dpp,0);window.__eqPotP=(m,J)=>semuaObjek(m,J).reduce((a,x)=>a+x.pph,0);window.__belumPotong=(m,J)=>tanpaPotong(m).filter(x=>objekOf(x).jenis===J).map(x=>({...x,pph:seharusnya(x)}));"],
+  ['ekualisasi 6: akun dari semua jurnal', "  if(x.jenis==='Penjualan')add(x.kat||'4002-01','pered',m,x.dpp);", "  if(!/^(Penjualan|Pembelian|Biaya)$/.test(x.jenis)){dariJurnal(x,m);return}\n  if(x.jenis==='Penjualan')add(x.kat||'4002-01','pered',m,x.dppP??x.dpp);"],
+  ['ekualisasi 7: akun dari semua jurnal', "x.lines.filter(l=>l.ppn).reduce((s,l)=>s+l.dpp,0))}\n  if(x.jenis==='Biaya'&&x.pphJ==='PPh 21')", "x.lines.filter(l=>l.ppn).reduce((s,l)=>s+(l.dppP??l.dpp),0))}\n  if(x.jenis==='Biaya'&&x.pphJ==='PPh 21')"],
+  ['ekualisasi 8: akun dari semua jurnal', " const acc={};const add=(a,k,m,v)=>{", " const tr=Eku.tarif(POS);const akunBesar=(x,re)=>{const o={};(x.J||[]).forEach(j=>{if(re.test(j.a))o[j.a]=(o[j.a]||0)+j.d-j.k});return Object.keys(o).sort((a,b)=>Math.abs(o[b])-Math.abs(o[a]))[0]};const objAk=new Map(),objJ={};\n const dariJurnal=(x,m)=>{const T=taxOf([x]);[['dppK','pered',/^4/,'4002-01'],['dppM','pm',/^(5|14(?!23)|15|16)/,'5001-01'],['bruto21','gaji',/^5/,'5311-01'],['dpp23','obj',/^5/,'5317-01'],['dpp42','obj',/^5/,'5317-01']].forEach(([t,k,re,df])=>{if(Math.abs(T[t][m])<.5)return;const a=akunBesar(x,re)||df;add(a,k,m,T[t][m]);if(k==='obj'){objAk.set(x.id,a);objJ[a]=t==='dpp23'?'PPh 23':'PPh 4(2)'}})};\n const acc={};const add=(a,k,m,v)=>{"],
+  ['ekualisasi 9: bukti potong terbit', "BUPOT.filter(b=>b.arah==='Dibuat'&&b.masa<=M&&due(b.masa)&&b.docId).forEach(b=>{const x=docs.find(d=>d.id===b.docId);if(x)bpd[x.kat]=(bpd[x.kat]||0)+b.dpp});", "(SIM.S.pid==='contoh'?BUPOT.filter(b=>b.arah==='Dibuat'):window.__bupotRows().filter(b=>b.status==='terbit').map(b=>({docId:b.id,masa:b.masa,dpp:b.dpp,jenis:b.jenis}))).filter(b=>b.masa<=M&&due(b.masa)&&b.docId&&/PPh (23|4\\(2\\))/.test(b.jenis)).forEach(b=>{const x=docs.find(d=>d.id===b.docId),a=x&&(objAk.get(x.id)||x.kat);if(a)bpd[a]=(bpd[a]||0)+b.dpp});"],
+  ['ekualisasi 10: objek dari jurnal', "const kop=objekOf(docs.find(x=>x.kat===a&&objekOf(x)));", "const kop=objekOf(docs.find(x=>x.kat===a&&objekOf(x))||{})||{jenis:objJ[a]||'PPh 23/4(2)',kop:'dari jurnal'};"],
+  ['ekualisasi 11: tarif dari aturan', "Math.max(0,b1-d1)*0.11", "Math.max(0,b1-d1)*tr.ppn"],
+  ['ekualisasi 12: tarif dari aturan', "Math.max(0,d2-b2)*0.11", "Math.max(0,d2-b2)*tr.ppn"],
+  ['ekualisasi 13: tarif dari aturan', "Math.max(0,b3-d3)*0.05", "Math.max(0,b3-d3)*tr.pph21"],
+  ['ekualisasi 14: tarif dari aturan', "Math.max(0,nb-sf.fis)*0.22", "Math.max(0,nb-sf.fis)*tr.badan"],
+  ['ekualisasi 15: teks tarif', "Potensi kurang bayar: PPN 11% × selisih DPP, PPh potput sesuai tarif, PPh 21 ±5%, penyusutan 22%.", "Perkiraan kurang bayar: PPN ${pct(Eku.tarif(POS).ppn)} × selisih DPP, PPh potput sesuai tarif, PPh 21 memakai lapisan terendah ${pct(Eku.tarif(POS).pph21)}, penyusutan ${pct(Eku.tarif(POS).badan)}. Ini perkiraan, bukan ketetapan."],
+  ['ekualisasi 16: penjelasan akun', "notes[id]?'Dijelaskan'", "window.__eqJelas(id,sel)?'Dijelaskan'"],
+  ['ekualisasi 17: penjelasan akun', "note:notes[id]||x.auto", "note:Eku.teks(notes[id])||x.auto"],
+  ['ekualisasi 18: penjelasan afiliasi', "st:notes.AFIL?'Dijelaskan':'Temuan',pot:0,note:notes.AFIL||''", "st:window.__eqJelas('AFIL',sum(af,x=>x.dpp))?'Dijelaskan':'Temuan',pot:0,note:Eku.teks(notes.AFIL)"],
+  ['ekualisasi 19: penjelasan tanpa padanan', "st:notes[k]?'Dijelaskan':'Temuan',pot:0,note:notes[k]||''", "st:window.__eqJelas(k,-A.tanpa)?'Dijelaskan':'Temuan',pot:0,note:Eku.teks(notes[k])"],
+  ['ekualisasi 20: pintu', " return rows}\n/* heatmap per tingkat", " return rows}\nwindow.__ekualCOA=ekualCOA;\n/* heatmap per tingkat"],
+  ['ekualisasi 21: warna heatmap', "else if(cs.some(c=>c.st==='OK'))st='Cocok';else st='Belum'", "else if(cs.some(c=>c.st==='DIJELASKAN')){st='Dijelaskan';d=cs.reduce((a,c)=>a+Math.abs(c.d||0),0)}else if(cs.some(c=>c.st==='OK'))st='Cocok';else st='Belum'"],
+  ['ekualisasi 22: tombol jelaskan', "`<input data-l4n=\"${esc(r.id)}\" value=\"${esc(SX().eqNote[r.id]||'')}\" placeholder=\"${esc(r.note||'Tulis penjelasan…')}\" style=\"min-width:160px\">`", "Eku.sel(r)"],
+  ['ekualisasi 23: isian teks lama', "if(t.dataset.l4n!=null){const k=t.dataset.l4n;if(t.value.trim())S.eqNote[k]=t.value.trim();else delete S.eqNote[k];SIM.commit();toast('Penjelasan disimpan');rerender();return}", ""],
+  ['ekualisasi 24: isi penjelasan', "Isi penjelasan → status jadi Dijelaskan.", "Penjelasan berlaku selama selisihnya tidak berubah."],
+  ['ekualisasi 25: kas dari jurnal bebas', "const tunai=tr.reduce((a,x)=>a+(x.jenis==='Terima'?x.total:x.total),0);", "const tunai=tr.reduce((a,x)=>a+x.total,0)+Eku.kasJurnal(docs.filter(x=>x.tgl<=cut));"],
+  ['ekualisasi 26: penyebab yang terbukti saja', "if(!L.length)L=ds.filter(x=>sk==='pered'||sk==='ppnk'?x.jenis==='Penjualan':sk==='dppm'||sk==='ppnm'?(x.jenis==='Pembelian'||x.jenis==='Biaya')&&x.ppn:x.jenis==='Biaya'&&x.pph);", ""],
+  ['ekualisasi 27: pintu', "const SIM={Y,POS,HARI,", "/* penjelasan selisih ekualisasi; yang sudah dijelaskan di Buku vs Coretax dengan nilai sama tidak perlu ditulis dua kali */\nconst EQ_BVC=k=>({ppnk:'ppnK',ppnm:'ppnM',pph21:'pph21'})[k]||(/^pot\\d\\d$/.test(k)?'unif'+k.slice(3):'');\nwindow.__eqCatatan=(id,d)=>{const cek=q=>CocokCoretax.status({b:d,c:0},q,window.__ambang()),n=(S.eqNote||{})[id],a=cek(n);if(a.st==='Dijelaskan')return n;const [k,m]=String(id).split('|'),b=m&&EQ_BVC(k),q=b&&((S.cocok||{}).jelas||{})[m+'|'+b];return q&&cek(q).st==='Dijelaskan'?q:null};\nwindow.__eqJelas=(id,d)=>!!window.__eqCatatan(id,d);\nconst SIM={Y,POS,HARI,"],
+  ['tanggapan SP2DK di daftar pekerjaan', "if(!it.length)it.push(['Tidak ada pekerjaan tertunda'", "window.__sp2dkIngat().forEach(x=>it.unshift(x));\n if(!it.length)it.push(['Tidak ada pekerjaan tertunda'"],
+  ['fiskal 1: rincian PPh Badan', "function badan(cut){", "function badan(cut,korKhusus){"],
+  ['fiskal 2: koreksi dari satu sumber', "if(window.__korFiskal)kor=window.__korFiskal(E);", "if(korKhusus)kor=korKhusus;else if(window.__korFiskal)kor=window.__korFiskal(E);"],
+  ['fiskal 3: umur aset dan penjualan aset', "function susutFiskal(cut){let kom=0,fis=0;const mm=+cut.slice(5,7);ASET.forEach(a=>{for(let m=1;m<=mm;m++){if(D(m,lastDay(m))>cut)break;if(a.tgl.slice(0,7)<=`${Y}-${String(m).padStart(2,'0')}`){kom+=R(window.__depM(a,Y,m));fis+=R(a.h/umurF(a.kel)/12)}}});return {kom,fis}}", "function susutFiskal(cut){let b=0;while(b<12&&D(b+1,lastDay(b+1))<=cut)b++;const mf=((SIM.S.ext||{}).aset)||{};return RekonFiskal.susut(ASET,{Y,bulan:b,dep:window.__depM,metode:a=>(mf[a.n]||{}).mf||'GL'})}"],
+  ['fiskal 4: usulan memakai kode koreksi', "o.push({id:'kor:'+a,a,n:nmA(a),", "o.push({id:'kor:'+a,a,kode:(tag.match(/F(?:PO|NE)-\\d\\d/)||[a==='5399-02'?'FPO-06':sign(tag)<0?'FNE-01':'FPO-12'])[0],nom:/nominatif/.test(tag),n:nmA(a),"],
+  ['fiskal 5: arah mengikuti saldo', "arah:sign(tag),v,l1:", "arah:bal[a]<0?-1:1,v,l1:"],
+  ['fiskal 6: penyusutan', "o.push({id:'susut',a:'5314-01',n:'Selisih penyusutan komersial − fiskal',dasar:`Komersial ${rp(sf.kom)} vs fiskal ${rp(sf.fis)} (umur fiskal per kelompok, garis lurus). Dasar hukum: UU PPh Pasal 11`,", "o.push({id:'susut',a:'5314-01',kode:d>=0?'FPO-09':'FNE-02',n:'Selisih penyusutan',dasar:`Penyusutan di buku Rp${rp(sf.kom)}, menurut pajak Rp${rp(sf.fis)}. Dasar hukum: UU PPh Pasal 11 dan PMK 72/2023`,"],
+  ['fiskal 7: aset dijual, penghasilan final', " const af=docs.filter(x=>inY(x)&&mon(x.tgl)<=M&&/Biaya|Pembelian/", " if(Math.abs(sf.jual)>1000)o.push({id:'jual',a:'',kode:sf.jual>0?'FPO-12':'FNE-04',sifat:'Beda waktu',n:'Selisih laba atau rugi penjualan aset',dasar:'Nilai buku aset yang dijual berbeda antara pembukuan dan pajak. Dasar hukum: UU PPh Pasal 11 dan PMK 72/2023',arah:sf.jual>0?1:-1,v:Math.abs(sf.jual),l1:'',src:'Daftar aset'});\n {const fin=o.filter(u=>u.kode==='FNE-01'&&u.arah<0&&u.a!=='4511-01'),nf=sum(fin,u=>u.v),br=L.pj+Object.keys(bal).filter(a=>/^4[1-9]/.test(a)&&bal[a]<0).reduce((s,a)=>s-bal[a],0);\n  if(nf>0)o.push({id:'final',a:'',kode:'FPO-11',n:'Biaya untuk penghasilan yang sudah PPh final',dasar:`Penghasilan final Rp${rp(nf)} adalah ${pct(nf/(br||1))} dari seluruh penghasilan. Biaya untuk memperolehnya tidak boleh ikut mengurangi laba. Isi nilainya bila ada. Dasar hukum: PP 94/2010 Pasal 13`,arah:1,v:0,l1:'',src:'Aturan transaksi'})}\n const af=docs.filter(x=>inY(x)&&mon(x.tgl)<=M&&/Biaya|Pembelian/"],
+  ['fiskal 8: afiliasi', "o.push({id:'afil',a:'',", "o.push({id:'afil',kode:'FPO-04',a:'',"],
+  ['fiskal 9: afiliasi', "koreksi bila harga tidak wajar. Nilai awal 0; isi lewat Ubah bila ada selisih harga wajar.", "koreksi bila harganya tidak wajar. Isi nilainya bila ada selisih dengan harga wajar."],
+  ['fiskal 10: belum dipotong bukan koreksi', "const tanpa=docs.filter(x=>inY(x)&&mon(x.tgl)<=M&&objekOf(x)&&!x.pph);\n if(tanpa.length)o.push({id:'objek',", "const tanpa=[];\n if(tanpa.length)o.push({id:'objek',"],
+  ['fiskal 11: deteksi deskripsi', "o.push({id:'desk:'+h.x.id+':'+h.id+':'+h.a,a:h.a,", "o.push({id:'desk:'+h.x.id+':'+h.id+':'+h.a,baris:h.x.id+':'+h.a,trx:h.x.id,kode:/tilang/i.test(h.x.ket||h.kata)?'FPO-12':({sumbangan:'FPO-05',pribadi:'FPO-01',sanksi:'FPO-08',pajak:'FPO-06'})[h.id]||'FPO-12',...(h.id==='aset'?{sifat:'Beda waktu'}:{}),a:h.a,"],
+  ['fiskal 12: keputusan', "const F=SX().fiskal;return o.map(u=>{const f=F[u.id]||{};return {...u,st:f.st||(PASTI.includes(u.id)?'Diterima':'Usulan'),nilai:f.st==='Diubah'?+f.nilai:u.v}})}", "const F=SX().fiskal;return RekonFiskal.terapkan([...o.map(u=>({...u,pasti:PASTI.includes(u.id),info:!u.v})),...RekonFiskal.daftarManual(F)],F,{batas:window.__ambang(),sebagian:e.cut<POS})}"],
+  ['fiskal 13: sanksi pajak pasti dikoreksi', "const PASTI=['kor:5409-01',", "const PASTI=['kor:5399-01','kor:5409-01',"],
+  ['fiskal 14: satu hitungan', "window.__korFiskal=e=>usulan(e).filter(u=>(u.st==='Diterima'||u.st==='Diubah')&&u.nilai).map(u=>[u.n+(u.st==='Diubah'?' (diubah)':''),u.arah*u.nilai]);", "window.__korFiskal=e=>RekonFiskal.koreksi(usulan(e));window.__usulanFiskal=usulan;window.__susutFiskal=susutFiskal;window.__akunSusut=a=>{const c=CIx(a);return /^5314|^5330/.test(a)||!!c&&/penyusutan/.test(c[10])};"],
+  ['fiskal 15: dasar hukum biaya pribadi', "dh:'UU PPh Pasal 9 ayat (1) huruf i: biaya untuk kepentingan pribadi pemegang saham/pengurus tidak boleh dibiayakan'", "dh:'UU PPh Pasal 9 ayat (1) huruf b dan huruf i: biaya untuk kepentingan pribadi pemegang saham atau pengurus tidak boleh dibiayakan'"],
+  ['fiskal 16: keputusan lama lewat tombol', "if(a==='fk'){const id=b.dataset.id,st=b.dataset.st;if(st==='Usulan')delete S.fiskal[id];else S.fiskal[id]={...(S.fiskal[id]||{}),st:st==='Diterima'&&S.fiskal[id]&&S.fiskal[id].st==='Diubah'?'Diubah':st};SIM.logAct('Rekon fiskal: '+st,id);SIM.commit();rerender()}});", "});"],
+  ['fiskal 17: nilai lama lewat isian', "if(t.dataset.l4v!=null){S.fiskal[t.dataset.l4v]={st:'Diubah',nilai:+t.value||0};SIM.logAct('Rekon fiskal: ubah nilai',t.dataset.l4v);SIM.commit();toast('Nilai koreksi diubah');rerender()}});", "});"],
+  ['fiskal 19: sumber usulan', "src:'Tanda koreksi di COA induk'", "src:'Menurut jenis akunnya'"],
+  ['fiskal 20: sumber usulan', "src:'Deteksi deskripsi (kata \"'+h.kata+'\")'", "src:'Dari kata \"'+h.kata+'\" di keterangan transaksi'"],
+  ['fiskal 21: sumber usulan', "src:'Perbandingan penyusutan'", "src:'Daftar aset'"],
+  ['fiskal 22: dasar hukum penghasilan final', " if(/PPh final|pajak penghasilan|PPh badan/i.test(t))return", " if(/FNE-01/.test(t)&&a!=='4511-01')return 'UU PPh Pasal 4 ayat (2) dan ayat (3): penghasilan yang sudah kena PPh final atau bukan objek pajak dikeluarkan dari laba fiskal';\n if(/PPh final|pajak penghasilan|PPh badan/i.test(t))return"],
+  ['fiskal 23: nama menu', "it['rekon-fiskal']=['rekon-fiskal','Rekon fiskal (koreksi +/−)','scale','baru']", "it['rekon-fiskal']=['rekon-fiskal','Rekonsiliasi fiskal','scale']"],
+  ['fiskal 18: nama koreksi di rekap', "<div><span>Koreksi: ${k[0]}</span>", "<div><span>Koreksi: ${esc(k[0])}</span>"],
+  ['badan 1: PPh final per bulan', "Math.round((TX.pend[m]||0)*0.005)", "finalBln()[m]"],
+  ['badan 2: angsuran hanya untuk tarif umum', "const p25=+SIM.S.setup.pph25||0;const od=objDocs(m);", "const p25=SIM.S.setup.skema==='final'?0:+SIM.S.setup.pph25||0;const od=objDocs(m);"],
+  ['badan 3: angsuran hanya untuk tarif umum', "const p25=+SIM.S.setup.pph25||0,set25=", "const p25=SIM.S.setup.skema==='final'?0:+SIM.S.setup.pph25||0,set25="],
+  ['badan 4: angsuran hanya untuk tarif umum', "const p25=+SIM.S.setup.pph25||0;if(p25)put('Kewajiban','PPh 25'", "const p25=SIM.S.setup.skema==='final'?0:+SIM.S.setup.pph25||0;if(p25)put('Kewajiban','PPh 25'"],
+  ['badan 5: PPh final di kewajiban', "'Tidak ada angsuran',setorK:['PPh 25']}]}", "'Tidak ada angsuran',setorK:['PPh 25']},...(SIM.S.setup.skema==='final'?[{k:'PPh final 0,5%',n:'PPh final 0,5%',spt:null,dasar:SIM.omzetBln()[m],buku:SIM.finalBln()[m],wajib:SIM.finalBln()[m],setor:D(m+1,15),lapor:due20(m),denda:0,wajibLapor:false,src:'0,5% dari omzet bulan ini',setorK:['PPh final 0,5%']}]:[])]}"],
+  ['badan 6: pintu hitungan', "laporRows,bayarRows,ekual,badan,persAwal:0", "laporRows,bayarRows,ekual,badan,finalBln,omzetBln,persAwal:0"],
+  ['badan 7: pasangan bukti potong pelanggan', "const BPCLS={", "window.__matchBP=matchBP;const BPCLS={"],
+  ['badan 8: teks dashboard', "'PPh 25 sudah melebihi estimasi ('", "'Pajak di muka melebihi estimasi ('"],
+  ['badan 9: teks dashboard', "kpi('bank','c3','Estimasi PPh 29 Badan',", "kpi('bank','c3',B.skema==='final'?'PPh final belum disetor':B.op?'Perkiraan kurang bayar PPh':'Estimasi PPh 29 Badan',"],
+  ['badan 10: uji angsuran', "['PPh 25 vs estimasi PPh terutang','L-7',B.p29<0?'PERHATIAN':'OK',B.p29<0?'Angsuran melebihi estimasi; pertimbangkan pengurangan PPh 25':'Sesuai'", "['Pajak di muka vs estimasi PPh terutang','L-7',B.p29<0?'PERHATIAN':'OK',B.p29<0?'Angsuran dan potongan melebihi estimasi Rp'+rp(-B.p29):'Sesuai'"],
+  ['badan 11: tarif koreksi bulanan', "±Rp${rp(R(ndTot*0.22))} (tarif 22%; bisa lebih kecil dengan Pasal 31E)", "${SS().setup.skema==='final'?'Rp0 karena memakai PPh final':`±Rp${rp(R(ndTot*Eku.tarif(POS).badan))} (tarif ${pct(Eku.tarif(POS).badan)}, bisa lebih kecil dengan Pasal 31E)`}"],
+  ['badan 12: bentuk usaha', "opt(['PT','CV','Orang pribadi'],s.bentuk)", "opt([...new Set(['PT','PT Perorangan','CV','Firma','Koperasi','BUMDes','Yayasan','Orang pribadi',s.bentuk||'PT'])],s.bentuk)"],
+  ['badan 13: rincian Excel', "['Kredit PPh 25',B.kredit],['PPh 29 (kurang/lebih bayar)',B.p29],[],['Pembanding PP 55 (0,5% × peredaran)',B.final]]", "...(B.skema==='final'?[['PPh final disetor',B.kredit]]:[['Kredit PPh 25',B.kreditRinci.pph25],['Kredit PPh 22, PPh 23, dan potongan lain',B.dipotong]]),['Kurang (lebih) bayar',B.p29],[],['Pembanding PPh final 0,5% dari omzet',B.final]]"],
+  ['badan 15: skema di Cara pembukuan', "FORMS.profil=f=>{const S=SS();const E_=f.elements,g=n=>E_[n].value;", "FORMS.profil=f=>{const S=SS();const E_=f.elements,g=n=>E_[n].value;if(E_.skema){const p=window.__skemaDitolak(g('skema'));if(p){toast(p);return}}"],
+  ['badan 14: nama menu', "['rekap-pph','Rekap PPh & PPh Badan','list']", "['rekap-pph','PPh Badan','list']"],
+  ['pintu batas selisih', "const SIM={Y,POS,HARI,", "window.__ambang=()=>CocokCoretax.ambang(S.setup.ambangPajak);\nconst SIM={Y,POS,HARI,"],
+  ['tahun 41: tutup bulan berjalan', "if(m===12)out.push({t:'Bulan sudah berakhir'", "if(m>=TAHUN.bulan)out.push({t:'Bulan sudah berakhir'"],
+  ['pintu untuk jembatan', 'window.ST=ST;route();', 'window.ST=ST;window.__ui={toast:t=>toast(t),rerender:()=>rerender()};\n/*ADDON*/\nSIM.segarTahun();route();']
+];
+
+let app = script.text;
+for (const [name, before, after] of PATCHES) {
+  const count = app.split(before).length - 1;
+  if (count !== 1) throw new Error(`Sambungan "${name}" cocok ${count} kali di desain (harus 1). Sesuaikan tools/build-ui.mjs.`);
+  app = app.replace(before, () => after);
+}
+/* sambungan yang di desain muncul lebih dari sekali */
+const PERSEDIAAN = '(ST.per===12?348:ST.per*30.4)';
+if (app.split(PERSEDIAAN).length !== 4) throw new Error('Rumus umur persediaan di desain berubah.');
+app = app.replaceAll(PERSEDIAAN, '(ST.per>=TAHUN.bulan?TAHUN.keHari:ST.per*30.4)');
+/* status lapor/setor dibandingkan dengan hari ini, bukan dengan akhir tahun buku yang sedang dibuka */
+for (const [from, to] of [['function laporRows(){', '\n return rows}'], ['function bayarRows(){', '\n return rows}'], ['function pemenuhan(m){', 'perluLapor}})}']]) {
+  const part = between(app, from, to);
+  app = app.slice(0, part.start) + from + part.text.replace(/\bPOS\b/g, from.includes('pemenuhan') ? 'SIM.HARI' : 'HARI') + to + app.slice(part.end);
+}
+/* pasangan tanpa nama pihak tidak boleh mengisi nomor faktur otomatis */
+app = app.replaceAll("o.t!=='Beda nilai'", "o.t!=='Beda nilai'&&o.how!=='tanpa nama'");
+/* rincian per akun memakai batas selisih yang sama */
+{
+  const part = between(app, 'function rinciBC(m){', 'const _bv=PG[');
+  app = `${app.slice(0, part.start)}function rinciBC(m){${part.text.replace(/<=1000\b/g, '<=window.__ambang()').replace(/>1000\b/g, '>window.__ambang()')}const _bv=PG[${app.slice(part.end)}`;
+}
+/* rincian satu sel KK ekualisasi: penyebab dan penjelasan yang tersimpan, digambar addon-sp2dk.js */
+{
+  const awal = '<div class="grid g2" style="margin-top:16px"><div class="card"><h3>${esc(p.n)} · ${BLNL[+sm-1]}</h3>', akhir = 'paraf penyusun.</p></div></div>';
+  const part = between(app, awal, akhir);
+  app = `${app.slice(0, part.start)}\${window.__eqRincian(p,c)}${app.slice(part.end)}`;
+}
+/* layar rekonsiliasi fiskal digambar addon-fiskal.js; hitungannya sama dengan PPh Badan, jadi hitungan kedua dibuang */
+{
+  const layar = between(app, "PG['rekon-fiskal']=()=>{", '+mockNote};');
+  app = `${app.slice(0, layar.start)}window.__kwCard=kwCard;PG['rekon-fiskal']=()=>'';/* tempat menu; layarnya dipasang addon */${app.slice(layar.end)}`;
+  const hitung = between(app, 'function hitungFiskal(list,semua){', 'pph:R(fas*0.11+(pkp-fas)*0.22)}}');
+  app = app.slice(0, hitung.start) + app.slice(hitung.end);
+}
+/* PPh Badan: satu hitungan di web/pph-badan.js untuk semua layar; layar PPh Badan dan simulasi digambar addon-badan.js */
+{
+  const hitung = between(app, 'const rg=Object.values((sp.saPajak||{}).rugi||{})', 'pre,komp,rg}}');
+  app = `${app.slice(0, hitung.start)}const pered=L.pj+(lr?+lr.pj||0:0),fin=sp.skema==='final';
+ /* batas Pasal 31E memakai seluruh penghasilan, termasuk yang final dan di luar usaha */
+ const bruto=Object.entries(E.bal).reduce((s,[a,v])=>a[0]==='4'?s-v:s,0)+(lr?(+lr.pj||0)+Math.max(0,+lr.lain||0):0);
+ const H=PphBadan.hitung({tahun:Y,skema:sp.skema,op:PphBadan.orangPribadi(sp.bentuk),fiskal,omzet:pered,bruto,rugi:(sp.saPajak||{}).rugi,kredit:kreditPph(cut),final:fin?finalBln().slice(1,mon(cut)+1).reduce((s,v)=>s+v,0):null,finalSetor:setorPph('PPh final 0,5%',cut)});
+ return {...H,E,L,kor,pered,pre,omzetFinal:fin?omzetBln().slice(1,mon(cut)+1).reduce((s,v)=>s+v,0):0}}
+/* omzet per bulan dari jurnal penjualan, selain jasa konstruksi yang sudah kena PPh final tersendiri */
+const omzetBln=()=>{const o=Array(13).fill(0);docs.forEach(x=>(x.J||[]).forEach(j=>{if(/^40/.test(j.a)&&j.a!=='4004-03')o[mon(x.tgl)]+=j.k-j.d}));return o};
+const finalBln=()=>PphBadan.finalBulan(Y,omzetBln(),PphBadan.orangPribadi(S.setup.bentuk));
+/* setoran untuk masa di tahun ini; setoran Desember tahun lalu (masa 0) bukan kredit tahun ini */
+const setorPph=(pj,cut)=>SETOR.filter(s=>s.pajak===pj&&s.masa>=1&&(s.tgl<=cut||cut>=Y+'-12-31')).reduce((s,x)=>s+x.nilai,0);
+/* PPh yang dipotong atau dipungut pihak lain tahun ini. Saldo awal dan jurnal penyelesaian pajak tahun lalu tidak ikut,
+   begitu juga PPh 4(2) karena final */
+function kreditPph(cut){const D0=docs.filter(x=>x.tgl<=cut&&!(x.J||[]).some(j=>/^(2191-03|1651)/.test(j.a)));
+ const mut=a=>Math.max(0,R(D0.reduce((s,x)=>s+(x.J||[]).filter(j=>j.a===a).reduce((t,j)=>t+j.d-j.k,0),0)));
+ const final=D0.reduce((s,x)=>s+(x.jlm||[]).filter(j=>j&&j.side==='dipot'&&j.pphJ==='PPh 4(2)').reduce((t,j)=>t+(+j.pph||0),0),0);
+ return {pph25:setorPph('PPh 25',cut),pph22:mut('1423-04'),pph23:mut('1423-05'),lain:Math.max(0,mut('1423-02')-final)}}${app.slice(hitung.end)}`;
+  for (const [awal, ganti] of [["PG['rekap-pph']=()=>{", "PG['rekap-pph']=()=>'';/* tempat menu; layarnya dipasang addon */"], ['PG.simulasi=()=>{', "PG.simulasi=()=>'';/* tempat menu; layarnya dipasang addon */"]]) {
+    const layar = between(app, awal, '+mockNote};');
+    app = app.slice(0, layar.start) + ganti + app.slice(layar.end);
+  }
+}
+/* koleksi aturan pajak tetap satu sumber: pajak.js */
+const rules = between(fs.readFileSync(path.join(ROOT, 'pajak.js'), 'utf8'), 'const ATURAN = [', '\n];').text;
+const addon = ['addon.js', 'addon-pajak.js', 'addon-bupot.js', 'addon-spt.js', 'addon-cocok.js', 'addon-sp2dk.js', 'addon-fiskal.js', 'addon-badan.js'].map(name => fs.readFileSync(path.join(ROOT, 'tools', name), 'utf8')).join('\n');
+/* tahun yang ditulis di teks layar mengikuti tahun buku yang dibuka */
+app = yearText(app, [app.indexOf('function genSeed()'), app.indexOf('/* ====== pajak per masa dari buku')]);
+app = app.replace('/*ADDON*/', () => `window.ATURAN_PAJAK=[${rules}\n];\n${addon}`);
+
+const note = `Dibuat oleh tools/build-ui.mjs dari "${SOURCE}". Jangan diedit manual.`;
+fs.mkdirSync(path.join(ROOT, 'web'), { recursive: true });
+fs.writeFileSync(path.join(ROOT, 'web', 'app.js'), `/* ${note} */\n${app}\n`);
+fs.writeFileSync(path.join(ROOT, 'web', 'style.css'), `/* ${note} */\n${css}\n`);
+fs.writeFileSync(path.join(ROOT, 'index.html'), `<!DOCTYPE html>
+<!-- ${note} -->
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Simulasi Pembukuan Pajak</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="web/style.css">
+<link rel="stylesheet" href="web/masuk.css">
+<script>new MutationObserver${labels}</script>
+</head>
+<body>${shell}<script src="ai.js"></script>
+<script src="tax.js"></script>
+<script src="web/pajak-inti.js"></script>
+<script src="web/bukti-potong.js"></script>
+<script src="web/spt-masa.js"></script>
+<script src="web/cocok-coretax.js"></script>
+<script src="web/sp2dk.js"></script>
+<script src="web/rekon-fiskal.js"></script>
+<script src="web/pph-badan.js"></script>
+<script src="web/tahun-buku.js"></script>
+<script type="module" src="web/bridge.mjs"></script>
+</body>
+</html>
+`);
+console.log(`Selesai: index.html, web/app.js, web/style.css (${PATCHES.length} sambungan)`);
