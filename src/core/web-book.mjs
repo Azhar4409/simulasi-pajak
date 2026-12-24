@@ -29,7 +29,7 @@ const TAX_DOC_FIELDS = new Set(['nfp', 'fp', 'nbp', 'ntpn']);
 const TAX_SETUP = Object.freeze(['npwp', 'pkp', 'pkpTgl', 'klu', 'skema', 'wpTgl', 'umumSejak', 'pph25', 'bentuk', 'jenisUsaha', 'ambangPajak']);
 
 /* bentuk baku: isian kosong dianggap sama dengan tidak ada (layar suka membuat wadah kosong) */
-function stable(value) {
+export function stable(value) {
   if (value === undefined || value === null || value === '' || value === 0) return '';
   if (Array.isArray(value)) return value.length ? `[${value.map(item => stable(item) || '0').join(',')}]` : '';
   if (typeof value === 'object') {
@@ -223,13 +223,15 @@ function assertReturns(previous, next, today) {
   }
 }
 
-/* Buku vs Coretax: koreksinya selalu lewat kotak verifikasi walaupun persetujuan otomatis aktif,
+/* Buku vs Coretax dan hasil scan nota (AI): selalu lewat kotak verifikasi walaupun persetujuan otomatis aktif,
    dan penjelasan selisih menyimpan nilai selisih serta riwayatnya. */
 const RECONCILE_SOURCE = 'Buku vs Coretax';
+const SCAN_SOURCE = 'Scan nota';
 function assertReconciliation(previous, next) {
   const waiting = new Set([...((previous || {}).drafts || []), ...((previous || {}).docs || [])].map(doc => doc.id));
   for (const doc of next.docs || []) {
     if (doc.src === RECONCILE_SOURCE && !waiting.has(doc.id)) throw new TypeError('Koreksi dari Buku vs Coretax harus disetujui di Kotak verifikasi dulu.');
+    if (doc.src === SCAN_SOURCE && !waiting.has(doc.id)) throw new TypeError('Hasil scan nota harus disetujui di Kotak verifikasi dulu.');
   }
   const limit = (next.setup || {}).ambangPajak;
   if (limit !== undefined && !(Number.isInteger(limit) && limit >= 1 && limit <= 1000000)) throw new TypeError('Batas selisih pajak tidak valid.');
@@ -438,13 +440,14 @@ function profileOf(setup) {
 }
 
 function conflict() {
-  const error = new Error('Data perusahaan ini baru saja diubah di tab lain atau oleh pengguna lain. Halaman dimuat ulang supaya tidak saling menimpa.');
+  const error = new Error('Data perusahaan ini baru saja diubah di tab lain atau oleh pengguna lain.');
   error.code = 'WEB_BOOK_CONFLICT';
   return error;
 }
 
-/* `demo: false` di server: data contoh tidak dibagi antar pengguna, jadi tidak disimpan di sana */
-export function createWebBookApi({ store, auth, companies, demo = true, clock = () => Date.now() }) {
+/* `demo: false` di server: data contoh tidak dibagi antar pengguna, jadi tidak disimpan di sana.
+   `assertJournals(lama, baru, hariIni)`: pemeriksaan jurnal di server (server/jurnal.mjs) */
+export function createWebBookApi({ store, auth, companies, demo = true, clock = () => Date.now(), assertJournals = () => {} }) {
   const now = () => new Date(clock()).toISOString();
   const dateOf = time => { const d = new Date(time); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(part => String(part).padStart(2, '0')).join('-'); };
   const read = companyId => store.get(STORES.entities, webBookId(companyId));
@@ -508,6 +511,7 @@ export function createWebBookApi({ store, auth, companies, demo = true, clock = 
       assertFiscal(current && current.book, book);
       assertTaxScheme(current && current.book, book, dateOf(clock()));
       if (companyId !== DEMO_COMPANY_ID) assertReturns(current && current.book, book, dateOf(clock()));
+      assertJournals(current && current.book, book, dateOf(clock()));
       const profile = profileOf(book.setup);
       const before = current ? profileOf(current.book.setup) : null;
       if (before && companyId !== DEMO_COMPANY_ID && JSON.stringify(before) !== JSON.stringify(profile)) {
@@ -520,6 +524,7 @@ export function createWebBookApi({ store, auth, companies, demo = true, clock = 
       if (!demo && companyId === DEMO_COMPANY_ID) throw new TypeError('Data contoh tidak disimpan di server.');
       const user = await auth.assertPermission('company:create');
       if ((book.docs.length || book.drafts.length)) await auth.assertPermission('data:restore');
+      assertJournals(null, book, dateOf(clock()));
       await companies.create({
         id: companyId, ...profileOf(book.setup), jenisUsaha: String(book.setup.jenis || ''), tahunBuku: firstYear(book.setup),
         persediaan: { enabled: true, metode: 'periodic', penilaian: 'weighted_average' }, pengaturanPajak: { tarif: [] }
@@ -565,6 +570,7 @@ export function createWebBookApi({ store, auth, companies, demo = true, clock = 
         }
         validateBook(row.book);
         await authorize(companyId, requiredPermissions(current && current.book, row.book, { demo: companyId === DEMO_COMPANY_ID }));
+        assertJournals(current && current.book, row.book, dateOf(clock()));
         const user = await auth.assertCompanyAccess(companyId, 'company:write');
         const taxHistory = current ? historyAfter(current, row.book, user) : row.taxHistory || [];
         result.push({ ...row, id: webBookId(companyId), taxHistory, rev: Math.max(current ? current.rev : 0, Number(row.rev) || 0) + 1 });

@@ -116,7 +116,7 @@ function validateCompanyDocument(value) {
 }
 
 /* `demo`: sediakan perusahaan contoh untuk setiap akun; `resetData`: isi awal untuk reset simulasi lokal */
-export function buildCore({ store, auth, clock, demo = true, resetData }) {
+export function buildCore({ store, auth, clock, demo = true, resetData, assertJournals }) {
   const companies = new CompanyService({ store, auth, ...(clock ? { clock: () => new Date(clock()).toISOString() } : {}) });
   const openingBalance = Object.freeze({
     approve: (companyId) => updateOpeningBalance(companyId, 'opening-balance:approve', 'approve'),
@@ -194,7 +194,7 @@ export function buildCore({ store, auth, clock, demo = true, resetData }) {
     await store.putCompanyAndGrant(company, user);
     return company;
   }
-  const { prepareRestore: prepareWebBookRestore, ...webBook } = createWebBookApi({ store, auth, companies, demo, ...(clock ? { clock } : {}) });
+  const { prepareRestore: prepareWebBookRestore, ...webBook } = createWebBookApi({ store, auth, companies, demo, ...(assertJournals ? { assertJournals } : {}), ...(clock ? { clock } : {}) });
   const authApi = Object.freeze({
     login: (username, password) => auth.login(username, password),
     logout: () => auth.logout(),

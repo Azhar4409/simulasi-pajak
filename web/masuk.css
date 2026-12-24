@@ -11,3 +11,7 @@
 #masuk .lihat input{width:18px;min-height:18px;height:18px}
 /* nama akun sudah ada di menu samping */
 @media(min-width:900px) and (max-width:1500px){.top .me span{display:none}}
+
+#tertahan{position:fixed;z-index:95;left:50%;bottom:16px;transform:translateX(-50%);width:min(560px,calc(100vw - 24px));box-sizing:border-box;padding:14px 16px;background:#fff;color:#1f2937;border:1px solid #f59e0b;border-left:5px solid #f59e0b;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+#tertahan p{margin:4px 0 10px;font-size:14px;line-height:1.5}
+#tertahan div{display:flex;flex-wrap:wrap;gap:8px}

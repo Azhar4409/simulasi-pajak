@@ -3,6 +3,7 @@
    IndexedDB (../src/core/core.mjs) saat lokal, atau server (server-core.mjs) bila server memakai database. */
 import { roleHasPermission } from '../src/core/permissions.mjs';
 import { DEMO_COMPANY_ID, DEMO_COMPANY_NAME } from '../src/core/web-book.mjs';
+import { applyAgain, sameBook } from './gabung.mjs';
 
 const KEY = 'sim-web-akpajak-v1', RKEY = `${KEY}_perusahaan`, slotKey = id => `${KEY}__${id}`;
 const ROLE_NAMES = {
@@ -11,6 +12,8 @@ const ROLE_NAMES = {
 const USER_ROLES = new Set(['STAFF_FINANCE', 'PIHAK_LAIN']);
 const roleName = role => ROLE_NAMES[role] || role;
 const denied = message => Object.assign(new Error(message), { izin: true });
+/* penolakan yang bukan salah isian: perubahan pengguna ditahan, tidak dibuang */
+const KEEPS_CHANGES = new Set(['WEB_BOOK_CONFLICT', 'NETWORK', 'DATABASE_UNAVAILABLE', 'SERVER_ERROR', 'PAYLOAD_TOO_LARGE']);
 const isSessionError = error => /^(UNAUTHENTICATED|NOT_AUTHENTICATED|SESSION|AUTH_REQUIRED)/.test(error.code || '');
 
 const passwordField = (name, label, complete) => `<label>${label}<input name="${name}" type="password" autocomplete="${complete}" required></label>`;
@@ -66,6 +69,7 @@ async function showLogin(core) {
 function createStorage(core, user, companies) {
   const memory = new Map(), saved = new Map(), legacy = new Map();
   const activeKey = `pembukuan-web-aktif:${user.id}`;
+  const held = new Map();
   let waiting = new Map(), chain = Promise.resolve(), busy = 0, leaving = false;
   const can = permission => roleHasPermission(user.role, permission);
 
@@ -108,12 +112,106 @@ function createStorage(core, user, companies) {
 
   const reload = () => { leaving = true; location.reload(); };
   const notify = message => { if (window.__ui) window.__ui.toast(message); };
-  const reject = (id, error) => {
+
+  /* Perubahan yang belum diterima server tetap di layar. Selama tertahan, tidak ada yang dikirim sampai pengguna memilih;
+     salinannya disimpan di tab ini supaya tidak hilang bila sesi berakhir atau halaman dimuat ulang. */
+  const heldKey = id => `pembukuan-tertahan:${user.id}:${id}`;
+  let retry = 0;
+  const forget = id => { held.delete(id); try { sessionStorage.removeItem(heldKey(id)); } catch { /* tidak apa-apa */ } showHeld(); };
+  const hold = (id, text, base, error) => {
+    held.set(id, { text, base, code: error.code });
+
+    try { sessionStorage.setItem(heldKey(id), JSON.stringify(held.get(id))); } catch { /* terlalu besar: hanya di memori */ }
+    showHeld(/^(NETWORK|DATABASE_UNAVAILABLE|WEB_BOOK_CONFLICT)$/.test(error.code) || isSessionError(error) ? '' : error.message);
+  };
+  const show = (id, json) => {
+    if (JSON.parse(memory.get(RKEY)).aktif !== id) { memory.set(slotKey(id), json); return; }
+    memory.set(KEY, json);
+    window.SIM.PRS.ulang();
+    window.__ui.rerender();
+  };
+  const sendHeld = async id => {
+    const item = held.get(id);
+    if (!item || item.busy) return;
+    item.busy = true;
+    clearTimeout(retry);
+    try {
+      const latest = (await core.webBook.list()).find(company => company.id === id);
+      if (!latest || !latest.book) throw new Error('Perusahaan ini tidak bisa dibuka lagi oleh akun Anda.');
+      const sentText = item.text, asStored = core.webBook.asStored || ((_, value) => value);
+      const mine = await asStored(id, JSON.parse(sentText)), base = await asStored(id, JSON.parse(item.base)), json = JSON.stringify(latest.book);
+      if (item.text !== sentText) { item.busy = false; return sendHeld(id); } /* pengguna masih menambah isian */
+      if (sameBook(mine, latest.book)) { /* sebenarnya sudah tersimpan, hanya jawabannya yang tidak sampai */
+        saved.set(id, { rev: latest.rev, json: item.text });
+        forget(id);
+        return notify('Perubahan sudah tersimpan.');
+      }
+      const result = applyAgain(base, mine, latest.book);
+      saved.set(id, { rev: latest.rev, json });
+      const text = JSON.stringify(result.book);
+      forget(id);
+      show(id, text);
+      schedule(id, text);
+      if (result.failed.length) alert(`Yang berikut juga diubah orang lain, jadi memakai isi terbaru. Periksa lalu ulangi bila perlu:\n\n${result.failed.map(name => `• ${name}`).join('\n')}`);
+      else notify('Perubahan Anda digabung dengan data terbaru.');
+    } catch (error) {
+      item.busy = false;
+      if (isSessionError(error)) return reload();
+      item.code = error.code;
+      showHeld(error.message);
+    }
+  };
+  const dropHeld = async id => {
+    if (!confirm('Buang perubahan yang belum tersimpan dan pakai data terbaru?')) return;
+    forget(id);
+    leaving = true;
+    location.reload();
+  };
+  const copyHeld = id => {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([held.get(id).text], { type: 'application/json' }));
+    link.download = 'Perubahan_belum_tersimpan.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  };
+  function showHeld(problem = '') {
+    const old = document.getElementById('tertahan');
+    if (old) old.remove();
+    clearTimeout(retry);
+    const [id, item] = [...held][0] || [];
+    if (!id) return;
+    const offline = item.code === 'NETWORK' || item.code === 'DATABASE_UNAVAILABLE', box = document.createElement('div');
+    box.id = 'tertahan';
+    box.setAttribute('role', 'alert');
+    const title = document.createElement('b'), text = document.createElement('p'), actions = document.createElement('div');
+    title.textContent = 'Perubahan Anda belum tersimpan';
+    text.textContent = problem || (offline ? 'Server tidak bisa dihubungi. Isian Anda tetap di layar dan akan dicoba lagi otomatis.'
+      : item.code === 'WEB_BOOK_CONFLICT' ? 'Orang lain baru saja menyimpan data perusahaan ini. Isian Anda tetap di layar, dan data mereka tidak tertimpa.'
+        : 'Ada perubahan dari sesi sebelumnya yang belum terkirim ke server.');
+    for (const [label, run, main] of [[offline ? 'Coba lagi' : 'Gabungkan dengan data terbaru', sendHeld, true], ['Unduh salinan', copyHeld], ['Buang', dropHeld]]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = main ? 'btn s' : 'btn s o';
+      button.textContent = label;
+      button.addEventListener('click', () => run(id));
+      actions.append(button);
+    }
+    box.append(title, text, actions);
+    document.body.append(box);
+    if (offline) retry = setTimeout(() => sendHeld(id), 20000);
+  }
+
+  const reject = (id, error, sent) => {
     console.warn('Perubahan ditolak:', error.message);
+    const text = waiting.get(id) || sent;
     waiting.delete(id);
-    if (isSessionError(error)) return reload();
     const last = saved.get(id);
-    if (error.code === 'WEB_BOOK_CONFLICT' || !last || !last.json || !window.SIM) {
+    if (text && last && last.json && (isSessionError(error) || KEEPS_CHANGES.has(error.code))) {
+      hold(id, text, last.json, error);
+      return isSessionError(error) ? reload() : undefined;
+    }
+    if (isSessionError(error)) return reload();
+    if (!last || !last.json || !window.SIM) {
       alert(error.message);
       return reload();
     }
@@ -136,6 +234,8 @@ function createStorage(core, user, companies) {
     return chain;
   };
   const schedule = (id, json) => {
+    const kept = held.get(id);
+    if (kept) { kept.text = json; try { sessionStorage.setItem(heldKey(id), JSON.stringify({ ...kept, busy: undefined })); } catch { /* hanya di memori */ } return; }
     const last = saved.get(id);
     if (json.includes('"__baru"') || (last && last.json === json && !waiting.has(id))) return;
     if (!last && !can('company:create')) throw denied(`Peran ${roleName(user.role)} tidak boleh membuat perusahaan baru.`);
@@ -150,11 +250,11 @@ function createStorage(core, user, companies) {
       try {
         const rev = current ? await core.webBook.save(id, JSON.parse(text), current.rev) : await core.webBook.create(id, JSON.parse(text));
         saved.set(id, { rev, json: text });
-      } catch (error) { reject(id, error); }
+      } catch (error) { reject(id, error, text); }
     });
   };
 
-  window.addEventListener('beforeunload', event => { if (busy && !leaving) event.preventDefault(); });
+  window.addEventListener('beforeunload', event => { if ((busy || held.size) && !leaving) event.preventDefault(); });
 
   return {
     akun: { id: user.id, nama: user.displayName || user.username, label: roleName(user.role), peran: USER_ROLES.has(user.role) ? 'user' : 'kons' },
@@ -205,10 +305,27 @@ function createStorage(core, user, companies) {
     revisi: id => `${(saved.get(id) || {}).rev || 0}|${waiting.has(id)}`,
     pengguna: id => core.webBook.users(id),
     aturAkses: (id, userId, allowed) => core.webBook.setAccess(id, userId, allowed),
+    /* cadangan satu perusahaan: lampiran di server ikut dimasukkan ke file */
+    salinanBuku: async book => (core.exportBook ? core.exportBook(book) : book),
     cadangan: async () => { await chain; return core.exportBackup(); },
     async pulihkan(text) { await chain; await core.importBackup(JSON.parse(text)); reload(); },
-    async keluar() {
+    /* perubahan dari sesi sebelumnya di tab ini: tampilkan lagi supaya bisa dikirim */
+    tertahan() {
+      for (const company of companies) {
+        let item = null;
+        try { item = JSON.parse(sessionStorage.getItem(heldKey(company.id))); } catch { /* rusak: abaikan */ }
+        if (!item || !item.text || !item.base) continue;
+        held.set(company.id, { ...item, code: item.code === 'WEB_BOOK_CONFLICT' ? item.code : '' });
+        show(company.id, item.text);
+      }
+      showHeld();
+    },
+    async keluar(otomatis) {
       await chain;
+      if (held.size && otomatis !== true) {
+        if (!confirm('Ada perubahan yang belum tersimpan. Tetap keluar dan membuangnya?')) return;
+        for (const id of [...held.keys()]) forget(id);
+      }
       try { await core.auth.logout(); } catch (error) { return notify(`Belum keluar. ${error.message}`); }
       reload();
     },
@@ -233,7 +350,18 @@ async function toDataUrl(blob) {
   return canvas.toDataURL('image/jpeg', 0.85);
 }
 
-export function scanToForm(result) {
+/* Tunai -> Kas, transfer -> Bank, tempo -> Kredit. Kartu, QRIS, dan e-wallet mengikuti setelan perusahaan (setup.caraBayar);
+   yang tidak jelas atau belum disetel dikosongkan supaya dipilih pengguna. */
+export function paymentFromScan(result, choices = {}) {
+  const method = result.metodeBayar || (result.lunas === false ? 'tempo' : 'tidak_jelas');
+  const fixed = { tunai: 'Kas', transfer: 'Bank', tempo: 'Kredit' }[method];
+  const group = { kartu_debit: 'debit', kartu_kredit: 'kartuKredit', qris: 'qris', ewallet: 'qris' }[method];
+  const chosen = fixed || (group && choices[group]) || '';
+  return ['Kas', 'Bank', 'Kredit'].includes(chosen) ? chosen : '';
+}
+const METHOD_NAMES = { kartu_debit: 'kartu debit', kartu_kredit: 'kartu kredit', qris: 'QRIS', ewallet: 'e-wallet' };
+
+export function scanToForm(result, choices) {
   const purchase = result.jenis === 'Pembelian Barang';
   const { subtotal = 0, discount = 0, ppn = 0 } = result.financial || {};
   /* PPN di luar harga hanya bila subtotal - diskon + PPN lebih dekat ke total */
@@ -242,7 +370,7 @@ export function scanToForm(result) {
   const clean = /^Tidak ditemukan anomali/i.test(result.anomaly || '');
   return {
     jenis: purchase ? 'Pembelian' : 'Biaya', mitra: result.lawan, npwp: result.npwp, tanggal: result.tgl, no_nota: result.no,
-    no_faktur: '', termasuk_ppn: ppn > 0 && !exclusive, cara: result.lunas === false ? 'Kredit' : 'Bank',
+    no_faktur: '', termasuk_ppn: ppn > 0 && !exclusive, cara: paymentFromScan(result, choices), metode: METHOD_NAMES[result.metodeBayar] || '', bukti_bayar: result.buktiBayar || '',
     lines: (result.items || []).filter(item => item.name || item.total_price).map(item => ({
       nama: item.name, qty: item.quantity || 1, harga: Math.round((item.total_price / (item.quantity || 1)) * 100) / 100 || item.unit_price, ppn: ppn > 0
     })),
@@ -267,7 +395,7 @@ function createAi() {
             dataUrl: await toDataUrl(images[0]), fileName: 'nota.jpg', year: window.SIM.Y,
             categories: { 'Pembelian Barang': ['Barang dagangan'], Biaya: window.__AK_BIAYA.map(row => row[1]) },
             companyContext: { nama: setup.nama, sektor: 'dagang', pkp: setup.pkp !== false }
-          }));
+          }), setup.caraBayar);
         }
       };
     },
@@ -307,7 +435,7 @@ async function start() {
   window.CoreLS = createStorage(core, user, await core.webBook.list());
   window.CoreAI = createAi();
   const session = core.auth.getSession();
-  if (session) setTimeout(() => window.CoreLS.keluar(), Math.max(0, session.expiresAt - Date.now()));
+  if (session) setTimeout(() => window.CoreLS.keluar(true), Math.max(0, session.expiresAt - Date.now()));
   await new Promise((resolve, fail) => {
     const script = document.createElement('script');
     script.src = 'web/app.js';
@@ -315,6 +443,7 @@ async function start() {
     script.onerror = () => fail(new Error('web/app.js tidak termuat. Jalankan node tools/build-ui.mjs.'));
     document.body.appendChild(script);
   });
+  window.CoreLS.tertahan();
   const message = sessionStorage.getItem('pembukuan-web-pesan');
   sessionStorage.removeItem('pembukuan-web-pesan');
   if (message && window.__ui) window.__ui.toast(message);

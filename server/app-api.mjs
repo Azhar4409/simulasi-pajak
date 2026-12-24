@@ -6,8 +6,12 @@ import { AuthenticationError, LocalAuthService } from '../src/core/auth.mjs';
 import { validateBackup } from '../src/core/backup.mjs';
 import { buildCore } from '../src/core/core-api.mjs';
 import { DATABASE_VERSION } from '../src/core/database.mjs';
+import { roleHasPermission } from '../src/core/permissions.mjs';
 import { DEMO_COMPANY_ID, WEB_BOOK_TYPE } from '../src/core/web-book.mjs';
+import { assertJournals } from './jurnal.mjs';
+import { loadFile, missingFiles, saveFile } from './lampiran.mjs';
 import { PgStore } from './pg-store.mjs';
+import { redactBook, restoreBook, seesAll } from './samaran.mjs';
 import {
   closeAllSessions, closeSession, countUse, createUser, hashPassword, normalizeUsername, openSession, readSession, SESSION_HOURS, verifyPassword
 } from './accounts.mjs';
@@ -73,22 +77,40 @@ const summary = row => ({
   barang: (row.book.barang || []).length, mitra: (row.book.mitra || []).length, saldoAwal: Object.keys(row.book.sa || {}).length
 });
 
+/* buku yang dikirim peran terbatas dipulihkan dulu dari samarannya, lalu lampirannya dipastikan sudah ada di server */
+async function readBook({ store, db, sight }, id, book) {
+  const row = await store.get('entities', `${WEB_BOOK_TYPE}:${id}`);
+  const before = row && row.book, full = await sight.restore(id, book, before);
+  if ((await missingFiles(db, id, full, before)).length) throw new TypeError('Ada lampiran yang belum terunggah. Coba simpan lagi.');
+  return { before, book: full };
+}
+
 /* `lock`: perusahaan yang sedang ditulis dikunci selama transaksi, jadi dua penyimpanan bersamaan tidak saling menimpa */
 const ACTIONS = {
   sesi: async ({ user, session }) => ({ user, expiresAt: session.expiresAt }),
-  daftar: async ({ core }) => ({ companies: await core.webBook.list() }),
+  daftar: async ({ core, sight }) => {
+    const companies = await core.webBook.list();
+    for (const company of companies) company.book = await sight.redact(company.id, company.book);
+    return { companies };
+  },
   simpan: {
     lock: input => [need(input.id, 'Perusahaan')],
-    run: async ({ core, store, log }, { id, book, rev }) => {
-      const before = await store.get('entities', `${WEB_BOOK_TYPE}:${id}`);
+    run: async (at, { id, book: sent, rev }) => {
+      const { core, auth, store, log } = at;
+      await auth.assertCompanyAccess(id, 'company:write');
+      /* versi diperiksa lebih dulu: samaran hanya bisa dipulihkan terhadap versi yang dibaca pengguna */
+      const current = await store.get('entities', `${WEB_BOOK_TYPE}:${id}`);
+      if ((current ? current.rev : 0) !== rev) throw Object.assign(new Error('Data perusahaan ini baru saja diubah di tab lain atau oleh pengguna lain.'), { code: 'WEB_BOOK_CONFLICT' });
+      const { before, book } = await readBook(at, id, sent);
       const next = await core.webBook.save(id, book, rev);
-      await log('simpan', id, { rev: next, ...changedDocs(before && before.book, book) });
+      await log('simpan', id, { rev: next, ...changedDocs(before, book) });
       return { rev: next };
     }
   },
   buat: {
     lock: input => [need(input.id, 'Perusahaan')],
-    run: async ({ core, log }, { id, book }) => {
+    run: async ({ core, db, log }, { id, book }) => {
+      if ((await missingFiles(db, id, book)).length) throw new TypeError('Lampiran diunggah setelah perusahaannya dibuat.');
       const rev = await core.webBook.create(id, book);
       await log('buat perusahaan', id, { rev, ...changedDocs({}, book) });
       return { rev };
@@ -99,16 +121,35 @@ const ACTIONS = {
     run: async ({ core, log }, { id }) => { await core.deleteCompany(id); await log('hapus perusahaan', id); return {}; }
   },
   'riwayat-pajak': async ({ core }, { id }) => ({ history: await core.webBook.taxHistory(need(id, 'Perusahaan')) }),
-  cadangan: async ({ core, log }) => {
+  /* satu berkas per permintaan; isinya diperiksa server */
+  'lampiran-simpan': async ({ auth, db, user }, { id, data }) => {
+    await auth.assertCompanyAccess(need(id, 'Perusahaan'), 'company:write');
+    await auth.assertCompanyAccess(id, 'transaction:update');
+    return saveFile(db, id, user.id, data);
+  },
+  /* untuk melanjutkan pemindahan yang terputus */
+  'lampiran-kurang': async ({ auth, db, store }, { id }) => {
+    await auth.assertCompanyAccess(need(id, 'Perusahaan'), 'data:restore');
+    const row = await store.get('entities', `${WEB_BOOK_TYPE}:${id}`);
+    return { kurang: row ? await missingFiles(db, id, row.book) : [] };
+  },
+  cadangan: async ({ core, sight, log }) => {
+    sight.assertAll();
     const backup = await core.exportBackup();
     for (const company of backup.companies) await log('unduh cadangan', company.id);
     return { backup };
   },
   pulihkan: {
     lock: ({ backup }) => (Array.isArray((backup || {}).companies) ? backup.companies.map(company => String((company || {}).id)) : []),
-    run: async ({ core, log }, { backup }) => {
+    run: async ({ core, db, sight, store, log }, { backup }) => {
+      sight.assertAll();
       if (((backup || {}).entities || []).some(row => row && row.entityType !== WEB_BOOK_TYPE)) throw new TypeError('Cadangan memuat jenis data yang tidak didukung server.');
+      /* izin perusahaannya diperiksa importBackup; lampiran diperiksa sesudahnya di transaksi yang sama */
+      const books = ((backup || {}).entities || []).filter(row => row && row.book);
+      const old = new Map();
+      for (const row of books) old.set(row.companyId, ((await store.get('entities', `${WEB_BOOK_TYPE}:${row.companyId}`)) || {}).book);
       await core.importBackup(backup);
+      for (const row of books) if ((await missingFiles(db, row.companyId, row.book, old.get(row.companyId))).length) throw new TypeError('Ada lampiran di cadangan yang belum terunggah. Coba pulihkan lagi.');
       for (const company of backup.companies) await log('pulihkan cadangan', company.id);
       return {};
     }
@@ -116,19 +157,20 @@ const ACTIONS = {
   /* memindahkan satu perusahaan dari cadangan aplikasi lokal; ID, isi, dan riwayat dipertahankan */
   pindahkan: {
     lock: input => [need(((input || {}).company || {}).id, 'Perusahaan')],
-    run: async ({ core, auth, store, log }, { company, entity }) => {
+    run: async ({ core, auth, db, sight, store, log }, { company, entity }) => {
       const backup = { format: 'accounting-core-backup', schemaVersion: DATABASE_VERSION, companies: [company], entities: [entity] };
       const checked = validateBackup(backup);
       if (!checked.ok) throw new TypeError(`Data perusahaan tidak valid: ${checked.errors.join(' ')}`);
       if (company.id === DEMO_COMPANY_ID || entity.entityType !== WEB_BOOK_TYPE || (entity.book || {}).pid !== company.id) throw new TypeError('Data perusahaan ini tidak bisa dipindahkan.');
       await auth.assertPermission('company:create');
       await auth.assertPermission('data:restore');
+      sight.assertAll();
       if (await store.get('companies', company.id)) throw fail(409, 'COMPANY_EXISTS', 'Perusahaan ini sudah ada di server.');
       await store.addCompanyAndGrant(company);
       await core.importBackup(backup);
       const saved = summary(await store.get('entities', `${WEB_BOOK_TYPE}:${company.id}`));
       await log('pindahkan dari lokal', company.id, saved);
-      return { hasil: saved };
+      return { hasil: saved, lampiranKurang: await missingFiles(db, company.id, entity.book) };
     }
   },
   riwayat: async ({ auth, db }, { id }) => {
@@ -202,6 +244,7 @@ async function managedUser(auth, db, id, userId) {
 function describe(error) {
   if (error.status) return error;
   if (error instanceof AuthenticationError) return Object.assign(error, { status: /^(SESSION|INVALID)/.test(error.code) ? 401 : 403 });
+  if (error.code === 'JOURNAL_INVALID') return Object.assign(error, { status: 422 });
   if (error.code === 'WEB_BOOK_CONFLICT') return Object.assign(error, { status: 409 });
   if (error.code === '23505') return fail(409, 'ALREADY_EXISTS', 'Data ini sudah ada.');
   if (/^(ECONN|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|57P|08|53|28|3D|42P01|3F000)/.test(String(error.code)) || /timeout|Connection terminated/i.test(error.message)) {
@@ -243,8 +286,16 @@ export function createAppApi({ env = process.env, pool: givenPool, hosted = fals
   const context = async (db, session) => {
     const store = new PgStore(db, session.userId);
     const auth = new RequestAuth(store, session.userId);
+    const user = auth.publicUser(await auth.assertPermission('company:read'));
+    const can = permission => roleHasPermission(user.role, permission), viewer = user.displayName || user.username;
+    const maskKey = async id => ((await db.query('SELECT mask_key FROM akpajak.companies WHERE id = $1', [id])).rows[0] || {}).mask_key || '';
+    const sight = {
+      redact: async (id, book) => (seesAll(can) ? book : redactBook(book, can, await maskKey(id), viewer).book),
+      restore: async (id, book, before) => (seesAll(can) ? book : restoreBook(book, before, can, await maskKey(id), viewer)),
+      assertAll: () => { if (!seesAll(can)) throw new AuthenticationError('PERMISSION_DENIED', 'Peran ini tidak punya izin melihat semua data perusahaan.'); }
+    };
     return {
-      db, store, auth, session, core: buildCore({ store, auth, clock, demo: false }), user: auth.publicUser(await auth.assertPermission('company:read')),
+      db, store, auth, session, sight, core: buildCore({ store, auth, clock, demo: false, assertJournals }), user,
       log: (action, companyId, detail = {}) => db.query('INSERT INTO akpajak.audit_log (user_id, company_id, action, detail) VALUES ($1, $2, $3, $4)', [session.userId, companyId, action, JSON.stringify(detail)])
     };
   };
@@ -285,8 +336,21 @@ export function createAppApi({ env = process.env, pool: givenPool, hosted = fals
     });
   }
 
+  async function download(req) {
+    if (!configured) throw fail(503, 'SERVER_NOT_READY', 'Database server belum dipasang.');
+    const session = await readSession(await getPool(), token(req));
+    if (!session || session.mustChange) throw new AuthenticationError('SESSION_REQUIRED', 'Sesi sudah berakhir. Silakan masuk lagi.');
+    const query = new URL(req.url, 'http://x').searchParams;
+    return transaction(async db => {
+      const { auth } = await context(db, session), id = need(query.get('c'), 'Perusahaan');
+      await auth.assertCompanyAccess(id, 'document:read');
+      return { file: await loadFile(db, id, query.get('h')) };
+    });
+  }
+
   async function run(req, name) {
     if (req.method === 'GET' && name === 'status') return { data: { mode: 'server', ...(await status()) } };
+    if (req.method === 'GET' && name === 'lampiran') return download(req);
     if (req.method !== 'POST') throw fail(405, 'METHOD_NOT_ALLOWED', 'Metode tidak didukung.');
     if (!web.isSameSiteOrigin(req)) throw fail(403, 'FORBIDDEN_ORIGIN', 'Origin tidak diizinkan.');
     if (!configured) throw fail(503, 'SERVER_NOT_READY', 'Database server belum dipasang.');
@@ -312,7 +376,14 @@ export function createAppApi({ env = process.env, pool: givenPool, hosted = fals
     async handle(req, res) {
       const name = new URL(req.url, 'http://x').pathname.slice('/api/app/'.length);
       try {
-        const { data, headers } = await run(req, name);
+        const { data, headers, file } = await run(req, name);
+        if (file) {
+          res.writeHead(200, {
+            'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Content-Type': file.mime, 'Content-Length': file.bytes.length, 'Cache-Control': 'private, no-store',
+            'Content-Security-Policy': "default-src 'none'; sandbox", 'Content-Disposition': file.mime === 'application/pdf' ? 'attachment; filename="lampiran.pdf"' : 'inline'
+          });
+          return res.end(file.bytes);
+        }
         const text = Buffer.from(JSON.stringify({ ok: true, ...data }));
         const zip = text.length > 2000 && /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''));
         res.writeHead(200, {

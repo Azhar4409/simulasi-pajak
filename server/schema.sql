@@ -28,6 +28,8 @@ CREATE TABLE IF NOT EXISTS akpajak.companies (
   deleted_at timestamptz,
   deleted_by uuid REFERENCES akpajak.users (id)
 );
+-- kunci samaran nama dan identitas untuk peran yang tidak boleh melihatnya (server/samaran.mjs)
+ALTER TABLE akpajak.companies ADD COLUMN IF NOT EXISTS mask_key text NOT NULL DEFAULT gen_random_uuid()::text;
 
 CREATE TABLE IF NOT EXISTS akpajak.company_access (
   company_id text NOT NULL REFERENCES akpajak.companies (id),
@@ -61,6 +63,18 @@ CREATE TABLE IF NOT EXISTS akpajak.book_copies (
   created_by uuid REFERENCES akpajak.users (id)
 );
 
+-- foto nota, faktur, dan PDF; satu baris per berkas, dikenali dari sidik isinya
+CREATE TABLE IF NOT EXISTS akpajak.attachments (
+  company_id text NOT NULL REFERENCES akpajak.companies (id),
+  sha256 text NOT NULL CHECK (sha256 ~ '^[0-9a-f]{64}$'),
+  mime text NOT NULL CHECK (mime IN ('image/jpeg', 'image/png', 'image/webp', 'application/pdf')),
+  size integer NOT NULL,
+  data bytea NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  created_by uuid REFERENCES akpajak.users (id),
+  PRIMARY KEY (company_id, sha256)
+);
+
 CREATE TABLE IF NOT EXISTS akpajak.audit_log (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   at timestamptz NOT NULL DEFAULT now(),
@@ -84,5 +98,6 @@ ALTER TABLE akpajak.companies ENABLE ROW LEVEL SECURITY;
 ALTER TABLE akpajak.company_access ENABLE ROW LEVEL SECURITY;
 ALTER TABLE akpajak.books ENABLE ROW LEVEL SECURITY;
 ALTER TABLE akpajak.book_copies ENABLE ROW LEVEL SECURITY;
+ALTER TABLE akpajak.attachments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE akpajak.audit_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE akpajak.counters ENABLE ROW LEVEL SECURITY;

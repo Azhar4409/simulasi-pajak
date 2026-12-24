@@ -71,6 +71,11 @@ Aktif bila `DATABASE_URL` diisi, dan selalu di hosting. Aturan bisnis tidak ditu
 | `server/schema.sql` | Tabel di skema `akpajak`. Aman dijalankan berulang |
 | `server/pg-store.mjs` | Penyimpanan PostgreSQL dengan bentuk yang sama seperti `LocalDataStore` |
 | `server/accounts.mjs` | Kata sandi bcrypt, sesi, pembatas percobaan |
+| `server/jurnal.mjs` | Menghitung ulang jurnal sebelum buku disimpan, lalu menolak yang tidak sah |
+| `server/mesin.js` | Mesin jurnal, dibuat `tools/build-ui.mjs` dari teks yang sama dengan `web/app.js`. Jangan diedit manual |
+| `server/samaran.mjs` | Menyamarkan data gaji, identitas, dan lampiran menurut izin baca, lalu memulihkannya saat disimpan |
+| `server/lampiran.mjs` | Lampiran satu berkas per permintaan; jenisnya diperiksa dari isinya |
+| `web/gabung.mjs` | Menerapkan lagi perubahan pengguna sesudah bentrok simpan |
 | `server/app-api.mjs` | `/api/app/*`: sesi, izin, transaksi database, riwayat, pemindahan |
 | `web/server-core.mjs` | Pasangannya di browser |
 

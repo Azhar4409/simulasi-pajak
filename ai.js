@@ -746,17 +746,30 @@ ATURAN KOGNITIF & INTEGRITAS MATEMATIS (WAJIB DIPATUHI SECARA KETAT):
 
 KONTEKS TANGGAL TRANSAKSI:
 3. Tahun berjalan saat ini adalah ${yr}.
-4. Jika tanggal transaksi pada nota tidak mencantumkan tahun secara jelas, terpotong, buram, atau tidak terdeteksi, WAJIB menetapkan tahun ke ${yr}. Format tanggal harus selalu YYYY-MM-DD.
+4. Jika tanggal transaksi pada nota tidak mencantumkan tahun secara jelas, terpotong, buram, atau tidak terdeteksi, WAJIB menetapkan tahun ke ${yr}. Format tanggal harus selalu YYYY-MM-DD. Tanggal di nota Indonesia berurutan hari/bulan/tahun: 05/11/${yr} adalah 5 November, ditulis ${yr}-11-05.
+
+KONTEKS CARA BAYAR ("metode_bayar"):
+5. Isi hanya dari yang tertulis di nota: "tunai" (Tunai/Cash/Kembali), "transfer" (Transfer/TF/nomor rekening tujuan yang ditandai sudah dibayar), "kartu_debit", "kartu_kredit", "qris", "ewallet", atau "tempo" (Tempo/Kredit/Belum lunas/jatuh tempo).
+6. Jika nota tidak menyebut cara bayarnya, WAJIB isi "tidak_jelas". JANGAN menebak. Salin tulisan yang menjadi dasarnya ke "bukti_bayar", atau kosongkan.
 
 Kembalikan HANYA JSON murni (tanpa markdown) dengan skema berikut:
 {
   "vendor": {"name": "string", "address": "string", "npwp": "string", "phone": "string"},
   "invoice_metadata": {"invoice_number": "string", "date": "YYYY-MM-DD"},
-  "transaction": {"jenis": "Biaya|Pembelian Barang|Penjualan|Pendapatan Lain", "kat": "string", "lunas": true, "memo": "string"},
+  "transaction": {"jenis": "Biaya|Pembelian Barang|Penjualan|Pendapatan Lain", "kat": "string", "lunas": true, "metode_bayar": "tunai|transfer|kartu_debit|kartu_kredit|qris|ewallet|tempo|tidak_jelas", "bukti_bayar": "string", "memo": "string"},
   "financial_summary": {"subtotal": 0, "tax_amount": 0, "discount": 0, "total_amount": 0, "dpp_ppn": 0, "ppn": 0, "dpp_nonppn": 0},
   "items": [{"sku_or_name": "string", "quantity": 1, "unit_price": 0, "total_price": 0}],
   "audit_notes": {"confidence_level": "HIGH|MEDIUM|LOW", "confidence_score": 85, "anomaly_detected": "string"}
 }`;
+  }
+
+  /* cara bayar dari jawaban AI; yang tidak dikenal atau bertentangan dianggap tidak jelas, bukan ditebak */
+  const PAYMENT_METHODS = ['tunai', 'transfer', 'kartu_debit', 'kartu_kredit', 'qris', 'ewallet', 'tempo'];
+  function paymentMethod(value, lunas) {
+    const key = String(value || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    const method = PAYMENT_METHODS.includes(key) ? key : { cash: 'tunai', debit: 'kartu_debit', kredit: 'tempo', e_wallet: 'ewallet' }[key] || '';
+    if (lunas === false) return !method || method === 'tempo' ? 'tempo' : 'tidak_jelas';
+    return method || 'tidak_jelas';
   }
 
   function parseNumber(value) {
@@ -940,6 +953,8 @@ Kembalikan HANYA JSON murni (tanpa markdown) dengan skema berikut:
 
     const lunasVal = trxObj.lunas !== undefined ? trxObj.lunas : ex.lunas;
     const lunas = lunasVal === false ? false : true;
+    const metodeBayar = paymentMethod(trxObj.metode_bayar || ex.metode_bayar, lunasVal);
+    const buktiBayar = String(trxObj.bukti_bayar || '').trim().slice(0, 80);
 
     const no = String(metaObj.invoice_number || ex.no || '').trim();
     const tgl = normalizeInvoiceDate(metaObj.date || ex.tgl, yr);
@@ -959,6 +974,8 @@ Kembalikan HANYA JSON murni (tanpa markdown) dengan skema berikut:
       kat,
       total: totalAmount,
       lunas,
+      metodeBayar,
+      buktiBayar,
       memo,
       yakin,
       confidence: effectiveConf,

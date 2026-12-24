@@ -17,7 +17,7 @@ async function call(name, data = {}, retries = 2) {
   if (body.length > 50000) {
     body = await new Response(new Blob([body]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
     Object.assign(headers, { 'Content-Type': 'application/octet-stream', 'X-Isi': 'gzip' });
-    if (body.size > MAX_SEND) throw problem('PAYLOAD_TOO_LARGE', 'Data perusahaan ini terlalu besar untuk dikirim. Kurangi lampiran foto atau PDF dulu.');
+    if (body.size > MAX_SEND) throw problem('PAYLOAD_TOO_LARGE', 'Data perusahaan ini terlalu besar untuk dikirim sekali jalan.');
   }
   let response, result;
   try {
@@ -39,7 +39,59 @@ class DemoAuth extends LocalAuthService {
   logout() {}
 }
 
-const sha256 = async text => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), byte => byte.toString(16).padStart(2, '0')).join('');
+/* ---------- lampiran: di buku hanya alamatnya, berkasnya dikirim sendiri-sendiri ---------- */
+const hex = buffer => Array.from(new Uint8Array(buffer), byte => byte.toString(16).padStart(2, '0')).join('');
+const KINDS = [['/9j/', 'image/jpeg'], ['iVBORw0KGgo', 'image/png'], ['UklGR', 'image/webp'], ['JVBERi0', 'application/pdf']];
+const isInline = url => typeof url === 'string' && url.startsWith('data:');
+const fileUrl = (id, hash) => `api/app/lampiran?c=${encodeURIComponent(id)}&h=${hash}`;
+const hashes = new Map(), sent = new Set();
+async function hashOf(url) {
+  if (!hashes.has(url)) {
+    const bytes = Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), letter => letter.charCodeAt(0));
+    hashes.set(url, hex(await crypto.subtle.digest('SHA-256', bytes)));
+  }
+  return hashes.get(url);
+}
+const urlsIn = book => [...new Set([...Object.values(book.bukti || {}).map(file => file && file.url), ...[...(book.docs || []), ...(book.drafts || [])].map(doc => doc && doc.lamp)])];
+/* salinan buku dengan alamat lampiran diganti menurut `change` */
+function withUrls(book, change) {
+  const doc = item => (item && item.lamp ? { ...item, lamp: change(item.lamp) } : item);
+  return {
+    ...book, docs: (book.docs || []).map(doc), drafts: (book.drafts || []).map(doc),
+    ...(book.bukti ? { bukti: Object.fromEntries(Object.entries(book.bukti).map(([key, file]) => [key, file && file.url ? { ...file, url: change(file.url) } : file])) } : {})
+  };
+}
+async function sendFile(id, url) {
+  const key = `${id}|${await hashOf(url)}`;
+  if (sent.has(key)) return;
+  const base64 = url.slice(url.indexOf(',') + 1), [, mime] = KINDS.find(([start]) => base64.startsWith(start)) || [];
+  await call('lampiran-simpan', { id, data: mime ? `data:${mime};base64,${base64}` : url });
+  sent.add(key);
+}
+/* lampiran baru -> alamat di server */
+async function toServer(id, book, upload = true) {
+  const inline = urlsIn(book).filter(isInline), changed = new Map();
+  for (const url of inline) {
+    if (upload) await sendFile(id, url);
+    changed.set(url, fileUrl(id, await hashOf(url)));
+  }
+  return inline.length ? withUrls(book, url => changed.get(url) || url) : book;
+}
+/* alamat di server -> isi berkas, supaya file cadangan lengkap dan bisa dibuka di aplikasi lokal */
+async function toFile(book) {
+  const files = new Map(), waiting = urlsIn(book).filter(url => typeof url === 'string' && url.startsWith('api/app/lampiran?'));
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    for (let url; (url = waiting.pop());) {
+      const response = await fetch(url, { credentials: 'same-origin' });
+      if (!response.ok) throw problem('ATTACHMENT_NOT_FOUND', 'Ada lampiran yang tidak bisa diambil. Cadangan dibatalkan supaya tidak terpotong.');
+      const blob = await response.blob();
+      files.set(url, await new Promise((resolve, fail) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = fail; reader.readAsDataURL(blob); }));
+    }
+  }));
+  return files.size ? withUrls(book, url => files.get(url) || url) : book;
+}
+
+const sha256 = async text => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
 
 /* cadangan lengkap dari aplikasi lokal: satu per satu perusahaan, lalu isi di server dibandingkan dengan isi file */
 async function migrate(text) {
@@ -57,13 +109,32 @@ async function migrate(text) {
     }
     /* ID bawaan simulasi lokal sama di semua komputer, jadi diganti */
     const id = source.id === 'company-demo' ? `p${crypto.randomUUID()}` : source.id;
-    const company = { ...source, id, companyId: id }, book = { ...row.book, pid: id };
-    const name = book.setup.nama || source.nama;
+    const company = { ...source, id, companyId: id }, full = { ...row.book, pid: id };
+    const name = full.setup.nama || source.nama;
+    /* bila pemindahan sebelumnya terputus, yang dilanjutkan hanya lampiran yang belum sampai */
+    const finishFiles = async () => {
+      const { kurang } = await call('lampiran-kurang', { id }), wanted = new Set(kurang);
+      for (const url of urlsIn(full).filter(isInline)) if (wanted.has(await hashOf(url))) await sendFile(id, url);
+      const left = (await call('lampiran-kurang', { id })).kurang.length;
+      if (left) throw problem('ATTACHMENT_NOT_FOUND', `${left} lampiran belum sampai di server. Pilih file yang sama sekali lagi untuk melanjutkan.`);
+      return wanted.size;
+    };
     try {
-      const { hasil } = await call('pindahkan', { company, entity: { ...row, id: webBookId(id), companyId: id, book } });
+      const book = await toServer(id, full, false);
+      const { hasil, lampiranKurang } = await call('pindahkan', { company, entity: { ...row, id: webBookId(id), companyId: id, book } });
+      if (lampiranKurang.length) await finishFiles();
       const same = hasil.sidik === await sha256(JSON.stringify(book)) && hasil.transaksi === book.docs.length && hasil.draf === book.drafts.length;
       results.push({ nama: name, ok: same, ...hasil, pesan: same ? 'Isi di server sama persis dengan file.' : 'Isi di server berbeda dengan file. Jangan dipakai dulu.' });
-    } catch (error) { results.push({ nama: name, ok: false, pesan: error.message }); }
+    } catch (error) {
+      let message = error.message;
+      if (error.code === 'COMPANY_EXISTS') {
+        try {
+          const added = await finishFiles();
+          if (added) { results.push({ nama: name, ok: true, pesan: `${added} lampiran yang tertinggal sudah dikirim.` }); continue; }
+        } catch (failure) { message = failure.message; }
+      }
+      results.push({ nama: name, ok: false, pesan: message });
+    }
   }
   return results;
 }
@@ -101,16 +172,32 @@ export async function createServerCore() {
     },
     webBook: {
       list: async () => [...await demo.webBook.list(), ...(await call('daftar')).companies],
-      save: async (id, value, rev) => (book(id) ? book(id).save(id, value, rev) : (await call('simpan', { id, book: value, rev })).rev),
-      create: async (id, value) => (await call('buat', { id, book: value })).rev,
+      save: async (id, value, rev) => (book(id) ? book(id).save(id, value, rev) : (await call('simpan', { id, book: await toServer(id, value), rev })).rev),
+      /* bentuk yang sama dengan yang ada di server, untuk membandingkan sesudah bentrok */
+      asStored: async (id, value) => (book(id) ? value : toServer(id, value)),
+      create: async (id, value) => {
+        const rev = (await call('buat', { id, book: withUrls(value, url => (isInline(url) ? '' : url)) })).rev;
+        return urlsIn(value).some(isInline) ? (await call('simpan', { id, book: await toServer(id, value), rev })).rev : rev;
+      },
       taxHistory: async id => (book(id) ? book(id).taxHistory(id) : (await call('riwayat-pajak', { id })).history),
       resetDemo: () => demo.webBook.resetDemo(),
       users: async id => (isDemo(id) ? [] : (await call('pengguna', { id })).users),
       setAccess: (id, userId, allowed) => call('pengguna-akses', { id, userId, allowed })
     },
     deleteCompany: id => call('hapus', { id }),
-    exportBackup: async () => (await call('cadangan')).backup,
-    importBackup: backup => call('pulihkan', { backup }),
+    exportBackup: async () => {
+      const { backup } = await call('cadangan');
+      for (const row of backup.entities) if (row.book) row.book = await toFile(row.book);
+      return backup;
+    },
+    exportBook: toFile,
+    importBackup: async backup => {
+      const checked = validateBackup(backup);
+      if (!checked.ok) throw new TypeError(`File cadangan tidak valid: ${checked.errors.join(' ')}`);
+      const entities = [];
+      for (const row of backup.entities) entities.push(row.book && !isDemo(row.companyId) ? { ...row, book: await toServer(row.companyId, row.book) } : row);
+      return call('pulihkan', { backup: { ...backup, entities } });
+    },
     accounts: {
       create: (id, data) => call('pengguna-baru', { id, ...data }),
       password: (id, userId, password) => call('pengguna-sandi', { id, userId, password }),

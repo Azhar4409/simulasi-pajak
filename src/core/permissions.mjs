@@ -6,8 +6,11 @@ export const ROLES = Object.freeze({
   PIHAK_LAIN: 'PIHAK_LAIN'
 });
 
+/* izin baca yang dipisah: employee = nama, NIK, dan rincian gaji pegawai; identity = NPWP/NIK dan alamat lawan transaksi;
+   document = foto nota dan lampiran. Penyamarannya dikerjakan server (server/samaran.mjs). */
 const permissionSets = {
   [ROLES.DIREKTUR]: [
+    'employee:read', 'identity:read', 'document:read',
     'company:read', 'company:create', 'company:update', 'company:delete',
     'company:write', 'users:manage', 'coa:read', 'coa:manage', 'master:read',
     'master:manage', 'opening-balance:read', 'opening-balance:prepare',
@@ -22,6 +25,7 @@ const permissionSets = {
     'fixed-asset:manage', 'inventory:approve'
   ],
   [ROLES.ADMIN]: [
+    'employee:read', 'identity:read', 'document:read',
     'company:read', 'company:create', 'company:update', 'company:delete',
     'company:write', 'users:manage', 'coa:read', 'coa:manage', 'master:read',
     'master:manage', 'opening-balance:read', 'opening-balance:prepare',
@@ -32,6 +36,7 @@ const permissionSets = {
     'inventory:manage', 'fixed-asset:manage'
   ],
   [ROLES.MANAGER_FINANCE]: [
+    'employee:read', 'identity:read', 'document:read',
     'company:read', 'company:update', 'company:write', 'coa:read', 'coa:manage',
     'master:read', 'master:manage', 'opening-balance:read',
     'opening-balance:prepare', 'opening-balance:update', 'transaction:read',
@@ -43,6 +48,7 @@ const permissionSets = {
     'bank:manage', 'inventory:manage', 'fixed-asset:manage', 'inventory:approve'
   ],
   [ROLES.STAFF_FINANCE]: [
+    'identity:read', 'document:read',
     'company:read', 'company:write', 'coa:read', 'master:read',
     'opening-balance:read', 'opening-balance:prepare', 'opening-balance:update',
     'transaction:read', 'transaction:create', 'transaction:update',

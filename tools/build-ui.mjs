@@ -46,6 +46,14 @@ const PATCHES = [
   ['tombol versi konsultan', "if(P.kunci())V.querySelectorAll('[data-pu=\"kons\"]'+(SS().pid==='contoh'?'':',[data-sim=\"seed\"]'))", "V.querySelectorAll('[data-pu=\"kons\"]')"],
   ['batas lampiran', '.length+add<4.6e6', '.length+add<25e6'],
   ['scan lewat ai.js', "sampleFn=window.claude&&await window.claude.use('sample')", 'sampleFn=await window.CoreAI.scan()'],
+  ['cara bayar scan tidak ditebak', "x.cara=['Kas','Bank','Kredit'].includes(r.cara)?r.cara:'Bank';", "x.cara=['Kas','Bank','Kredit'].includes(r.cara)?r.cara:'';s.bayar=[r.metode?'Dibayar dengan '+r.metode:'',r.bukti_bayar?'Tertulis di nota: '+String(r.bukti_bayar):''].filter(Boolean).join('. ');"],
+  ['cara bayar scan wajib dipilih 1', "['Kredit','Kredit / tempo']],x.cara)}</select></label><label>Termin (hari)<input name=\"termin\" type=\"number\" min=\"0\" value=\"${x.termin||''}\"></label>\n  ${bi?",
+    "['Kredit','Kredit / tempo'],...(x.cara?[]:[['','Pilih cara bayar']])],x.cara)}</select>${s.bayar||!x.cara?`<span class=\"hint\">${esc(s.bayar||'Cara bayar tidak tertulis di nota.')}</span>`:''}</label><label>Termin (hari)<input name=\"termin\" type=\"number\" min=\"0\" value=\"${x.termin||''}\"></label>\n  ${bi?"],
+  ['cara bayar scan wajib dipilih 3', "const x=scRead();if(!el||!x)return;let c;", "const x=scRead();if(!el||!x)return;if(!x.cara){el.innerHTML='<p class=\"note\" style=\"margin:0\">Pilih cara bayar dulu. Jurnalnya tampil sesudah itu.</p>';return}let c;"],
+  ['tombol kirim scan', "data-sim=\"sc-send\">${saveLabel()}</button>", "data-sim=\"sc-send\">Simpan ke kotak verifikasi</button>"],
+  ['cara bayar scan wajib dipilih 2', "ACT['sc-send']=()=>{const s=SC();const x=scRead();if(!x)return;", "ACT['sc-send']=()=>{const s=SC();const x=scRead();if(!x)return;if(!x.cara){toast('Pilih cara bayar dulu');const c=document.querySelector('#fSc [name=cara]');if(c)c.focus();return}"],
+  ['batas PDF di server', "if(file.size>450000){no(new Error('PDF maksimal 450 KB di simulasi ini (data disimpan di browser). Foto atau kecilkan dulu.'));return}",
+    "{const srv=!!window.CoreLS.server&&SS().pid!=='contoh';if(file.size>(srv?3e6:450000)){no(new Error(srv?'PDF maksimal 3 MB per berkas. Foto atau kecilkan dulu.':'PDF maksimal 450 KB di simulasi ini (data disimpan di browser). Foto atau kecilkan dulu.'));return}}"],
   ['teks scan 1', 'Claude sedang membaca nota…\';', 'AI sedang membaca nota…\';'],
   ['teks scan 2', '<p>Claude sedang membaca nota…</p>', '<p>AI sedang membaca nota…</p>'],
   ['teks scan 3', 'Foto dibaca oleh Claude:', 'Foto dibaca oleh AI:'],
@@ -178,7 +186,7 @@ const due20=m=>D(m+1,20)`],
   ['cocok 8: batas selisih dan penjelasan', "const nt=(C.note||{})[m+'|'+r.k];\n  r.d=d;r.st=r.c==null?(r.b?'Belum lapor':'Tidak ada'):Math.abs(d)<=1000?'Sama':nt?'Dijelaskan':'Beda';r.note=nt;return r})}", "const q=CocokCoretax.status(r,(C.jelas||{})[m+'|'+r.k]||(C.note||{})[m+'|'+r.k],window.__ambang());\n  r.d=d;r.st=q.st;r.note=q.teks;r.basi=q.basi;return r})}"],
   ['cocok 9: pintu', "window.__bvc={posBC,", "window.__bvc={samePartner,matchFM,selMC,mitraNo:n=>dig(mitraOf(n).id),CK,posBC,"],
   ['cocok 10: rincian per akun', "window.__rinciBC=rinciBC;", "window.__rinciBC=rinciBC;window.__kartuBC=m=>kartuBC(m);"],
-  ['cocok 11: koreksi selalu lewat verifikasi', "if(S.setup.auto){S.docs.push(x);logAct(wasEdit?'Mengubah & menyetujui'", "if(S.setup.auto&&x.src!==CocokCoretax.SUMBER){S.docs.push(x);logAct(wasEdit?'Mengubah & menyetujui'"],
+  ['cocok 11: koreksi selalu lewat verifikasi', "if(S.setup.auto){S.docs.push(x);logAct(wasEdit?'Mengubah & menyetujui'", "if(S.setup.auto&&x.src!==CocokCoretax.SUMBER&&x.src!=='Scan nota'){S.docs.push(x);logAct(wasEdit?'Mengubah & menyetujui'"],
   ['cocok 12: isian usulan koreksi', "if(o)x={tgl:today(),ref:o.id,ket:'',jl:[['',0,0],['',0,0]]}}", "if(o)x={tgl:today(),ref:o.id,ket:'',jl:[['',0,0],['',0,0]],...(ST.jkIsi&&ST.jkIsi.ref===o.id?ST.jkIsi:{})}}"],
   ['cocok 13: tanda usulan koreksi', "novalidate>${editBar(ed,route)}<div class=\"form\"><label>Tanggal${dateIn('tgl',x.tgl)}</label>${jkF}", "novalidate>${editBar(ed,route)}${x.bvc?`<input type=\"hidden\" name=\"bvc\" value=\"${esc(x.bvc)}\"><p class=\"note i\" style=\"margin-top:0\">Usulan koreksi dari Buku vs Coretax. Periksa akun dan nilainya. Setelah disimpan, usulan ini menunggu persetujuan di Kotak verifikasi.</p>`:''}<div class=\"form\"><label>Tanggal${dateIn('tgl',x.tgl)}</label>${jkF}"],
   ['cocok 14: tanda usulan koreksi', "...(jk?{ref:rd?rd.id:null,", "...(jk&&f.elements.bvc?{bvc:f.elements.bvc.value,src:CocokCoretax.SUMBER,mitra:rd&&rd.mitra||'–'}:{}),...(jk?{ref:rd?rd.id:null,"],
@@ -331,6 +339,23 @@ app = app.replace('/*ADDON*/', () => `window.ATURAN_PAJAK=[${rules}\n];\n${addon
 const note = `Dibuat oleh tools/build-ui.mjs dari "${SOURCE}". Jangan diedit manual.`;
 fs.mkdirSync(path.join(ROOT, 'web'), { recursive: true });
 fs.writeFileSync(path.join(ROOT, 'web', 'app.js'), `/* ${note} */\n${app}\n`);
+/* Mesin jurnal untuk server: potongan yang sama persis dengan web/app.js, supaya server tidak punya rumus sendiri (lihat server/jurnal.mjs) */
+const potong = (start, end) => { const p = between(app, start, end); return start + p.text + end; };
+fs.writeFileSync(path.join(ROOT, 'server', 'mesin.js'), `/* ${note} */
+'use strict';
+function buatMesin() {
+${potong('/* ====== MESIN SIMULASI', 'window.SIM=SIM;')}
+const SS=()=>S;
+${potong("const isBrg=n=>!!n&&BRG.some(b=>b.n===n);", 'return mv.length?mv:null};')}
+${potong('const KA=()=>{', '};')}
+${potong('window.__calcFx=(x,_calc)=>{', 'x.kursBuku=x.totalV?x.total/x.totalV:k;return x};')}
+${potong('window.__revalFx=(ds,vch,calcF)=>{', 'a.id-b.id)};')}
+/* menghitung satu tahun buku lalu membaca hasilnya; tidak menyimpan apa pun */
+return {contoh:()=>genSeed(),awal:book=>TahunBuku.awal(book),kenal:a=>!!(window.COA_INDUK_NAMA(a)||COA_EXTRA[a]||/^1101-\\d\\d$/.test(a)),hitung(book,y,baca){const lama=[S,Y,POS];
+ try{Y=y;POS=y+'-12-31';S=TahunBuku.sajikan(clone(book),y,tutupTahun);rebuild();return baca({S,docs,SA,engine,MITRA})}
+ finally{[S,Y,POS]=lama;[docs,BRG,MITRA,DRAFT,SETOR,ASET,EM,MON,SPT,BUPOT].forEach(L=>{L.length=0});Object.keys(SA).forEach(k=>delete SA[k])}}};
+}
+`);
 fs.writeFileSync(path.join(ROOT, 'web', 'style.css'), `/* ${note} */\n${css}\n`);
 fs.writeFileSync(path.join(ROOT, 'index.html'), `<!DOCTYPE html>
 <!-- ${note} -->

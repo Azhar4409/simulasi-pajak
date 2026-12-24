@@ -66,7 +66,7 @@ function orang(ip = `10.1.${Math.floor(Math.random() * 250)}.${Math.floor(Math.r
   return o;
 }
 const buku = (id, extra = {}) => ({ v: 1, pid: id, setup: { nama: `PT ${id}`, npwp: '', bentuk: 'PT' }, sa: { 1101: 500, 3101: -500 }, docs: [], drafts: [], ...extra });
-const trx = (id, extra = {}) => ({ id, jenis: 'Biaya', tgl: '2026-11-02', total: 1000, ...extra });
+const trx = (id, extra = {}) => ({ id, jenis: 'Biaya', tgl: '2026-11-02', total: 1000, cara: 'Bank', kat: '5317-01', lines: [{ brg: 'Uji', qty: 1, harga: 1000 }], ...extra });
 async function siapkan(nama) { /* direktur dengan satu perusahaan baru */
   const dir = orang(), id = `p${randomUUID()}`;
   await dir.masuk(nama);

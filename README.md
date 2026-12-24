@@ -38,11 +38,24 @@ Alat ini menanyakan alamat database dan kata sandi tanpa menampilkannya. Akun la
 
 Untuk memindahkan data lokal: di aplikasi lokal buka Pengaturan, unduh cadangan lengkap, lalu di aplikasi server buka Pengaturan dan pilih file itu di "Pindahkan dari aplikasi lokal". Isi di server dibandingkan dengan file, dan data lokal tidak berubah.
 
+### Yang bisa dilihat tiap peran
+
+Di mode server, bagian yang tidak boleh dilihat disamarkan sebelum dikirim ke browser. Angkanya tetap asli supaya jurnal dan laporan semua orang sama.
+
+| Peran | Nama dan rincian gaji | NPWP/NIK dan alamat lawan transaksi | Foto nota dan lampiran | Cadangan |
+|---|---|---|---|---|
+| Direktur, Admin | Ya | Ya | Ya | Unduh dan pulihkan |
+| Manager Finance | Ya | Ya | Ya | Unduh |
+| Staff Finance | Disamarkan | Ya | Ya | Tidak |
+| Pihak lain | Disamarkan | Disamarkan | Tidak | Tidak |
+
+Lampiran berupa JPG, PNG, WebP, atau PDF, maksimal 3 MB per berkas.
+
 ## Deploy ke Vercel
 
 1. Impor repo ini di Vercel dengan preset "Other". Perintah build dan folder hasil sudah ada di `vercel.json`.
 2. Isi variabel di Settings, Environment Variables. Jangan menaruhnya di repo.
-3. Jalankan `node tools/siapkan-server.mjs` sekali untuk database tersebut.
+3. Jalankan `node tools/siapkan-server.mjs` untuk database tersebut. Jalankan lagi setiap kali `server/schema.sql` berubah; isinya tidak dihapus.
 
 | Variabel | Perlu? | Kegunaan |
 |---|---|---|

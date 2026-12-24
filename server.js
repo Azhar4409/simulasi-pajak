@@ -235,6 +235,14 @@ function createRateLimiter(rateOpts) {
   };
 }
 
+/* jenis foto diperiksa dari isinya, tidak hanya dari yang disebut pengirim */
+function imageMatchesType({ mimeType, base64 }) {
+  const head = Buffer.from(base64.slice(0, 24), 'base64').toString('latin1');
+  if (mimeType === 'image/png') return head.startsWith('\x89PNG\r\n');
+  if (mimeType === 'image/webp') return head.startsWith('RIFF') && head.slice(8, 12) === 'WEBP';
+  return head.startsWith('\xff\xd8\xff');
+}
+
 /* `hosted`: berjalan sebagai fungsi di hosting (lihat api/ai/[action].mjs); berkas statis dilayani hostingnya */
 function createRequestHandler(options) {
   const opts = options || {};
@@ -320,6 +328,7 @@ function createRequestHandler(options) {
         let parsedImg;
         try {
           parsedImg = AIMod.parseDataUrl(dataUrl);
+          if (hosted && !imageMatchesType(parsedImg)) throw Object.assign(new Error('Isi foto tidak sesuai jenis berkasnya. Pakai JPEG, PNG, atau WebP.'), { code: 'INVALID_IMAGE', status: 400 });
         } catch (imgErr) {
           const msg = (imgErr && imgErr.message) || 'Format gambar tidak valid.';
           const status = imgErr && imgErr.status ? imgErr.status : (msg.includes('Maksimum 4 MB') ? 413 : 400);
