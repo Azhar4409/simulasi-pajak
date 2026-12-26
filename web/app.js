@@ -554,12 +554,14 @@ try{const s=JSON.parse(localStorage.getItem('mockup-web-akpajak')||'{}');Object.
 const saveST=()=>{try{localStorage.setItem('mockup-web-akpajak',JSON.stringify({mode:ST.mode,shut:ST.shut}))}catch(e){}};
 const V=document.getElementById('view'),SB=document.getElementById('sb'),APP=document.getElementById('app');
 
+/* huruf besar di awal tiap kata menu, kecuali kata sambung; hanya tampilan, nama di MENU tetap jadi kunci */
+const judulMenu=s=>s.replace(/(^|[\s(])([a-z]+)/g,(m,a,w)=>/^(untuk|yang|per|dan|di|ke|dari|vs)$/.test(w)?m:a+w[0].toUpperCase()+w.slice(1));
 function sidebar(cur){cur=HL[cur]||cur;
  SB.innerHTML=`<div class="logo"><i>P</i><div><b>Pembukuan Pajak</b><small>Akuntansi · Pajak · Analisis</small></div></div>
  <div class="mode" role="group" aria-label="Mode tampilan"><button id="mAwam" class="${ST.mode==='awam'?'on':''}">Ringkas</button><button id="mAk" class="${ST.mode==='akuntan'?'on':''}">Lengkap</button></div>`+
- MENU.map(([g,it],gi)=>{const items=it.map(([k,l,ic,tag,ak])=>{if(tag==='#draft')tag=DRAFT.length?String(DRAFT.length):'';return [k,l,ic,tag,ak]}).map(([k,l,ic,tag,ak])=>`<a class="i${k===cur?' on':''}${ak?' ak':''}${SUBP[k]?' sub':''}${SUBP[cur]===k?' pon':''}" href="#${k}">${SUBP[k]?'<i class="sd"></i>':I(ic)}<span>${l}</span>${tag?(/^\d+$/.test(tag)?`<b class="n">${tag}</b>`:`<em>${tag}</em>`):ak?'<span class="tag">LENGKAP</span>':''}</a>`).join('');
+ MENU.map(([g,it],gi)=>{const items=it.map(([k,l,ic,tag,ak])=>{if(tag==='#draft')tag=DRAFT.length?String(DRAFT.length):'';return [k,l,ic,tag,ak]}).map(([k,l,ic,tag,ak])=>`<a class="i${k===cur?' on':''}${ak?' ak':''}${SUBP[k]?' sub':''}${SUBP[cur]===k?' pon':''}" href="#${k}">${SUBP[k]?'<i class="sd"></i>':I(ic)}<span>${judulMenu(l)}</span>${tag?(/^\d+$/.test(tag)?`<b class="n">${tag}</b>`:`<em>${tag}</em>`):ak?'<span class="tag">LENGKAP</span>':''}</a>`).join('');
   if(!g)return items;const sh=ST.shut[gi]&&!it.some(x=>x[0]===cur);
-  return (g.trim()?`<button class="g${sh?' shut':''}" data-g="${gi}" aria-expanded="${!sh}">${g}${I('chev')}</button>`:'<div style="height:10px"></div>')+`<div class="grp${sh?' shut':''}">${items}</div>`}).join('');
+  return (g.trim()?`<button class="g${sh?' shut':''}" data-g="${gi}" aria-expanded="${!sh}">${judulMenu(g)}${I('chev')}</button>`:'<div style="height:10px"></div>')+`<div class="grp${sh?' shut':''}">${items}</div>`}).join('');
  APP.classList.toggle('akuntan',ST.mode==='akuntan');
 }
 SB.addEventListener('click',e=>{const g=e.target.closest('.g');if(g){ST.shut[g.dataset.g]=!ST.shut[g.dataset.g];saveST();sidebar(cur());return}
@@ -4138,20 +4140,20 @@ Object.assign(it,{
  pemenuhan:['pemenuhan','Status setor & lapor (sanksi)','check'],
  'ekual-coa':['ekual-coa','6. Ekualisasi per akun','grid']});
 const GP=[['Pajak',['pajak']],
- ['A. Menurut buku',['kewajiban','cetakan-djp','buat-xml','celah-djp']],
+ ['A. Menurut buku',['kewajiban','cetakan-djp']],
  ['B. Menurut Coretax',['spt-coretax','upload-spt','bayar','lapor','unggah-dok','data-spt','simpan-balik']],
  ['C. Buku vs Coretax',['buku-vs-coretax','faktur-masukan','bupot-pelanggan','pemenuhan','ekual-coa','ekualisasi','uji-ppn','peredaran','uji','sp2dk','tanggapan-sp2dk']],
  ['Akhir tahun',['rekon-fiskal','rekap-pph','simulasi','kalender']]];
 {const iP=MENU.findIndex(g=>g[0]==='Pajak'),iA=MENU.findIndex(g=>g[0]==='Alat bantu');
  if(iP>=0&&iA>iP){MENU.splice(iP,iA-iP,...GP.map(([g,ks])=>[g,ks.filter(k=>it[k]&&PG[k]).map(k=>it[k])]));
   ALL.length=0;MENU.forEach(([g,L])=>L.forEach(i=>ALL.push({k:i[0],l:i[1],ic:i[2],tag:i[3],ak:i[4],g})));
-  ['cek-lapor','buat-xml','celah-djp'].forEach(k=>delete HL[k]);ST.shut={}}}
+  delete HL['cek-lapor'];['buat-xml','celah-djp'].forEach(k=>{HL[k]='cetakan-djp';ALL.push({k,l:it[k][1],ic:it[k][2],ak:1,g:'A. Menurut buku'})});ST.shut={}}}
 const STEPS=[['1','Potensi pajak','kewajiban'],['2','Excel → XML','cetakan-djp'],['3','SPT & lampiran','spt-coretax'],['4','Simpan balik','simpan-balik'],['5','Buku vs Coretax','buku-vs-coretax'],['6','Ekualisasi & SP2DK','ekual-coa']];
 const grpOf=k=>{const g=MENU.find(([g,L])=>L.some(i=>i[0]===k));return (g&&g[0])||''};
 const STEPNO={'cek-lapor':1,kewajiban:1,'cetakan-djp':2,'buat-xml':2,'celah-djp':2,'spt-coretax':3,'upload-spt':3,bayar:3,lapor:3,'unggah-dok':3,'data-spt':3,'simpan-balik':4,'buku-vs-coretax':5,'faktur-masukan':5,'bupot-pelanggan':5,pemenuhan:5,'ekual-coa':6,ekualisasi:6,'uji-ppn':6,peredaran:6,uji:6,sp2dk:6,'tanggapan-sp2dk':6};
 const SNAME=['','Potensi pajak','Excel untuk XML','SPT & lampiran','Simpan balik','Buku vs Coretax','Ekualisasi & SP2DK'];
 const SGRP=[['A. Menurut buku',[0,1]],['B. Menurut Coretax',[2,3]],['C. Buku vs Coretax',[4,5]]];
-const _cb=window.__caraBar;window.__caraBar=(k,html)=>{html=_cb?_cb(k,html):html;const g=grpOf(k==='cek-lapor'?'kewajiban':k);const n=STEPNO[k]?String(STEPNO[k]):'';
+const _cb=window.__caraBar;window.__caraBar=(k,html)=>{html=_cb?_cb(k,html):html;const g=grpOf(k==='cek-lapor'?'kewajiban':k)||grpOf(HL[k]);const n=STEPNO[k]?String(STEPNO[k]):'';
  if(!n&&g!=='Akhir tahun')return html;
  html=html.replace(/(<div class="ph"><div><small>)[^<]*(<\/small>)/,(a,b,c)=>b+esc(g)+(n?' · '+n+'. '+SNAME[+n]:'')+c);
  const bar=`<div class="card carabar"><div class="cbr"><span class="cbl">Langkah pajak bulanan</span>${SGRP.map(([gl,ix])=>`<span class="hint" style="margin:0 2px 0 6px;font-weight:700">${gl}</span>`+ix.map(i=>{const [s,l,h]=STEPS[i];return `<a href="#${h}" class="cb${s===n?' on':''}"><b>${s}</b> ${l}</a>`}).join('')).join('')}<a href="#cara-kerja" class="cbx">Lihat alurnya</a></div><div class="cbr cb2"><span class="hint" style="margin:0">Masa pajak = bulan buku. Dikerjakan awal bulan berikutnya: setor PPh ≤ tgl 15, lapor PPh ≤ tgl 20, setor & lapor PPN ≤ akhir bulan.</span></div></div>`;
@@ -5234,7 +5236,7 @@ const saklar=()=>`<div class="mode peran" role="group" aria-label="Tampil sebaga
 const _sb=sidebar;sidebar=function(c){APP.classList.toggle('app-user',U());
  if(!U()){_sb(c);const m=SB.querySelector('.mode');if(m)m.insertAdjacentHTML('beforebegin',saklar());return}
  const a=SAU.includes(c)?'sa-kas-bank':INDUK[c]||c;APP.classList.remove('akuntan');
- SB.innerHTML=`<div class="logo"><i>P</i><div><b>Pembukuan Pajak</b><small>${esc(SS().setup.nama)}</small></div></div>`+saklar()+MU.map(([g,L])=>(g?`<div class="g" style="cursor:default">${g}</div>`:'')+`<div class="grp">${L.map(([k,l,ic,tag])=>`<a class="i${k===a?' on':''}" href="#${k}">${I(ic)}<span>${l}</span>${tag&&SIM.DRAFT.length?`<b class="n">${SIM.DRAFT.length}</b>`:''}</a>`).join('')}</div>`).join('')};
+ SB.innerHTML=`<div class="logo"><i>P</i><div><b>Pembukuan Pajak</b><small>${esc(SS().setup.nama)}</small></div></div>`+saklar()+MU.map(([g,L])=>(g?`<div class="g" style="cursor:default">${judulMenu(g)}</div>`:'')+`<div class="grp">${L.map(([k,l,ic,tag])=>`<a class="i${k===a?' on':''}" href="#${k}">${I(ic)}<span>${judulMenu(l)}</span>${tag&&SIM.DRAFT.length?`<b class="n">${SIM.DRAFT.length}</b>`:''}</a>`).join('')}</div>`).join('')};
 let modeK=ST.mode,diUser=false;const aturMode=()=>{if(U()){if(!diUser){modeK=ST.mode;diUser=true}ST.mode='awam'}else if(diUser){ST.mode=modeK;diUser=false}};
 window.__gantiPeran=v=>{if(v===P.peran())return;P.setPeran(v);ST.edit=null;ST.editRoute=null;aturMode();if(window.__prUbah)window.__prUbah();
  if(U()&&!boleh(cur()))location.hash='beranda';else rerender();toast(U()?'Versi user: catat transaksi dan lihat hasilnya':'Versi konsultan: semua menu, termasuk persetujuan')};
