@@ -157,6 +157,9 @@ const due20=m=>D(m+1,20)`],
   ['tahun 24: tanggal saldo awal', '<input name="t" type="date" min="2025-12-31" max="2026-11-30" value="${saTgl()}">', '<input name="t" type="date" min="2015-12-31" max="${addD(TAHUN.hari,-1)}" value="${saTgl()}">'],
   ['tahun 25: tanggal saldo awal', "if(!v||v<'2025-12-31'){toast('Tanggal paling awal 31 Des 2025');return}const S=SS();", "if(!v||v<'2015-12-31'||v>=TAHUN.hari){toast('Tanggal harus sesudah 30 Des 2015 dan sebelum hari ini');return}const S=SS();{const n=[...S.docs,...S.drafts].filter(d=>d.tgl&&d.tgl<=v).length;if(n){toast('Ada '+n+' transaksi bertanggal sampai '+fd(v)+'. Hapus atau pindahkan dulu.');return}if(S.pid==='contoh'&&v!=='2025-12-31'&&!v.startsWith('2026')){toast('Data contoh hanya untuk tahun 2026');return}}"],
   ['tahun 25b: saldo awal mundur ke tahun lain', "S.setup.saTgl=v;syncAset();logAct('Mengubah tanggal saldo awal',fd(v));saDone('Tanggal saldo awal jadi '+fd(v))", "TahunBuku.mundur(S,v);syncAset();logAct('Mengubah tanggal saldo awal',fd(v));saDone('Tanggal saldo awal jadi '+fd(v));if(CoreLS.cekTahun)CoreLS.cekTahun()"],
+  /* ----- COA klien (web/coa-klien.js, layar di addon-coa.js) ----- */
+  ['COA klien: pinjam pembaca file dan saran akun', "SIM.rekonStatus=rkStatus;SIM.cekTutup=cekTutup;", "SIM.rekonStatus=rkStatus;SIM.cekTutup=cekTutup;\nwindow.__glPetak={saran,readFile,saveFile,mulai:()=>{window.__BU=new Set(Object.values(GLM()).filter(a=>/^1101-0[2-9]$/.test(a)))}};"],
+  ['COA klien: tab', "['coa-peta','Pemetaan ke Coretax']", "['coa-klien','Upload COA klien'],['coa-peta','Pemetaan ke Coretax']"],
   ['tahun 26: rugi 5 tahun', "const SA_RY=[2021,2022,2023,2024,2025];", "const SA_RY=[5,4,3,2,1].map(n=>Y-n);"],
   ['tahun 27: rugi 5 tahun', "kerugian 2021 sampai 2025", "kerugian ${Y-5} sampai 2025"],
   ['tahun 28: rugi 5 tahun', "Total sisa kerugian fiskal 2021–2025", "Total sisa kerugian fiskal ${Y-5}–2025"],
@@ -335,7 +338,7 @@ function kreditPph(cut){const D0=docs.filter(x=>x.tgl<=cut&&!(x.J||[]).some(j=>/
 }
 /* koleksi aturan pajak tetap satu sumber: pajak.js */
 const rules = between(fs.readFileSync(path.join(ROOT, 'pajak.js'), 'utf8'), 'const ATURAN = [', '\n];').text;
-const addon = ['addon.js', 'addon-pajak.js', 'addon-bupot.js', 'addon-spt.js', 'addon-cocok.js', 'addon-sp2dk.js', 'addon-fiskal.js', 'addon-badan.js'].map(name => fs.readFileSync(path.join(ROOT, 'tools', name), 'utf8')).join('\n');
+const addon = ['addon.js', 'addon-pajak.js', 'addon-bupot.js', 'addon-spt.js', 'addon-cocok.js', 'addon-sp2dk.js', 'addon-fiskal.js', 'addon-badan.js', 'addon-coa.js'].map(name => fs.readFileSync(path.join(ROOT, 'tools', name), 'utf8')).join('\n');
 /* tahun yang ditulis di teks layar mengikuti tahun buku yang dibuka */
 app = yearText(app, [app.indexOf('function genSeed()'), app.indexOf('/* ====== pajak per masa dari buku')]);
 app = app.replace('/*ADDON*/', () => `window.ATURAN_PAJAK=[${rules}\n];\n${addon}`);
@@ -386,6 +389,7 @@ fs.writeFileSync(path.join(ROOT, 'index.html'), `<!DOCTYPE html>
 <script src="web/rekon-fiskal.js"></script>
 <script src="web/pph-badan.js"></script>
 <script src="web/tahun-buku.js"></script>
+<script src="web/coa-klien.js"></script>
 <script type="module" src="web/bridge.mjs"></script>
 </body>
 </html>
