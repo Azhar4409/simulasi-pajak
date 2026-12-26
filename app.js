@@ -18,14 +18,14 @@ const tdn = v => `<td class="n">${fmt(v)}</td>`;
 const btn = (label, act, arg, cls) => `<button class="btn ${cls || ''}" data-act="${act}"${arg != null ? ` data-arg="${esc(arg)}"` : ''}>${label}</button>`;
 const card = (title, body, r, cls) => `<div class="card ${cls || ''}">${title ? `<h3>${title}${r ? `<span class="r">${r}</span>` : ''}</h3>` : ''}${body}</div>`;
 const ROUTE_SEC = {
-  beranda: 'Beranda', tambah: 'Pencatatan › Tambah transaksi', scan: 'Pencatatan › Scan nota', verifikasi: 'Pencatatan › Kotak verifikasi',
-  bank: 'Kas, aset & persediaan', jurnal: 'Pencatatan › Jurnal (Mode lengkap)', penyesuaian: 'Pencatatan › Jurnal penyesuaian', uploadgl: 'Pencatatan › Upload GL / TB',
-  jual: 'Pencatatan › Tambah transaksi', beli: 'Pencatatan › Tambah transaksi', biaya: 'Pencatatan › Tambah transaksi', terima: 'Pencatatan › Tambah transaksi', lain: 'Pencatatan › Tambah transaksi',
-  daftar: 'Pencatatan › Daftar transaksi', produksi: 'Kas, aset & persediaan', opname: 'Kas, aset & persediaan', laporan: 'Laporan & review', tutup: 'Laporan & review › Tutup buku',
+  beranda: 'Beranda', tambah: 'Pembukuan › Tambah transaksi', scan: 'Pembukuan › Scan nota', verifikasi: 'Pembukuan › Kotak verifikasi',
+  bank: 'Kas, aset & persediaan', jurnal: 'Pembukuan › Jurnal (Mode lengkap)', penyesuaian: 'Pembukuan › Jurnal penyesuaian', uploadgl: 'Pembukuan › Upload GL / TB',
+  jual: 'Pembukuan › Tambah transaksi', beli: 'Pembukuan › Tambah transaksi', biaya: 'Pembukuan › Tambah transaksi', terima: 'Pembukuan › Tambah transaksi', lain: 'Pembukuan › Tambah transaksi',
+  daftar: 'Pembukuan › Daftar transaksi', produksi: 'Kas, aset & persediaan', opname: 'Kas, aset & persediaan', laporan: 'Laporan & review', tutup: 'Laporan & review › Tutup buku',
   dpajak: 'Pajak', faktur: 'Pajak', sptppn: 'Pajak', rekap: 'Pajak', lapor: 'Pajak', bayar: 'Pajak',
   ringkasan: 'Uji & pantau', peredaran: 'Uji & pantau', ujippn: 'Uji & pantau', ekualisasi: 'Uji & pantau', telusur: 'Uji & pantau',
   health: 'Uji & pantau', sp2dk: 'Uji & pantau', fiskal: 'Uji & pantau', badan: 'Uji & pantau', kk: 'Uji & pantau',
-  kalender: 'Uji & pantau', asisten: 'Alat bantu', persetujuan: 'Pencatatan › Persetujuan', notifikasi: 'Uji & pantau › Notifikasi',
+  kalender: 'Uji & pantau', asisten: 'Alat bantu', persetujuan: 'Pembukuan › Persetujuan', notifikasi: 'Uji & pantau › Notifikasi',
   profil: 'Pengaturan', master: 'Pengaturan', saldo: 'Pengaturan', pengguna: 'Pengaturan', audit: 'Laporan & review › Jejak audit', data: 'Pengaturan'
 };
 const ph = (title, sub, acts, sec) => `<div class="ph"><div><small>${esc(sec || ROUTE_SEC[S.route] || 'Pembukuan Pajak')}</small><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
@@ -251,7 +251,7 @@ function sidebar() {
       ['master', 'Master data & COA', 'users'],
       ['saldo', 'Saldo awal', 'flag']
     ]],
-    ['Pencatatan', [
+    ['Pembukuan', [
       ['tambah', 'Tambah transaksi', 'plus'],
       ['scan', 'Scan nota', 'scan'],
       ['jurnal', 'Jurnal', 'jur'],
