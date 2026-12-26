@@ -56,7 +56,7 @@ test('saran tidak pernah keluar dari kelompok akun klien', () => {
   }
 });
 test('akun dibayar di muka dan utang sejenis mendapat akun yang tepat', () => {
-  const cek = { '1201 Sewa Dibayar Dimuka': '1421-02', '1202 Asuransi Dibayar Di Muka': '1421-03', '1203 BPJS TK Dibayar Dimuka': '1421-01', '1204 BPJS Kesehatan Dibayar Dimuka': '1421-01', '1206 PPh 21 Dibayar Dimuka': '1499-01',
+  const cek = { '1201 Sewa Dibayar Dimuka': '1421-02', '1202 Asuransi Dibayar Di Muka': '1421-03', '1203 BPJS TK Dibayar Dimuka': '1421-01', '1204 BPJS Kesehatan Dibayar Dimuka': '1421-01', '1206 PPh 21 Dibayar Dimuka': '1423-07',
     '1207 PPh 23 Dibayar Dimuka': '1423-05', '1208 PPh 25 Dibayar Dimuka': '1423-03', '1209 PPN Masukan': '1423-01', '1210 Uang Muka Pembelian': '1422-01', '1211 Piutang Karyawan': '1422-02', '1501 Akum. Penyusutan Bangunan': '1524-01', '1502 Tanah': '1523-01',
     '2103 Hutang BPJS': '2195-03', '2104 Hutang Gaji': '2195-02', '2105 Hutang PPh 21': '2191-04', '2106 Hutang Dagang': '2102-01', '2107 Hutang Bank BRI': '2301-01', '2108 Hutang PPN': '2191-01', '2109 Biaya YMH Dibayar': '2195-01',
     '3100 Modal Disetor': '3102-01', '3200 Laba Ditahan': '3200-01', '4100 Penjualan': '4002-01', '4200 Retur Penjualan': '4011-01', '6103 BPJS Kesehatan': '5312-01', '6104 Gaji Karyawan': '5311-01', '6105 Sewa Kantor': '5315-02' };
