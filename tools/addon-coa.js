@@ -12,7 +12,7 @@ const PIL={lewat:['Tidak dipakai','p-mute'],belum:['Belum dipetakan','p-bad'],ce
 const SAR=['Semua','Perlu dicek','Belum dipetakan','Tidak dipakai'],SARK={'Perlu dicek':'cek','Belum dipetakan':'belum','Tidak dipakai':'lewat'};
 const sendiri=a=>!!window.__cx().coa[a];
 /* teks pilihan: akun Coretax, atau akun sendiri yang sudah punya padanan */
-const TAMBAHAN=['1423-07','1423-08','1523-03'];/* akun aplikasi di luar daftar Coretax yang boleh dipilih; padanannya sudah diatur */
+const TAMBAHAN=['1423-07','1423-08','1523-03','1530-02','1530-03','1530-04','5314-02','5314-03','5314-04','5314-05'];/* akun aplikasi di luar daftar Coretax yang boleh dipilih; padanannya sudah diatur */
 const teksA=a=>{if(TAMBAHAN.includes(a)&&!sendiri(a))return a+' '+COA[a][0];if(sendiri(a))return an(a)+' (akun sendiri)';const {t,c}=window.__mapSt(a);return c?t+' '+c[1]:an(a)};
 /* akun induk (Bangunan, Mesin, Peralatan) ikut ditawarkan: buku klien sering tidak merinci barang dan jasanya, dan daftar aset tetap memakai akun induk */
 const pilihan=()=>[...window.__CI.filter(r=>r[5].includes(SS().setup.jenisUsaha||'D')).map(r=>{const k=Object.keys(COA),a=COA[r[0]]&&window.__mapSt(r[0]).t===r[0]?r[0]:k.find(z=>!sendiri(z)&&window.__mapSt(z).t===r[0]);return a?[a,r[0]+' '+r[1]]:null}).filter(Boolean),...Object.keys(COA).filter(a=>sendiri(a)||TAMBAHAN.includes(a)).map(a=>[a,teksA(a)])].sort((p,q)=>p[1]<q[1]?-1:1);

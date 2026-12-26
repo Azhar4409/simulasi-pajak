@@ -86,3 +86,8 @@ test('PPh Pasal 4 Ayat 2 dibayar di muka punya akun sendiri', () => {
   const L = baca([['Kode', 'Nama'], ['1210', 'PPh 4 ayat (2) Dibayar Dimuka'], ['1211', 'Sewa'], ['1212', 'Asuransi'], ['1220', 'Lain']]).akun;
   assert.ok(!L[0].ragu && !L[0].induk);
 });
+test('akumulasi dan beban penyusutan dipisah per kelompok aset', () => {
+  const cek = { '1501 Akumulasi Penyusutan Peralatan Kantor': '1530-02', '1502 Akum. Peny. Inventaris': '1530-02', '1503 Akumulasi Depresiasi Kendaraan': '1530-03', '1504 Akumulasi Penyusutan Mesin': '1530-04', '1505 Akumulasi Penyusutan Bangunan': '1524-01', '1506 Akumulasi Penyusutan Kelompok 2': '1530-03', '1507 Akumulasi Penyusutan': '1530-01',
+    '6501 Beban Penyusutan Peralatan Kantor': '5314-02', '6502 Biaya Depresiasi Kendaraan': '5314-03', '6503 Beban Penyusutan Mesin': '5314-04', '6504 Penyusutan Gedung': '5314-05', '6505 Beban Penyusutan': '5314-01' };
+  for (const [k, a] of Object.entries(cek)) { const i = k.indexOf(' '); assert.equal(S.saran(k.slice(0, i), k.slice(i + 1)).a, a, k); }
+});
