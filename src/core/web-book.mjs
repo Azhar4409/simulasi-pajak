@@ -12,7 +12,7 @@ export const webBookId = companyId => `${WEB_BOOK_TYPE}:${companyId}`;
 
 const KEY_PERMISSIONS = Object.freeze({
   sa: 'opening-balance:update', saInv: 'opening-balance:update', saRinci: 'opening-balance:update', saKlien: 'opening-balance:update',
-  mitra: 'master:manage', barang: 'master:manage', pegawai: 'master:manage', ext: 'master:manage', coaKlien: 'master:manage',
+  mitra: 'master:manage', barang: 'master:manage', pegawai: 'master:manage', ext: 'master:manage', coaKlien: 'master:manage', jenisTrx: 'transaction-type:manage',
   aset: 'fixed-asset:manage', opname: 'inventory:manage',
   rekon: 'bank:manage', rkRules: 'bank:manage', kursAkhir: 'bank:manage',
   spt: 'tax:update', sptAlur: 'tax:update', fiskal: 'tax:update', cocok: 'tax:update', eqNote: 'tax:update',
@@ -48,6 +48,7 @@ function transactionPermissions(previous, next, need) {
   const oldDrafts = byId(previous.drafts), newDrafts = byId(next.drafts);
   for (const [id, doc] of newDocs) {
     const old = oldDocs.get(id);
+    if (doc.jt === '?' && (!old || old.jt !== '?')) throw new TypeError('Jenis transaksi belum ditentukan. Pilih jenisnya dulu, baru setujui.');
     if (!old) need('transaction:approve', 'transaction:post');
     else if (!same(old, doc)) {
       if (changedKeys(old, doc).every(key => TAX_DOC_FIELDS.has(key))) need('tax:update');

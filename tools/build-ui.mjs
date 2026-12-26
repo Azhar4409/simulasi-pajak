@@ -193,7 +193,7 @@ const due20=m=>D(m+1,20)`],
   ['cocok 8: batas selisih dan penjelasan', "const nt=(C.note||{})[m+'|'+r.k];\n  r.d=d;r.st=r.c==null?(r.b?'Belum lapor':'Tidak ada'):Math.abs(d)<=1000?'Sama':nt?'Dijelaskan':'Beda';r.note=nt;return r})}", "const q=CocokCoretax.status(r,(C.jelas||{})[m+'|'+r.k]||(C.note||{})[m+'|'+r.k],window.__ambang());\n  r.d=d;r.st=q.st;r.note=q.teks;r.basi=q.basi;return r})}"],
   ['cocok 9: pintu', "window.__bvc={posBC,", "window.__bvc={samePartner,matchFM,selMC,mitraNo:n=>dig(mitraOf(n).id),CK,posBC,"],
   ['cocok 10: rincian per akun', "window.__rinciBC=rinciBC;", "window.__rinciBC=rinciBC;window.__kartuBC=m=>kartuBC(m);"],
-  ['cocok 11: koreksi selalu lewat verifikasi', "if(S.setup.auto){S.docs.push(x);logAct(wasEdit?'Mengubah & menyetujui'", "if(S.setup.auto&&x.src!==CocokCoretax.SUMBER&&x.src!=='Scan nota'){S.docs.push(x);logAct(wasEdit?'Mengubah & menyetujui'"],
+  ['cocok 11: koreksi selalu lewat verifikasi', "if(S.setup.auto){S.docs.push(x);logAct(wasEdit?'Mengubah & menyetujui'", "if(S.setup.auto&&x.jt!=='?'&&x.src!==CocokCoretax.SUMBER&&x.src!=='Scan nota'){S.docs.push(x);logAct(wasEdit?'Mengubah & menyetujui'"],
   ['cocok 12: isian usulan koreksi', "if(o)x={tgl:today(),ref:o.id,ket:'',jl:[['',0,0],['',0,0]]}}", "if(o)x={tgl:today(),ref:o.id,ket:'',jl:[['',0,0],['',0,0]],...(ST.jkIsi&&ST.jkIsi.ref===o.id?ST.jkIsi:{})}}"],
   ['cocok 13: tanda usulan koreksi', "novalidate>${editBar(ed,route)}<div class=\"form\"><label>Tanggal${dateIn('tgl',x.tgl)}</label>${jkF}", "novalidate>${editBar(ed,route)}${x.bvc?`<input type=\"hidden\" name=\"bvc\" value=\"${esc(x.bvc)}\"><p class=\"note i\" style=\"margin-top:0\">Usulan koreksi dari Buku vs Coretax. Periksa akun dan nilainya. Setelah disimpan, usulan ini menunggu persetujuan di Kotak verifikasi.</p>`:''}<div class=\"form\"><label>Tanggal${dateIn('tgl',x.tgl)}</label>${jkF}"],
   ['cocok 14: tanda usulan koreksi', "...(jk?{ref:rd?rd.id:null,", "...(jk&&f.elements.bvc?{bvc:f.elements.bvc.value,src:CocokCoretax.SUMBER,mitra:rd&&rd.mitra||'–'}:{}),...(jk?{ref:rd?rd.id:null,"],
@@ -338,7 +338,7 @@ function kreditPph(cut){const D0=docs.filter(x=>x.tgl<=cut&&!(x.J||[]).some(j=>/
 }
 /* koleksi aturan pajak tetap satu sumber: pajak.js */
 const rules = between(fs.readFileSync(path.join(ROOT, 'pajak.js'), 'utf8'), 'const ATURAN = [', '\n];').text;
-const addon = ['addon.js', 'addon-pajak.js', 'addon-bupot.js', 'addon-spt.js', 'addon-cocok.js', 'addon-sp2dk.js', 'addon-fiskal.js', 'addon-badan.js', 'addon-coa.js', 'addon-bukuklien.js'].map(name => fs.readFileSync(path.join(ROOT, 'tools', name), 'utf8')).join('\n');
+const addon = ['addon.js', 'addon-pajak.js', 'addon-bupot.js', 'addon-spt.js', 'addon-cocok.js', 'addon-sp2dk.js', 'addon-fiskal.js', 'addon-badan.js', 'addon-coa.js', 'addon-bukuklien.js', 'addon-jenis.js'].map(name => fs.readFileSync(path.join(ROOT, 'tools', name), 'utf8')).join('\n');
 /* tahun yang ditulis di teks layar mengikuti tahun buku yang dibuka */
 app = yearText(app, [app.indexOf('function genSeed()'), app.indexOf('/* ====== pajak per masa dari buku')]);
 app = app.replace('/*ADDON*/', () => `window.ATURAN_PAJAK=[${rules}\n];\n${addon}`);

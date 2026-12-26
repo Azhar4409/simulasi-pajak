@@ -207,7 +207,7 @@ const rekDoc=x=>x.cara==='Bank'&&x.rekB?x.rekB:rekAk(x.cara);
 function jurnalDocLama(x,fifo){const L=[];const npkp=!!(S&&S.setup&&S.setup.pkp===false);
  const kasAk=x.cara==='Kas'||x.cara==='Bank'?rekDoc(x):x.jenis==='Penjualan'?'1122-01':'2102-01';
  if(x.jenis==='Penjualan'){L.push([kasAk,x.total,0]);L.push([x.kat||'4002-01',0,x.dpp+(x.pot||0)]);if(x.pot)L.push(['4012-01',x.pot,0]);if(x.ppn)L.push(['2191-01',0,x.ppn]);if(fifo&&x.hpp)L.push(['5001-05',x.hpp,0],['1401-01',0,x.hpp])}
- else if(x.jenis==='Pembelian'){const pt=fifo?0:(x.pot||0);L.push([fifo?'1401-01':'5001-01',x.dpp+pt+(npkp?x.ppn||0:0),0]);if(pt)L.push(['5001-04',0,pt]);if(x.ppn&&!npkp)L.push(['1423-01',x.ppn,0]);L.push([kasAk,0,x.total])}
+ else if(x.jenis==='Pembelian'){const pt=fifo?0:(x.pot||0);L.push([akBeli(x,fifo),x.dpp+pt+(npkp?x.ppn||0:0),0]);if(pt)L.push([akPotBeli(x),0,pt]);if(x.ppn&&!npkp)L.push(['1423-01',x.ppn,0]);L.push([kasAk,0,x.total])}
  else if(x.jenis==='Biaya'){const ka=x.cara==='Kredit'?'2102-01':rekDoc(x);L.push([x.kat,x.dpp+(npkp?x.ppn||0:0),0]);if(x.ppn&&!npkp)L.push(['1423-01',x.ppn,0]);if(x.pph)L.push([PPH_AK[x.pphJ],0,x.pph]);L.push([ka,0,x.total])}
  else if(x.jenis==='Terima'){const s=+x.selisih||0,pp=+x.pphPel||0;L.push([rekAk(x.rek),x.total+s-pp,0]);if(pp)L.push([x.pphPelJ==='PPh 22'?'1423-04':'1423-05',pp,0]);L.push(['1122-01',0,x.total]);if(s>0)L.push(['4501-01',0,s]);if(s<0)L.push(['5421-01',-s,0])}
  else if(x.jenis==='Bayar'){const s=+x.selisih||0;L.push(['2102-01',x.total,0]);if(s>0)L.push(['5421-01',s,0]);if(s<0)L.push(['4501-01',0,-s]);L.push([rekAk(x.rek),0,x.total+s])}
@@ -240,14 +240,17 @@ function uniMesin(u){const npkp=!!(S&&S.setup&&S.setup.pkp===false);const nmA=a=
  const lw=u.lawan;if(lw&&Math.abs(sD-sK)>=1){const dif=sD-sK;const fv=Math.abs(vD-vK);push(lw,dif<0?-dif:0,dif>0?dif:0,{ket:'Penyeimbang · '+nmA(lw),auto:'Lawan'},fv);if(fxOn&&fv){const m=jlm[jlm.length-1];m.kurs=Math.round(Math.abs(dif)/fv*100)/100}}
  return {jl,jlm}}
 /* dokumen form (sudah dihitung calc) -> dokumen jurnal universal (nilai Rp & pajak dari calc) */
+/* akun pembelian: metode perpetual selalu ke persediaan; selain itu mengikuti jenis transaksi yang tersimpan di dokumennya (jt, kat) */
+function akBeli(x,fifo){return fifo?'1401-01':x&&x.jt&&x.kat&&COA[x.kat]?x.kat:'5001-01'}
+const akPotBeli=x=>/^5022/.test(akBeli(x))?'5022-07':'5001-04';
 function uniDari(x,fifo){const J=x.jenis;
  const lawan=J==='Biaya'?(x.cara==='Kredit'?'2102-01':rekDoc(x)):x.cara==='Kas'||x.cara==='Bank'?rekDoc(x):J==='Penjualan'?'1122-01':'2102-01';
- const dk=J==='Penjualan'?'K':'D';const a0=J==='Pembelian'?(fifo?'1401-01':'5001-01'):J==='Penjualan'?(x.kat||'4002-01'):x.kat;
+ const dk=J==='Penjualan'?'K':'D';const a0=J==='Pembelian'?akBeli(x,fifo):J==='Penjualan'?(x.kat||'4002-01'):x.kat;
  const pt=J==='Penjualan'||(J==='Pembelian'&&!fifo)?(x.pot||0):0;
  const ul=(x.lines||[]).map((l,i)=>({src:i,a:a0,dk,jns:window.__jenisOf?window.__jenisOf(a0,l.brg):'',brg:J==='Biaya'?'':l.brg,ket:J==='Biaya'?l.brg:'',qty:l.qty,harga:l.harga,nilai:l.dppV??l.dpp,
   rp:l.dpp+(pt?(l.pot||0):0),dppP:l.dppP??l.dpp,ppnRp:l.ppn||0,pphRp:0,ppnT:l.ppn?(l.tarifP||0)/100:'',ppnK:l.ppn?kodeDariPar(l.tarifP,l.dppF):'',pphJ:'',pphT:0}));
  if(J==='Biaya'&&x.pph&&ul.length){const L=ul[ul.length-1];L.pphRp=x.pph;L.pphJ=x.pphJ;L.pphT=x.pphT}
- const extra=[];if(pt)extra.push(J==='Penjualan'?['4012-01',pt,0,{ket:'Potongan penjualan',auto:'Potongan'}]:['5001-04',0,pt,{ket:'Potongan pembelian',auto:'Potongan'}]);
+ const extra=[];if(pt)extra.push(J==='Penjualan'?['4012-01',pt,0,{ket:'Potongan penjualan',auto:'Potongan'}]:[akPotBeli(x),0,pt,{ket:'Potongan pembelian',auto:'Potongan'}]);
  if(J==='Penjualan'&&fifo&&x.hpp)extra.push(['5001-05',x.hpp,0,{ket:'Harga pokok penjualan',auto:'HPP'}],['1401-01',0,x.hpp,{ket:'Harga pokok penjualan',auto:'HPP'}]);
  return {asal:J,id:x.id,tgl:x.tgl,mitra:x.mitra,no:x.no,ket:x.ket||'',cur:'IDR',lawan,lawanDulu:J==='Penjualan',ul,extra}}
 /* jurnal dokumen form lewat mesin universal; baris akun yang sama digabung seperti satu voucher */
@@ -1217,7 +1220,7 @@ function submitDoc(x,route){const S=SS();
  const wasEdit=ST.edit&&ST.editRoute===route;
  if(wasEdit){const o=findRaw(ST.edit);if(o&&o.kl&&!x.kl)x.kl=o.kl;S.docs=S.docs.filter(d=>d.id!==ST.edit);S.drafts=S.drafts.filter(d=>d.id!==ST.edit);x.id=ST.edit;ST.edit=null;ST.editRoute=null}else x.id=++S.nid;
  x.src=x.src||'Form';x.by=SIM.PRS.sebagai();
- if(S.setup.auto&&x.src!==CocokCoretax.SUMBER&&x.src!=='Scan nota'){S.docs.push(x);logAct(wasEdit?'Mengubah & menyetujui':'Membuat & menyetujui',jLabel(x));SIM.commit();toast('Tersimpan dan langsung jadi jurnal')}
+ if(S.setup.auto&&x.jt!=='?'&&x.src!==CocokCoretax.SUMBER&&x.src!=='Scan nota'){S.docs.push(x);logAct(wasEdit?'Mengubah & menyetujui':'Membuat & menyetujui',jLabel(x));SIM.commit();toast('Tersimpan dan langsung jadi jurnal')}
  else{S.drafts.push(x);logAct(wasEdit?'Mengubah (kembali ke verifikasi)':'Membuat',jLabel(x));SIM.commit();toast('Masuk kotak verifikasi. Setujui di sana supaya jadi jurnal.')}
  rerender()}
 const logAct=(a,d)=>SIM.logAct(a,d);
@@ -2223,7 +2226,7 @@ function ekualCOA(){const cut=E().cut,M=ST.per;const ds=docs.filter(x=>inY(x)&&m
  ds.forEach(x=>{const m=mon(x.tgl);
   if(!/^(Penjualan|Pembelian|Biaya)$/.test(x.jenis)){dariJurnal(x,m);return}
   if(x.jenis==='Penjualan')add(x.kat||'4002-01','pered',m,x.dppP??x.dpp);
-  if((x.jenis==='Pembelian'||x.jenis==='Biaya')&&x.ppn){const a=x.jenis==='Pembelian'?(/^(FIFO|Average)$/.test(SIM.S.setup.metode)?'1401-01':'5001-01'):x.kat;add(a,'pm',m,x.lines.filter(l=>l.ppn).reduce((s,l)=>s+(l.dppP??l.dpp),0))}
+  if((x.jenis==='Pembelian'||x.jenis==='Biaya')&&x.ppn){const a=x.jenis==='Pembelian'?akBeli(x,/^(FIFO|Average)$/.test(SIM.S.setup.metode)):x.kat;add(a,'pm',m,x.lines.filter(l=>l.ppn).reduce((s,l)=>s+(l.dppP??l.dpp),0))}
   if(x.jenis==='Biaya'&&x.pphJ==='PPh 21')add(x.kat,'gaji',m,x.dpp);
   if(objekOf(x))add(x.kat,'obj',m,x.dpp);});
  const pick=k=>{const o={};Object.keys(acc).forEach(a=>{if(acc[a][k])o[a]=acc[a][k]});return o};
@@ -2390,7 +2393,7 @@ window.__dhKoreksi=dhKoreksi;
 const mv=(m,a)=>{const x=EM[m]?EM[m].bal[a]||0:0,y=m>1&&EM[m-1]?EM[m-1].bal[a]||0:0;return x-y};
 function akunPajak(m){const ds=docs.filter(x=>inY(x)&&mon(x.tgl)===m);const g={};const put=(k,a,v,ex)=>{g[k]=g[k]||{};const o=g[k][a]=g[k][a]||{a,v:0,p:0,n:0,tp:0};o.v+=v;o.p+=ex.p||0;o.n++;o.tp+=ex.tp||0};
  ds.forEach(x=>{if(x.jenis==='Penjualan')put('PPN',x.kat||'4002-01',x.dpp,{p:x.ppn||0});
-  if((x.jenis==='Pembelian'||x.jenis==='Biaya')&&x.ppn)put('PPN',x.jenis==='Pembelian'?(/^(FIFO|Average)$/.test(SIM.S.setup.metode)?'1401-01':'5001-01'):x.kat,x.lines.filter(l=>l.ppn).reduce((s,l)=>s+l.dpp,0),{p:-x.ppn});
+  if((x.jenis==='Pembelian'||x.jenis==='Biaya')&&x.ppn)put('PPN',x.jenis==='Pembelian'?akBeli(x,/^(FIFO|Average)$/.test(SIM.S.setup.metode)):x.kat,x.lines.filter(l=>l.ppn).reduce((s,l)=>s+l.dpp,0),{p:-x.ppn});
   if(x.jenis==='Biaya'&&x.pphJ==='PPh 21')put('PPh 21',x.kat,x.dpp,{p:x.pph||0});
   const o=objekOf(x);if(o)put(o.jenis,x.kat,x.dpp,{p:harus(x),tp:x.pph?0:1})});
  return g}
@@ -3283,7 +3286,7 @@ function flat(e){const out=[];const by=new Map();e.J.forEach(j=>{if(!by.has(j.vc
    partner:mitra,npwp:M?M.id||'':'',tipe:M?peranTxt(M):'',af:mitra?afOf(mitra):'',tag:d&&d.tag||'',ket:d?(d.ket||(d.jenis!=='Lain'?d.jenis+(d.no?' '+d.no:''):d.sub)):(L[0].ket||'')};
   const um=d&&d.jlm?d.jlm:null;
   /* baris utama transaksi form (yang membawa barang & DPP) */
-  const mainA=d?(d.jenis==='Penjualan'?(d.kat||'4002-01'):d.jenis==='Pembelian'?(L.some(j=>j.a==='1401-01'&&j.d)?'1401-01':'5001-01'):d.jenis==='Biaya'?d.kat:null):null;
+  const mainA=d?(d.jenis==='Penjualan'?(d.kat||'4002-01'):d.jenis==='Pembelian'?akBeli(d,L.some(j=>j.a==='1401-01'&&j.d)):d.jenis==='Biaya'?d.kat:null):null;
   let mainDone=false;
   L.forEach((j,i)=>{const r={...base,akun:j.a,nakun:nm(j.a),coret:coret(j.a),d:j.d,k:j.k,cur:d&&d.cur||'IDR',fx:'',kurs:'',kursP:'',brg:'',qty:'',sat:'',harga:'',disc:'',dpp:'',ppnT:'',ppn:'',pphJ:'',pphT:'',pph:'',jns:'',kop:''};
    if(um&&um[i]){const m=um[i];Object.assign(r,{brg:m.brg||'',qty:m.qty||'',sat:m.sat||'',harga:m.harga||'',dpp:m.dpp||'',ppnT:m.ppnT?pctTxt(m.ppnT):'',ppn:m.ppn||'',pphJ:m.pphJ||'',pphT:m.pphT?pctTxt(m.pphT):'',pph:m.pph||'',jns:window.__jnsLbl?window.__jnsLbl(m.jns):'',kop:m.kop||'',tag:m.tag||base.tag,ket:m.ket||base.ket});if(d.cur&&d.cur!=='IDR')Object.assign(r,{fx:m.fx||'',kurs:m.kurs||'',kursP:m.kursP||''})}
@@ -4422,7 +4425,7 @@ const lb=x=>x.jenis+(x.no?' '+x.no:'');
 /* dokumen form -> isian form universal */
 function keUni(raw){const x=calc(SIM.clone(raw));const J=x.jenis;const fx=!!(x.cur&&x.cur!=='IDR');
  const lawan=x.cara==='Kas'||x.cara==='Bank'?rekOf(x.cara):J==='Penjualan'?'1122-01':'2102-01';
- const a0=J==='Pembelian'?'5001-01':J==='Penjualan'?(x.kat||'4002-01'):(x.kat||'');
+ const a0=J==='Pembelian'?akBeli(x):J==='Penjualan'?(x.kat||'4002-01'):(x.kat||'');
  const ul=x.lines.map((l,i)=>{const bersih=!(+l.disc)&&!(x.inkl&&l.ppnOn);
   return {src:i,a:a0,dk:J==='Penjualan'?'K':'D',brg:J==='Biaya'?'':l.brg,ket:J==='Biaya'?l.brg:'',qty:l.qty,harga:bersih?l.harga:'',nilai:fx?l.dppV:l.dpp,
    ppnK:l.ppnOn?(SIM.kodeDariPar(l.tarifP,l.dppF)||'0.11'):'',ppnT:l.ppnOn?(l.tarifP||12)/100:'',pphJ:J==='Biaya'&&x.pphJ?x.pphJ:'',pphT:J==='Biaya'&&x.pphJ?+x.pphT||0:0}});
@@ -4435,7 +4438,7 @@ function keForm(u,raw){const J=raw.jenis;const side=J==='Penjualan'?'K':'D';cons
  if(rows.some(r=>r.dk!==side))why.push('form '+NM[J]+' hanya punya baris '+(side==='K'?'kredit (pendapatan)':'debit'));
  if(ak.length>1)why.push('ada lebih dari satu akun ('+ak.join(', ')+')');
  if(J==='Penjualan'&&a&&!/^40/.test(a))why.push('akun penjualan harus 40xx');
- if(J==='Pembelian'&&a&&!/^(5001-01|1401-01)$/.test(a))why.push('akun pembelian harus 5001-01');
+ if(J==='Pembelian'&&a&&a!==akBeli(raw)&&!/^(5001-01|1401-01)$/.test(a))why.push('akun pembelian harus 5001-01');
  if(J==='Biaya'&&a&&!/^5/.test(a))why.push('akun biaya harus 5xxx');
  if(J!=='Biaya'){const nb=rows.filter(r=>!BRG.some(b=>b.n===r.brg));if(nb.length)why.push('barang harus dari master ('+nb.map(r=>r.brg||'kosong').join(', ')+')');if(rows.some(r=>r.pphJ))why.push('form '+NM[J]+' tidak memotong PPh')}
  if(new Set(rows.map(r=>r.pphJ?r.pphJ+'|'+r.pphT:'')).size>1)why.push('jenis & tarif PPh harus sama di semua baris');
@@ -4452,7 +4455,9 @@ function keForm(u,raw){const J=raw.jenis;const side=J==='Penjualan'?'K':'D';cons
  const x=SIM.clone(raw);Object.assign(x,{tgl:u.tgl,mitra:u.mitra&&u.mitra!=='–'?u.mitra:(raw.mitra||''),no:u.no||raw.no||'',cara,lines,viaUni:true});
  ['nbp','po','sj','tag'].forEach(k=>{if(u[k])x[k]=u[k];else delete x[k]});
  if(lepasInkl)x.inkl=false;
- x.kat=J==='Pembelian'?'5001-01':a;
+ /* akun yang diganti di sini menggantikan jenis transaksinya */
+ if(raw.jt&&a!==(J==='Pembelian'?akBeli(raw):raw.kat)){delete x.jt;delete x.jtn}
+ x.kat=J==='Pembelian'?(x.jt?raw.kat:'5001-01'):a;
  x.termin=cara==='Kredit'?(u.due?Math.max(0,dDiff(u.tgl,u.due)):(+raw.termin||0)):0;
  if(u.nfp){x.nfp=u.nfp;if(J==='Penjualan')x.fp='Sudah'}else delete x.nfp;
  if(J==='Biaya'){const p=rows.find(r=>r.pphJ);x.pphJ=p?p.pphJ:'';x.pphT=p?p.pphT:0;x.ket=lines[0]?lines[0].brg:''}else{if(u.ket)x.ket=u.ket}
@@ -4606,7 +4611,7 @@ if(window.__RULES&&!window.__RULES.some(r=>r[0]==='jns-pph'))window.__RULES.push
  ['jns-npwp','PPh 23 partner tanpa NPWP','Partner tanpa NPWP: tarif PPh 23 100% lebih tinggi (4%)','info']);
 window.__revJenis=(x,add,live)=>{const nmA=a=>COA[a]?COA[a][0]:a;const h={mitra:x.mitra,tgl:x.tgl};let rows=[];const form=!x.ul;
  if(x.ul)rows=x.ul.map(l=>({a:l.a,brg:l.brg,ket:l.ket,dk:l.dk,jns:l.jns,grp:l.grp,nilai:+l.nilai||0,ppnK:l.jln?'jln':(l.ppnK||(l.ppnT?String(l.ppnT):'')),pphJ:l.pphJ||'',pphT:(+l.pphT||0)*100}));
- else if(['Penjualan','Pembelian','Biaya'].includes(x.jenis)&&x.lines){const J=x.jenis;const a0=J==='Pembelian'?'5001-01':J==='Penjualan'?(x.kat||'4002-01'):x.kat;
+ else if(['Penjualan','Pembelian','Biaya'].includes(x.jenis)&&x.lines){const J=x.jenis;const a0=J==='Pembelian'?akBeli(x):J==='Penjualan'?(x.kat||'4002-01'):x.kat;
   rows=x.lines.filter(l=>+l.dpp||+l.qty).map(l=>({a:a0,brg:J==='Biaya'?'':l.brg,ket:J==='Biaya'?l.brg:'',dk:J==='Penjualan'?'K':'D',jns:'',nilai:+l.dpp||0,ppnK:l.ppn||l.ppnOn?'x':'',pphJ:J==='Biaya'?(x.pph?x.pphJ||'':''):'',pphT:J==='Biaya'&&x.pph?(+x.pphT||0)*100:0}))}
  if(!rows.length)return;const M=mitraInfo(x.mitra);const seen=new Set();const ad=(id,m)=>{if(seen.has(id+m))return;seen.add(id+m);add(id,m)};
  const docJasa=rows.some(r=>saran(r,h).jns==='J');
@@ -4632,7 +4637,7 @@ const AK=()=>ST.mode==='akuntan';
 /* keluarga layar: [kunci sidebar, label sidebar, ikon, grup, anggota [route,label tab,hanya mode lengkap]] */
 const FAM=[
  ['profil','Profil & pengaturan','gear','Pengaturan',[['profil','Profil usaha'],['cara-pembukuan','Cara pembukuan'],['pengaturan','Pengguna & klien']]],
- ['coa-klien','Akun (COA)','tree','Pengaturan',[['coa-klien','COA Klien'],['coa-induk','COA Coretax']],['coa','coa-peta']],
+ ['coa-klien','Akun (COA)','tree','Pengaturan',[['coa-klien','COA Klien'],['coa-induk','COA Coretax'],['jenis-transaksi','Akun per Jenis Transaksi',0,'transaction-type:manage']],['coa','coa-peta']],
  ['master','Master data','users','Pengaturan',null],
  ['saldo-awal','Saldo awal','flag','Pengaturan',[['sa-neraca','1 Neraca'],['sa-kas-bank','2 Kas & bank'],['sa-piutang-utang','3 Piutang & utang'],['sa-persediaan','4 Persediaan'],['sa-aset-tetap','5 Aset tetap'],['sa-rincian','6 Rincian akun lain'],['sa-pajak','7 Saldo awal pajak'],['sa-cek','8 Cek & kunci']]],
  ['tambah','Tambah transaksi','plus','Pembukuan',null,['jual','terima-bayar','bayar-banyak','transaksi-lain','scan','upload-transaksi','upload-gl']],
@@ -4675,7 +4680,7 @@ const css=document.createElement('style');css.textContent=`.mtabs{display:flex;g
 .mtabs a.on{color:var(--blue);border-bottom-color:var(--blue)}.mtabs a:hover{color:var(--blue)}
 .mtabs .ml{align-self:center;font-size:12px;color:var(--mute);margin-right:4px}
 @media(max-width:700px){.mtabs{flex-wrap:nowrap;overflow-x:auto}}`;document.head.appendChild(css);
-const bar=(k,L,lbl)=>{const vis=L.filter(m=>!m[2]||AK()||m[0]===k);if(vis.length<2)return '';
+const bar=(k,L,lbl)=>{const vis=L.filter(m=>(!m[3]||CoreLS.boleh(m[3]))&&(!m[2]||AK()||m[0]===k));if(vis.length<2)return '';
  return `<nav class="mtabs" aria-label="${esc(lbl)}">${vis.map(m=>`<a href="#${m[0]}" class="${m[0]===k?'on':''}"${m[0]===k?' aria-current="page"':''}>${esc(m[1])}</a>`).join('')}</nav>`};
 const PH=/(<div class="ph">[\s\S]*?<\/div>(?:<div class="acts">[\s\S]*?<\/div>)?<\/div>)/;
 const _cb=window.__caraBar;window.__caraBar=(k,html)=>{
@@ -5079,7 +5084,7 @@ function rinci(m,aktual){const R0=new Map();const put=(g,pj,a,v,p,x,o={})=>{if(M
     if(q.auto==='PPh'&&q.side==='pot'&&q.pphJ)put('Kewajiban',q.pphJ,a,+q.dpp||0,+q.pph||0,x)})}
   else{
    if(T.dppK[m]||T.ppnK[m])put('Kewajiban','PPN keluaran',x.jenis==='Penjualan'?(x.kat||'4002-01'):x.retur?'4011-01':x.jualAset?((x.J||[]).find(j=>/^15(?!30)/.test(j.a)&&j.k)||{a:utama(x,'K')}).a:utama(x,x.um&&x.um.pakai?'D':'K'),T.dppK[m],T.ppnK[m],x,{dh:x.retur?'Retur: UU PPN Pasal 5A':x.um?'Uang muka: UU PPN Pasal 11 ayat (2)':x.jualAset?'Jual aset: UU PPN Pasal 16D':''});
-   if(T.dppM[m]||T.ppnM[m])put('Hak','PPN masukan',x.jenis==='Pembelian'?(FIFO()?'1401-01':'5001-01'):x.jenis==='Biaya'?x.kat:x.aset?x.aset.ak:x.retur?(FIFO()?'1401-01':'5001-03'):utama(x,x.um&&x.um.pakai?'K':'D'),T.dppM[m],T.ppnM[m],x,{dh:x.retur?'Retur: UU PPN Pasal 5A':''});
+   if(T.dppM[m]||T.ppnM[m])put('Hak','PPN masukan',x.jenis==='Pembelian'?akBeli(x,FIFO()):x.jenis==='Biaya'?x.kat:x.aset?x.aset.ak:x.retur?(FIFO()?'1401-01':'5001-03'):utama(x,x.um&&x.um.pakai?'K':'D'),T.dppM[m],T.ppnM[m],x,{dh:x.retur?'Retur: UU PPN Pasal 5A':''});
    J5.forEach(([pj,d,p])=>{if(ob&&/PPh (23|4\(2\))/.test(pj))return;if(T[d][m]||T[p][m])put('Kewajiban',pj,x.kat||utama(x,'D'),T[d][m],T[p][m],x)});
    if(ob)put('Kewajiban',ob.jenis,x.kat,x.dpp,aktual?(+x.pph||0):window.__seharusnya(x),x,{tp:!x.pph,dh:/^28-403/.test(ob.kop)?'Sewa tanah/bangunan: PP 34/2017 (10%)':/^24-100/.test(ob.kop)?'Sewa harta selain tanah/bangunan: Pasal 23 ayat (1) huruf c angka 1':/^24-104/.test(ob.kop)?'Jasa: Pasal 23 ayat (1) huruf c angka 2; PMK 141/2015':''})}
   /* hak PPh: dipotong/dipungut pihak lain (kredit PPh Badan) */
@@ -6815,6 +6820,104 @@ V.addEventListener('change',e=>{const t=e.target;if(t.id==='bkAcc'){ST.bkAk=t.va
  const total=x.J.filter(j=>j.a===a).reduce((s,j)=>s+j.d-j.k,0);
  d.kl=BukuKlien.pindah(d.kl,{a,dari:t.dataset.dari,ke:t.value,total,bagi:!!t.dataset.bagi});
  logAct('Memindahkan ke akun klien lain',(x.vch||d.no||'')+' · '+t.dataset.dari+' → '+t.value);SIM.commit();toast('Dipindah ke '+t.value+' '+nmK(t.value));rerender()});
+})();
+
+/* ===== Akun per Jenis Transaksi =====
+   Tiap jenis transaksi dipasangkan sekali ke COA Coretax (jenisTrx di buku); akun klien mengikuti pemetaan COA Klien.
+   Di form jual/beli/biaya pengguna cukup memilih jenisnya. Akunnya disimpan di dokumen (jt, jtn, kat), jadi aturan yang diubah
+   kemudian hanya berlaku untuk transaksi baru. jt '?' = "Tidak yakin": tertahan di kotak verifikasi sampai jenisnya dipilih. */
+(()=>{
+const IZIN='transaction-type:manage',boleh=()=>CoreLS.boleh(IZIN),ju=()=>SS().setup.jenisUsaha||'D';
+const FORM=[['Pembelian','Pembelian'],['Penjualan','Penjualan'],['Biaya','Biaya']];
+const MODE=[['','Belum dipakai'],['direktur','Direktur saja (uji coba)'],['semua','Semua pengguna']];
+/* [form, nama, akun, jenis usaha]; urutannya menjadi urutan pilihan */
+const BAKU=[['Pembelian','Bahan baku lokal','5022-01','MX'],['Pembelian','Bahan baku impor','5022-02','MX'],['Pembelian','Bahan penolong lokal','5022-03','MX'],['Pembelian','Bahan penolong impor','5022-08','MX'],['Pembelian','Bahan kemasan','5022-04','MX'],
+ ['Pembelian','Barang dagangan','5001-01','UDXJ'],['Pembelian','Barang dagangan impor','5001-02','DX'],
+ ['Penjualan','Pendapatan jasa','4004-01','J'],['Penjualan','Penjualan dalam negeri','4002-01','UDMX'],['Penjualan','Penjualan eceran','4002-02','UDMX'],['Penjualan','Penjualan online','4002-04','UDMX'],['Penjualan','Penjualan ekspor','4003-01','UDMX'],
+ ['Biaya','Upah produksi','5050-01','MX'],['Biaya','Listrik pabrik','5059-01','MX'],['Biaya','Air, gas & BBM pabrik','5059-02','MX'],['Biaya','Perawatan mesin produksi','5052-01','MX'],['Biaya','Sewa pabrik atau mesin','5069-01','MX'],['Biaya','Biaya pabrik lainnya','5069-06','MX'],
+ ['Biaya','Gaji karyawan','5311-01','UDMXJ'],['Biaya','Ongkos kirim penjualan','5313-02','UDMXJ'],['Biaya','BBM, tol & parkir','5313-01','UDMXJ'],['Biaya','Sewa kantor, gudang, atau toko','5315-02','UDMXJ'],['Biaya','Listrik, air, telepon & internet','5322-01','UDMXJ'],['Biaya','Alat tulis & perlengkapan kantor','5322-03','UDMXJ'],['Biaya','Perbaikan & pemeliharaan','5322-04','UDMXJ'],['Biaya','Jasa profesional (konsultan, notaris)','5317-01','UDMXJ'],['Biaya','Iklan & promosi','5320-01','UDMXJ'],['Biaya','Administrasi bank','5322-05','UDMXJ'],['Biaya','Biaya usaha lainnya','5399-03','UDMXJ']];
+const baku=()=>BAKU.filter(r=>r[3].includes(ju())&&COA[r[2]]).map((r,i)=>({id:'b'+(i+1),f:r[0],n:r[1],a:r[2]}));
+const aturan=()=>{const s=SS().jenisTrx;return s&&s.L?s:{m:'',L:baku()}};
+/* akun yang masuk akal untuk tiap form; PPN, PPh, potongan, penyusutan, dan selisih stok tetap diisi mesin */
+const COCOK={Pembelian:/^(5001-0[12]|5022-0[12348])/,Penjualan:/^400/,Biaya:/^5(05(?!8)|06|3(?!14|99-0[24])|4)/};
+const tepat=(f,a)=>!!COA[a]&&COCOK[f].test(a);
+const co=a=>{if(!a||!COA[a])return '';const {t,c}=window.__mapSt(a);return c?t+' '+c[1]:an(a)};
+const label=a=>a+' '+COA[a][0];
+const daftar=f=>{const fl={};window.__CI.forEach(r=>fl[r[0]]=r[5]);return Object.keys(COA).filter(a=>tepat(f,a)&&(!fl[a]||fl[a].includes(ju())||a==='5001-01')).sort()};
+const klien=a=>{const K=SS().coaKlien||{},L=BukuKlien.kelompok(K,SS().glMap||{})[a]||[];return L.length?`${L[0]} ${K[L[0]]?K[L[0]].n:''}`+(L.length>1?` (+${L.length-1} lain)`:''):''};
+const perpetual=()=>/^(FIFO|Average)$/.test(SS().setup.metode);
+const TXT_PERP='Metode persediaan FIFO/Average: pembelian barang masuk ke Persediaan Barang Dagangan (1401-01). Pilihan akun pembelian baru berlaku pada metode periodik.';
+
+/* ---------- halaman pengaturan ---------- */
+const kerja=()=>ST.jt&&ST.jt.pid===SS().pid?ST.jt:(ST.jt={pid:SS().pid,m:aturan().m||'',L:SIM.clone(aturan().L),ubah:false});
+const NT=FORM.map(f=>f[1]);
+const baris=r=>`<tr data-jtr="${esc(r.id)}"><td><input data-jt="n" value="${esc(r.n)}" maxlength="60" placeholder="mis. Bahan baku lokal" aria-label="Nama jenis transaksi"></td>
+ <td><input data-jt="a" list="jtAkun" value="${r.a?esc(label(r.a)):''}" placeholder="Ketik kode atau nama akun" aria-label="COA Coretax untuk ${esc(r.n||'jenis baru')}" autocomplete="off">${r.a&&co(r.a)&&!co(r.a).startsWith(r.a)?`<br><small class="hint">COA Coretax: ${esc(co(r.a))}</small>`:''}</td>
+ <td>${r.a?klien(r.a)?esc(klien(r.a)):pill('Belum ada akun klien','p-warn'):'–'}</td><td><button type="button" class="btn s o" data-jtb="hapus">Hapus</button></td></tr>`;
+PG['jenis-transaksi']=()=>{const J='Akun per Jenis Transaksi';
+ if(!boleh())return ph('Pengaturan',J,'')+'<div class="card"><p class="note">Halaman ini baru dibuka untuk Direktur.</p></div>';
+ const W=kerja(),t=tabv('jtf',NT),L=W.L.filter(r=>r.f===t);
+ return ph('Pengaturan',J,'Pasangkan tiap jenis transaksi ke COA Coretax satu kali. Saat mencatat transaksi, pengguna cukup memilih jenisnya dan akunnya terisi sendiri.')+
+ `<div class="card" id="jtKartu"><div class="form" style="max-width:420px"><label>Dipakai oleh<select id="jtMode">${opt(MODE,W.m)}</select></label></div>
+ <p class="hint">Selama uji coba, pengguna lain tetap memakai form yang lama.</p>${tabs('jtf',NT)}
+ ${t==='Pembelian'&&perpetual()?`<p class="note">${TXT_PERP}</p>`:''}
+ ${L.length?tbl(['Jenis transaksi','COA Coretax','Akun klien',''],L.map(baris),'stack'):'<p class="hint">Belum ada jenis untuk form ini.</p>'}
+ <datalist id="jtAkun">${daftar(t).map(a=>`<option value="${esc(label(a))}">`).join('')}</datalist>
+ <div class="acts" style="margin-top:12px"><button type="button" class="btn" data-jtb="simpan"${W.ubah?'':' disabled'}>Simpan</button><button type="button" class="btn o" data-jtb="tambah">+ Tambah jenis</button><button type="button" class="btn o" data-jtb="baku">Isi ulang sesuai jenis usaha</button>${W.ubah?'<button type="button" class="btn o" data-jtb="batal">Batalkan perubahan</button>':''}</div>
+ <p class="hint">Akun PPN, PPh, utang, piutang, dan kas tetap terisi otomatis. Perubahan di sini hanya berlaku untuk transaksi baru.</p></div>`};
+const cari=(f,v)=>{const s=v.trim().toLowerCase();if(!s)return '';const L=daftar(f);return L.find(a=>label(a).toLowerCase()===s||a===s)||(m=>m.length===1?m[0]:null)(L.filter(a=>label(a).toLowerCase().includes(s)))};
+function simpan(){try{CoreLS.harus(IZIN)}catch(x){toast(x.message);return}
+ const W=kerja(),nol=W.L.find(r=>!r.n.trim()||!r.a);if(nol){ST.tab.jtf=nol.f;rerender();toast('Lengkapi nama dan akun di '+nol.f);return}
+ const lihat=new Set(),dobel=W.L.find(r=>{const k=r.f+'|'+r.n.trim().toLowerCase();if(lihat.has(k))return true;lihat.add(k);return false});if(dobel){toast('Nama "'+dobel.n+'" dipakai dua kali di '+dobel.f);return}
+ SS().jenisTrx={m:W.m,L:W.L.map(r=>({id:r.id,f:r.f,n:r.n.trim(),a:r.a}))};ST.jt=null;logAct('Mengatur akun per jenis transaksi',W.L.length+' jenis · '+MODE.find(m=>m[0]===W.m)[1]);SIM.commit();toast('Tersimpan. Dipakai oleh: '+MODE.find(m=>m[0]===W.m)[1]);rerender()}
+V.addEventListener('change',e=>{const t=e.target;if(t.id==='jtMode'){const W=kerja();W.m=t.value;W.ubah=true;rerender();return}
+ const tr=t.dataset&&t.dataset.jt&&t.closest('[data-jtr]');if(!tr)return;const W=kerja(),r=W.L.find(z=>z.id===tr.dataset.jtr);if(!r)return;
+ if(t.dataset.jt==='n')r.n=t.value;else{const a=cari(r.f,t.value);if(a==null){toast('Akun "'+t.value+'" tidak ada untuk '+r.f+'. Pilih dari daftar yang muncul.');t.value=r.a?label(r.a):'';return}r.a=a}
+ W.ubah=true;
+ /* baris digambar di tempat, supaya klik tombol sesudah mengetik tidak hilang */
+ if(t.dataset.jt==='a')tr.outerHTML=baris(r);const s=V.querySelector('[data-jtb=simpan]');if(s)s.disabled=false});
+V.addEventListener('click',e=>{const b=e.target.closest('[data-jtb]');if(!b)return;const W=kerja(),a=b.dataset.jtb;
+ if(a==='simpan'){simpan();return}
+ if(a==='tambah'){W.L.push({id:'j'+Date.now().toString(36),f:tabv('jtf',NT),n:'',a:''});W.ubah=true}
+ if(a==='hapus'){const id=b.closest('[data-jtr]').dataset.jtr;W.L=W.L.filter(r=>r.id!==id);W.ubah=true}
+ if(a==='baku'){if(!window.__dua('Ganti semua jenis dengan daftar bawaan untuk jenis usaha ini?'))return;W.L=baku();W.ubah=true}
+ if(a==='batal')ST.jt=null;rerender()});
+
+/* ---------- form jual/beli/biaya ---------- */
+const aktif=()=>{const m=aturan().m;return m==='semua'||m==='direktur'&&boleh()};
+const pilihan=f=>aturan().L.filter(r=>r.f===f&&tepat(f,r.a));
+const sementara=f=>f==='Biaya'&&COA['5399-03']?'5399-03':(pilihan(f)[0]||{}).a||(f==='Penjualan'?'4002-01':'5001-01');
+const akunInfo=(f,jt,kat)=>{if(!boleh())return '';if(!jt)return 'Akun terisi setelah jenisnya dipilih.';
+ if(jt==='?')return 'Akun sementara '+esc(label(kat))+'. Transaksi menunggu di kotak verifikasi sampai jenisnya dipilih.';
+ if(f==='Pembelian'&&perpetual())return TXT_PERP;const k=klien(kat);
+ return `COA Coretax: <b>${esc(co(kat)||label(kat))}</b> · Akun klien: ${k?`<b>${esc(k)}</b>`:'belum dipetakan'}`};
+const lapangan=(f,x)=>{const L=pilihan(f),kat=x.kat||sementara(f),ada=x.jt==='?'||L.some(r=>r.id===x.jt),lama=!!ST.edit&&!ada;
+ const jt=ada?x.jt:lama?'=':L.length===1?L[0].id:'',k=ada||lama?kat:L.length===1?L[0].a:kat;
+ return `<label style="grid-column:1/-1">Jenis transaksi<select name="jt">${opt([...(lama?[['=','Tetap seperti sebelumnya: '+(x.jtn||(COA[kat]||[kat])[0])]]:[['','Pilih jenis transaksi']]),...L.map(r=>[r.id,r.n]),['?','Tidak yakin']],jt)}</select><small class="hint" id="jtInfo">${akunInfo(f,jt,k)}</small></label><input type="hidden" name="kat" value="${esc(k)}">`+
+ (boleh()?`<label style="grid-column:1/-1">Akun khusus transaksi ini<select name="jtAk">${opt([['','Ikuti jenis transaksi'],...daftar(f).map(a=>[a,label(a)])],ada&&x.jt!=='?'&&L.find(r=>r.id===x.jt).a!==kat?kat:'')}</select></label>`:'')};
+const _pj=PG.jual;PG.jual=()=>{const h=_pj(),ed=editRaw('jual')||{};if(!aktif()&&!ed.jt)return h;const f=JB[ST.tab.jbb||'Jual'];
+ return h.replace(/<label>(?:Jenis penjualan|Akun biaya)<select name="kat">[\s\S]*?<\/select><\/label>/,'').replace('<label>Tanggal',m=>lapangan(f,ed)+m)};
+/* capture: akun harus sudah berganti sebelum pratinjau jurnal dihitung */
+V.addEventListener('change',e=>{const t=e.target;if(t.name!=='jt'&&t.name!=='jtAk')return;const f=t.closest('#fDoc');if(!f)return;const E=f.elements,J=f.dataset.jenis,jt=E.jt.value;
+ if(t.name==='jt'&&E.jtAk)E.jtAk.value='';const r=pilihan(J).find(z=>z.id===jt),ak=E.jtAk&&E.jtAk.value;
+ if(ak&&!r){E.jtAk.value='';toast('Pilih jenis transaksinya dulu')}
+ const lama=(editRaw('jual')||{}).kat;E.kat.value=r?ak||r.a:jt==='='&&lama?lama:sementara(J);f.querySelector('#jtInfo').innerHTML=akunInfo(J,jt,E.kat.value)},true);
+const _rd=readDocForm;readDocForm=function(f){const x=_rd(f),E=f.elements;if(!E.jt)return x;const jt=E.jt.value,lama=editRaw('jual')||{};
+ if(jt==='='){if(lama.jt){x.jt=lama.jt;x.jtn=lama.jtn;x.kat=lama.kat}return x}
+ if(jt){const r=pilihan(x.jenis).find(z=>z.id===jt);x.jt=jt;x.jtn=r?r.n:'Tidak yakin';x.kat=E.kat.value}return x};
+PREV.doc=previewDoc;
+const _sd=submitDoc;submitDoc=function(x,route){const f=route==='jual'&&document.getElementById('fDoc');
+ if(f&&f.elements.jt&&!f.elements.jt.value){toast('Pilih jenis transaksi. Kalau ragu, pilih Tidak yakin.');f.elements.jt.focus();return}return _sd(x,route)};
+
+/* ---------- kotak verifikasi ---------- */
+const _vw=verWarn;verWarn=function(x){if(!x.jt)return _vw(x);
+ return (x.jt==='?'?'<div class="note" style="margin-top:10px"><b>Pengirim tidak yakin jenis transaksinya.</b> Klik Ubah, pilih jenisnya, lalu setujui.</div>':`<p class="hint">Jenis transaksi: <b>${esc(x.jtn||'')}</b></p>`)+_vw(x).replace(x.jt==='?'?/<p class="note g"[^>]*>Lolos pemeriksaan otomatis\.<\/p>/:/$^/,'')};
+const _ap=approve;approve=function(ids){const ragu=ids.filter(id=>{const d=SS().drafts.find(z=>z.id===id);return d&&d.jt==='?'}),sisa=ids.filter(id=>!ragu.includes(id));
+ if(!ragu.length)return _ap(ids);if(sisa.length)_ap(sisa);toast((sisa.length?sisa.length+' transaksi diproses; ':'')+ragu.length+' ditahan karena jenisnya masih "Tidak yakin". Klik Ubah untuk memilih jenisnya.')};
+/* tanda di daftar: belum lolos review selama jenisnya belum dipilih */
+if(window.__RULES)window.__RULES.push(['jt-ragu','Jenis transaksi belum pasti','Pengirim memilih Tidak yakin; transaksi tertahan sampai jenisnya dipilih','bad']);
+const _rj=window.__revJenis;window.__revJenis=(x,add,live)=>{if(x.jt==='?')add('jt-ragu','Jenis transaksi belum dipilih');return _rj?_rj(x,add,live):undefined};
+const css=document.createElement('style');css.textContent='#jtKartu td input{width:100%;min-width:min(260px,30vw)}#jtInfo:empty{display:none}#jtInfo{font-weight:400}@media(max-width:700px){#jtKartu td input{min-width:0}}';document.head.appendChild(css);
 })();
 
 SIM.segarTahun();route();

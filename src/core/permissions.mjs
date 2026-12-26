@@ -22,7 +22,7 @@ const permissionSets = {
     'year:reopen', 'tax:read', 'tax:update', 'report:read', 'report:submit', 'audit:read',
     'data:backup', 'data:restore', 'data:reset', 'data:migrate',
     'opening-balance:submit', 'bank:manage', 'inventory:manage',
-    'fixed-asset:manage', 'inventory:approve'
+    'fixed-asset:manage', 'inventory:approve', 'transaction-type:manage'
   ],
   [ROLES.ADMIN]: [
     'employee:read', 'identity:read', 'document:read',
