@@ -2684,17 +2684,35 @@ const KAMUS=[[/uang\s*muka(?!\s*(pph|pajak))/,'1422-01',80],[/antar\s*rek|pindah
  [/pembelian/,'5001-01',88],[/gaji|upah|honor/,'5311-01',92],[/angkut|kirim|ekspedisi/,'5313-02',88],[/sewa/,'5315-02',85],[/konsultan|profesional|notaris|akuntan/,'5317-01',85],[/komisi/,'5320-02',85],
  [/listrik|telepon|air|internet|pln/,'5322-01',88],[/penyusutan/,'5314-01',92],[/sumbangan|donasi/,'5409-01',90],[/lain/,'5399-03',45]];
 const KLS={1:'1',2:'2',3:'3',4:'4',5:'5',6:'5',7:'4',8:'5',9:'5'};
+/* kelompok akun yang boleh disarankan menurut angka pertama kode klien; 7 sampai 9 bisa pendapatan atau beban */
+const KLB={1:'1',2:'2',3:'3',4:'4',5:'5',6:'5',7:'45',8:'45',9:'45'};
+/* kata kunci per kelompok, didahulukan dari KAMUS: "BPJS dibayar di muka" di kelompok 1 adalah aset, bukan beban */
+const MUKA='(di\\s*bayar\\s*)?(di\\s*)?muka|prepaid';
+const KAMUSK={1:[[/pph.*\b21\b/,'1499-01',65,'PPh 21 lebih bayar bukan kredit PPh Badan, jadi tidak dimasukkan ke uang muka PPh'],[/pph.*\b22\b/,'1423-04',90],[/pph.*\b23\b/,'1423-05',90],[/pph.*\b25\b/,'1423-03',95],[/restitusi|klaim.*pajak|pph.*\b(28|29|badan)\b/,'1651-01',75],[/pajak tangguhan/,'1611-01',92],
+  [/ppn.*(lebih|kompensasi)/,'1423-06',88],[/ppn(?!.*keluar)/,'1423-01',90],[/(pph|pajak).*(muka|final)/,'1423-02',60],
+  [/akum.*(bangunan|gedung)/,'1524-01',90],[/akum.*amorti/,'1601-01',92],[/akum/,'1530-01',92],[/cadangan|penyisihan/,'1131-01',80],
+  [/(piutang|pinjaman|uang muka).*(karyawan|pegawai|dinas)|kasbon/,'1422-02',90],[/piutang.*(afiliasi|berelasi|pemegang saham|direksi|direktur)/,'1125-01',75],[/piutang.*(giro|wesel)/,'1122-03',88],[/piutang.*lain/,'1124-01',88],
+  [new RegExp('sewa.*('+MUKA+')|('+MUKA+').*sewa'),'1421-02',88],[/asuransi/,'1421-03',85],[/uang\s*muka/,'1422-01',80],[new RegExp('di\\s*bayar\\s*(di\\s*)?muka|\\bdimuka\\b|prepaid'),'1421-01',88],
+  [/perjalanan|transit/,'1401-02',70],[/konsinyasi/,'1401-03',85],[/kemasan/,'1401-04',80],[/\btanah\b/,'1523-01',92],[/bangunan|gedung/,'1523-02',88],[/komputer|laptop|furnitur|mebel|perabot|elektronik/,'1529-01',80],
+  [/tak berwujud|tidak berwujud|software|lisensi|goodwill|paten|merek|hak cipta/,'1600-01',80],[/deposito|investasi|penyertaan|\bsaham\b/,'1200-01',70],[/perlengkapan|jaminan|\bdeposit\b/,'1499-01',65],[/^(aset|aktiva|harta) lancar lain/,'1499-01',88]],
+ 2:[[/pph.*\b22\b/,'2191-07',92],[/pph.*\b26\b/,'2191-08',92],[/pph.*\b(29|badan)\b/,'2191-03',92],[/pph.*\b21\b/,'2191-04',95],[/pph.*\b23\b/,'2191-05',95],[/pph.*(final|\b4\b)/,'2191-06',90],[/pajak tangguhan/,'2321-01',92],
+  [/bpjs|jamsostek/,'2195-03',92],[/imbalan kerja|pesangon|pensiun/,'2322-01',85],[/gaji|upah|\bthr\b/,'2195-02',90],[/masih harus|akrual|accru/,'2195-01',88],[/dividen/,'2192-01',90],[/bunga/,'2111-01',88],
+  [/muka|unearned|deposit pelanggan/,'2203-01',85],[/pemegang saham|direksi|direktur|afiliasi|berelasi/,'2304-01',75],[/giro|wesel/,'2102-03',85],[/sewa|leasing/,'2187-01',70],[/bank.*pendek|kredit modal kerja|\bkmk\b/,'2201-01',85],[/impor/,'2102-02',80],[/(biaya|beban)/,'2195-01',75],[/lain/,'2228-01',75]],
+ 3:[[/tambahan|agio/,'3120-01',85],[/laba|rugi/,'3200-01',80],[/komprehensif/,'3297-01',90]],
+ 4:[[/retur/,'4011-01',90],[/potongan|diskon|discount/,'4012-01',85],[/kurs/,'4501-01',88],[/(penjualan|pelepasan) (aset|aktiva)/,'4503-01',85],[/dividen/,'4199-01',88],[/sewa/,'4599-01',75]]};
 const tok=s=>String(s).toLowerCase().replace(/hutang/g,'utang').replace(/\bby\.?\s/g,'beban ').replace(/biaya/g,'beban').split(/[^a-z0-9]+/).filter(w=>w.length>2);
 function saran(code,name){const sv=GLM()[code];if(sv&&COA[sv])return {a:sv,c:100,why:'Tersimpan dari unggahan sebelumnya'};
  const n=String(name).toLowerCase();{const k=String(code).trim(),r=!COA[k]&&COA_INDUK_NAMA(k);if(COA[k]&&COA[k][0].trim().toLowerCase()===n.trim())return {a:k,c:99,why:'Kode dan nama sama dengan akun aplikasi'};if(r&&r.trim().toLowerCase()===n.trim())return {a:'',c:0,why:'Akun '+k+' ada di COA Coretax tetapi belum dipakai perusahaan ini. Tambahkan lewat COA, atau pilih akun lain'}}const kl=KLS[String(code).trim()[0]];
- const hit=KAMUS.filter(([re,a])=>COA[a]&&re.test(n));const EXPW=/upah|gaji|biaya|beban|bahan|keperluan|kebutuhan|pemeliharaan|perawatan|bbm|\bthr\b|bpjs|ongkos|honor|sewa|listrik|promosi|iklan/;
- if(EXPW.test(n)&&!/piutang|hutang|utang|uang muka|kasbon|pinjaman|akum/.test(n)){const h2=hit.filter(([,a])=>/^[4-9]/.test(a));hit.length=0;h2.forEach(x=>hit.push(x))}
+ const klb=KLB[String(code).trim()[0]],inK=a=>!klb||klb.includes(a[0]);
+ const kk=klb===kl&&(KAMUSK[kl]||[]).find(([re,a])=>COA[a]&&re.test(n));if(kk)return {a:kk[1],c:kk[2],why:kk[3]||'Nama akun mengandung kata kunci'};
+ const hit=KAMUS.filter(([re,a])=>COA[a]&&inK(a)&&re.test(n));const EXPW=/upah|gaji|biaya|beban|bahan|keperluan|kebutuhan|pemeliharaan|perawatan|bbm|\bthr\b|bpjs|ongkos|honor|sewa|listrik|promosi|iklan/;
+ if(!/^[123]$/.test(kl)&&EXPW.test(n)&&!/piutang|hutang|utang|uang muka|kasbon|pinjaman|akum/.test(n)){const h2=hit.filter(([,a])=>/^[4-9]/.test(a));hit.length=0;h2.forEach(x=>hit.push(x))}
  const BK=hit.find(([,a])=>COA[a]&&/^1101-0[2-9]/.test(a));const okb=BK&&hit.find(([,a])=>!kl||a[0]===kl)===BK;
  if(okb){const BU=window.__BU||(window.__BU=new Set());const T0=tok(name).filter(w=>!['bank','kas','rekening','diisi','pengguna','nama'].includes(w));
   const C=Object.keys(COA).filter(a=>/^1101-0[2-9]$/.test(a)).sort();let best=null;C.forEach(a=>{if(BU.has(a))return;const U=tok(COA[a][0]);const sc=T0.filter(w=>U.includes(w)).length;if(!best||sc>best.s)best={a,s:sc}});
   if(best){BU.add(best.a);return {a:best.a,c:best.s?88:70,why:best.s?'Nama rekening cocok':'Rekening bank berikutnya yang belum dipakai'}}}const okh=hit.find(([,a])=>!kl||a[0]===kl);
  if(okh)return {a:okh[1],c:okh[2],why:'Nama akun mengandung kata kunci'};if(hit.length)return {a:hit[0][1],c:40,why:'Nama cocok tapi kelompok kode berbeda'};
- const T=tok(name);let best=null;AKS().forEach(a=>{const U=tok(COA[a][0]+' '+COA[a][1]);const s=T.filter(w=>U.includes(w)).length/Math.max(1,T.length);const sc=s*(kl&&a[0]===kl?1:0.5);if(!best||sc>best.s)best={a,s:sc}});
+ const T=tok(name);let best=null;AKS().filter(inK).forEach(a=>{const U=tok(COA[a][0]+' '+COA[a][1]);const s=T.filter(w=>U.includes(w)).length/Math.max(1,T.length);const sc=s*(kl&&a[0]===kl?1:0.5);if(!best||sc>best.s)best={a,s:sc}});
  if(best&&best.s>0)return {a:best.a,c:Math.max(30,Math.min(70,R(best.s*70))),why:'Kemiripan nama'};return {a:'',c:0,why:'Tidak ada saran'}}
 /* contoh: COA klien (gaya Accurate) */
 const KL=[['1101-01','110-01','Kas Besar'],['1101-02','111-02','Bank BCA 123xxx'],['1122-01','112-00','Piutang Dagang'],['1401-01','113-00','Persediaan Barang'],['1422-01','115-00','Uang Muka Pembelian'],

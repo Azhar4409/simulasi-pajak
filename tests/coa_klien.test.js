@@ -37,3 +37,27 @@ test('rekening bank dikenali, utang dan biaya bank tidak', () => {
 test('istilah Inggris diterjemahkan, nama Indonesia tidak berubah', () => {
   assert.deepEqual(['Accounts Receivable', 'Inventory', 'Salaries Expense', 'Gaji Karyawan'].map(indonesia), ['piutang usaha', 'persediaan', 'gaji beban', 'Gaji Karyawan']);
 });
+
+/* mesin saran yang sama dengan layar: potongan dari web/app.js */
+const vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
+const app = fs.readFileSync(path.join(__dirname, '../web/app.js'), 'utf8').replace(/\r\n/g, '\n');
+const potong = (a, z) => { const i = app.indexOf(a), j = app.indexOf(z, i); assert.ok(i >= 0 && j > i, a); return app.slice(i, j); };
+const S = vm.createContext({});
+vm.runInContext(`var window=globalThis,S={setup:{}};${potong('const COA_INDUK=', 'const an=a=>')}
+const R=Math.round,GLM=()=>({}),AKS=()=>Object.keys(COA).sort(),COA_INDUK_NAMA=k=>{const r=COA_INDUK.find(z=>z[0]===k);return r?r[1]:''};
+${potong('const KAMUS=[[/uang', '/* contoh: COA klien')};this.saran=saran;this.kode=Object.keys(COA)`, S);
+
+test('saran tidak pernah keluar dari kelompok akun klien', () => {
+  const nama = ['BPJS TK Dibayar Dimuka', 'PPh 21 Dibayar Dimuka', 'Sewa', 'Gaji', 'Listrik', 'Biaya Lain-lain', 'Bunga', 'Penjualan', 'Modal', 'Utang', 'Piutang', 'Persediaan', 'Penyusutan', 'Komisi', 'PPN', 'Asuransi', 'Lain-lain'];
+  for (const k of [1, 2, 3, 4, 5, 6]) for (const n of nama) {
+    const { a } = S.saran(`${k}203`, n);
+    if (a) assert.equal(a[0], k === 6 ? '5' : String(k), `${k}203 ${n} -> ${a}`);
+  }
+});
+test('akun dibayar di muka dan utang sejenis mendapat akun yang tepat', () => {
+  const cek = { '1201 Sewa Dibayar Dimuka': '1421-02', '1202 Asuransi Dibayar Di Muka': '1421-03', '1203 BPJS TK Dibayar Dimuka': '1421-01', '1204 BPJS Kesehatan Dibayar Dimuka': '1421-01', '1206 PPh 21 Dibayar Dimuka': '1499-01',
+    '1207 PPh 23 Dibayar Dimuka': '1423-05', '1208 PPh 25 Dibayar Dimuka': '1423-03', '1209 PPN Masukan': '1423-01', '1210 Uang Muka Pembelian': '1422-01', '1211 Piutang Karyawan': '1422-02', '1501 Akum. Penyusutan Bangunan': '1524-01', '1502 Tanah': '1523-01',
+    '2103 Hutang BPJS': '2195-03', '2104 Hutang Gaji': '2195-02', '2105 Hutang PPh 21': '2191-04', '2106 Hutang Dagang': '2102-01', '2107 Hutang Bank BRI': '2301-01', '2108 Hutang PPN': '2191-01', '2109 Biaya YMH Dibayar': '2195-01',
+    '3100 Modal Disetor': '3102-01', '3200 Laba Ditahan': '3200-01', '4100 Penjualan': '4002-01', '4200 Retur Penjualan': '4011-01', '6103 BPJS Kesehatan': '5312-01', '6104 Gaji Karyawan': '5311-01', '6105 Sewa Kantor': '5315-02' };
+  for (const [k, a] of Object.entries(cek)) { const i = k.indexOf(' '); assert.equal(S.saran(k.slice(0, i), k.slice(i + 1)).a, a, k); }
+});

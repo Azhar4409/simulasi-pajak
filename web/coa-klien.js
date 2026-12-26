@@ -29,7 +29,7 @@
 
   /* rekening bank: ada nama bank, dan bukan utang, biaya, atau bunga bank */
   const BANK = /\b(bank|bca|bri|bni|btn|bsi|bjb|mandiri|cimb|niaga|ocbc|nisp|danamon|maybank|uob|hsbc|dbs|citibank|bukopin|btpn|jenius|muamalat|panin|permata bank|sinarmas|commonwealth|standard chartered|bpd|bpr|seabank|jago|rekening|giro)\b/;
-  const BUKAN = /\b(h?utang|loans?|pinjaman|kredit|credit|biaya|beban|by|adm\w*|bunga|interest|jasa giro|piutang|receivables?|expenses?|charges?|fees?|incomes?|pendapatan|cek|wesel|provisi|garansi|jaminan)\b/;
+  const BUKAN = /\b(h?utang|loans?|pinjaman|kredit|credit|biaya|beban|by|adm\w*|bunga|interest|jasa giro|piutang|receivables?|expenses?|charges?|fees?|incomes?|pendapatan|cek|wesel|provisi|garansi|jaminan|deposito|uang muka)\b/;
   const rekeningBank = (kode, nama) => { const n = teks(nama).toLowerCase(); return BANK.test(n) && !BUKAN.test(n) && !/^[2-9]/.test(teks(kode)); };
 
   /* istilah Inggris yang umum di daftar akun, supaya saran berbahasa Indonesia tetap jalan */
