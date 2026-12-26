@@ -7,7 +7,7 @@
   const BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   const KOSONG = { opname: null, spt: [], sptAlur: {}, tutup: {}, rekon: {}, fiskal: {}, cocok: {}, eqNote: {}, kursAkhir: {}, uploads: [], glImp: [], ulang: [] };
   const KHUSUS = Object.keys(KOSONG);
-  const SALDO = ['sa', 'saInv', 'saRinci', 'aset'];
+  const SALDO = ['sa', 'saInv', 'saRinci', 'saKlien', 'aset'];
   const SETUP_SALDO = ['saTgl', 'saLR', 'saPajak', 'saSpt', 'saKunci'];
   const SETUP_TAHUN = ['pph25', 'skema'];
   const TAHUN_BAWAAN = 2026;
@@ -57,7 +57,7 @@
     const S = { ...book, setup: { ...book.setup }, barang: salin(book.barang || []) };
     [...KHUSUS, ...SALDO].forEach(k => { dasar[k] = book[k]; });
     KHUSUS.forEach(k => { S[k] = salin(th[k] === undefined ? KOSONG[k] : th[k]); });
-    S.sa = akhir.sa; S.saInv = akhir.saInv; S.saRinci = []; S.aset = akhir.aset;
+    S.sa = akhir.sa; S.saInv = akhir.saInv; S.saRinci = []; S.saKlien = akhir.saKlien || {}; S.aset = akhir.aset;
     S.barang.forEach(b => {
       const a = akhir.barang[b.n] || { awal: 0 };
       dasar.awal.set(b, b.awal);

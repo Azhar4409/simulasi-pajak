@@ -5,7 +5,7 @@
 const boleh=()=>CoreLS.boleh('master:manage');
 const KL=()=>SS().coaKlien||{},GM=()=>SS().glMap||{};
 /* a: akun pembukuan yang membawa COA Coretax-nya, cek: belum diperiksa orang, m: dipilih atau dibenarkan orang, j: jenis usaha saat disarankan, x: judul kelompok yang tidak dipakai */
-const simpanan=()=>Object.entries(KL()).map(([kode,k])=>{const a=GM()[kode];return {kode,nama:k.n,a:a&&COA[a]?a:'',cek:!!k.cek,x:!!k.x,m:!!k.m,j:k.j||'D',why:''}}).sort((p,q)=>p.kode<q.kode?-1:1);
+const simpanan=()=>Object.entries(KL()).map(([kode,k])=>{const a=GM()[kode];return {kode,nama:k.n,a:a&&COA[a]?a:'',cek:!!k.cek,x:!!k.x,m:!!k.m,u:!!k.u,j:k.j||'D',why:''}}).sort((p,q)=>p.kode<q.kode?-1:1);
 const kerja=()=>ST.ck&&ST.ck.pid===SS().pid?ST.ck:(ST.ck={pid:SS().pid,L:simpanan(),ubah:false,file:'',info:''});
 const stat=r=>r.x?'lewat':!r.a?'belum':r.cek?'cek':'ok';
 const PIL={lewat:['Tidak dipakai','p-mute'],belum:['Belum dipetakan','p-bad'],cek:['Perlu dicek','p-warn'],ok:['Siap','p-ok']};
@@ -92,7 +92,7 @@ function namaiRekening(L,dulu){if(!CoreLS.boleh('company:update'))return 0;const
 
 function simpan(){try{CoreLS.harus('master:manage')}catch(x){toast(x.message);return}
  const S=SS(),W=kerja(),G=S.glMap||(S.glMap={}),K={},dulu=Object.keys(KL()).map(k=>G[k]).filter(a=>/^1101-\d\d$/.test(a||''));let n=0;
- W.L.forEach(r=>{K[r.kode]={n:r.nama,...(r.x?{x:1}:{}),...(!r.x&&r.a&&r.cek?{cek:1}:{}),...(r.m?{m:1}:{}),j:jenis()};if(!r.x&&r.a){G[r.kode]=r.a;n++}else delete G[r.kode]});
+ W.L.forEach(r=>{K[r.kode]={n:r.nama,...(r.x?{x:1}:{}),...(!r.x&&r.a&&r.cek?{cek:1}:{}),...(r.m?{m:1}:{}),...(r.u&&!r.x?{u:1}:{}),j:jenis()};if(!r.x&&r.a){G[r.kode]=r.a;n++}else delete G[r.kode]});
  S.coaKlien=K;const nr=namaiRekening(W.L,dulu),sisa=W.L.filter(r=>!r.x&&!r.a).length;ST.ck=null;logAct('Memetakan COA klien',n+' akun terpetakan'+(sisa?', '+sisa+' belum':'')+(nr?', '+nr+' nama rekening mengikuti klien':''));SIM.commit();toast(n+' akun tersimpan'+(sisa?'. '+sisa+' akun belum punya pasangan':''));rerender()}
 
 V.addEventListener('change',async e=>{const t=e.target;

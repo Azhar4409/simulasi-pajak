@@ -343,7 +343,7 @@ function tutupTahun(book,y){const lama=[S,Y,POS];let h;
   let lb=+((S.setup.saPajak||{}).ppnLb)||0;for(let m=1;m<=12;m++)lb=Math.max(0,lb-(TX.ppnK[m]-TX.ppnM[m]));
   const rugi={};let pakai=B.komp;Object.entries((S.setup.saPajak||{}).rugi||{}).sort().forEach(([t,v])=>{const p=Math.min(pakai,+v||0);pakai-=p;if(+v-p>0&&+t>=y-4)rugi[t]=+v-p});if(B.fiskal<0&&B.skema!=='final')rugi[y]=-B.fiskal;
   const balik=docs.filter(x=>+x.tgl.slice(5,7)===12&&x.jenis==='Lain'&&(x.balik&&!x.auto||x.sub==='Penilaian ulang valas')).map(x=>({asal:x.id,pre:x.pre||'JU',ket:x.ket||'',jl:(x.jl||[]).map(j=>[j[0],+j[2]||0,+j[1]||0])}));
-  h=clone({sa,saInv,barang,aset:ASET.filter(a=>!a.sold).map(({sold,...a})=>a),ppnLb:lb,rugi,balik,LR:{pj:E.L.pj,hpp:E.L.hpp,beban:E.L.beban,lain:E.L.lain,laba:E.L.laba}});
+  h=clone({sa,saInv,saKlien:typeof BukuKlien==='undefined'?undefined:BukuKlien.tutup({J:E.J,ds:E.ds,coa:S.coaKlien,map:S.glMap,saKlien:S.saKlien}),barang,aset:ASET.filter(a=>!a.sold).map(({sold,...a})=>a),ppnLb:lb,rugi,balik,LR:{pj:E.L.pj,hpp:E.L.hpp,beban:E.L.beban,lain:E.L.lain,laba:E.L.laba}});
  }finally{[S,Y,POS]=lama}
  return h}
 /* dihitung ulang sesudah semua layar memasang kaitannya (valas, PPh 22/26) */

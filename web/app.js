@@ -343,7 +343,7 @@ function tutupTahun(book,y){const lama=[S,Y,POS];let h;
   let lb=+((S.setup.saPajak||{}).ppnLb)||0;for(let m=1;m<=12;m++)lb=Math.max(0,lb-(TX.ppnK[m]-TX.ppnM[m]));
   const rugi={};let pakai=B.komp;Object.entries((S.setup.saPajak||{}).rugi||{}).sort().forEach(([t,v])=>{const p=Math.min(pakai,+v||0);pakai-=p;if(+v-p>0&&+t>=y-4)rugi[t]=+v-p});if(B.fiskal<0&&B.skema!=='final')rugi[y]=-B.fiskal;
   const balik=docs.filter(x=>+x.tgl.slice(5,7)===12&&x.jenis==='Lain'&&(x.balik&&!x.auto||x.sub==='Penilaian ulang valas')).map(x=>({asal:x.id,pre:x.pre||'JU',ket:x.ket||'',jl:(x.jl||[]).map(j=>[j[0],+j[2]||0,+j[1]||0])}));
-  h=clone({sa,saInv,barang,aset:ASET.filter(a=>!a.sold).map(({sold,...a})=>a),ppnLb:lb,rugi,balik,LR:{pj:E.L.pj,hpp:E.L.hpp,beban:E.L.beban,lain:E.L.lain,laba:E.L.laba}});
+  h=clone({sa,saInv,saKlien:typeof BukuKlien==='undefined'?undefined:BukuKlien.tutup({J:E.J,ds:E.ds,coa:S.coaKlien,map:S.glMap,saKlien:S.saKlien}),barang,aset:ASET.filter(a=>!a.sold).map(({sold,...a})=>a),ppnLb:lb,rugi,balik,LR:{pj:E.L.pj,hpp:E.L.hpp,beban:E.L.beban,lain:E.L.lain,laba:E.L.laba}});
  }finally{[S,Y,POS]=lama}
  return h}
 /* dihitung ulang sesudah semua layar memasang kaitannya (valas, PPh 22/26) */
@@ -1215,7 +1215,7 @@ function submitDoc(x,route){const S=SS();
  if(locked(x.tgl)){toast(lockMsg());return}
  {const o=ST.edit&&ST.editRoute===route?findRaw(ST.edit):null;if(o&&locked(o.tgl)){toast(lockMsg());return}}
  const wasEdit=ST.edit&&ST.editRoute===route;
- if(wasEdit){S.docs=S.docs.filter(d=>d.id!==ST.edit);S.drafts=S.drafts.filter(d=>d.id!==ST.edit);x.id=ST.edit;ST.edit=null;ST.editRoute=null}else x.id=++S.nid;
+ if(wasEdit){const o=findRaw(ST.edit);if(o&&o.kl&&!x.kl)x.kl=o.kl;S.docs=S.docs.filter(d=>d.id!==ST.edit);S.drafts=S.drafts.filter(d=>d.id!==ST.edit);x.id=ST.edit;ST.edit=null;ST.editRoute=null}else x.id=++S.nid;
  x.src=x.src||'Form';x.by=SIM.PRS.sebagai();
  if(S.setup.auto&&x.src!==CocokCoretax.SUMBER&&x.src!=='Scan nota'){S.docs.push(x);logAct(wasEdit?'Mengubah & menyetujui':'Membuat & menyetujui',jLabel(x));SIM.commit();toast('Tersimpan dan langsung jadi jurnal')}
  else{S.drafts.push(x);logAct(wasEdit?'Mengubah (kembali ke verifikasi)':'Membuat',jLabel(x));SIM.commit();toast('Masuk kotak verifikasi. Setujui di sana supaya jadi jurnal.')}
@@ -2783,7 +2783,12 @@ function glVouchers(acc){const g=ST.gl;const map={};acc.forEach(a=>map[a.kode]=a
   if(Math.abs(d-k)>=1)err.push('Tidak seimbang (selisih '+rp(d-k)+')');const un=[...new Set(v.L.filter(r=>!map[r.kode]).map(r=>r.kode))];if(un.length)err.push('Akun belum dipetakan: '+un.join(', '));
   if(imp.has(v.no+'|'+v.t))err.push('Sudah pernah diimpor');
   const jl={};v.L.forEach(r=>{const a=map[r.kode];if(!a)return;const o=jl[a]||(jl[a]=[a,0,0]);o[1]+=r.d;o[2]+=r.k});
-  const J=Object.values(jl).map(([a,d,k])=>{const n=R(d-k);return n>0?[a,n,0]:[a,0,-n]}).filter(j=>j[1]||j[2]);return {...v,d,k,err,J}})}
+  const J=Object.values(jl).map(([a,d,k])=>{const n=R(d-k);return n>0?[a,n,0]:[a,0,-n]}).filter(j=>j[1]||j[2]);
+  /* kode akun klien ikut disimpan, supaya buku besar klien tetap terpisah walau akun aplikasinya sama */
+  const kn={};v.L.forEach(r=>{const a=map[r.kode];if(a)kn[r.kode]=[r.kode,a,((kn[r.kode]||[])[2]||0)+r.d-r.k]});
+  return {...v,d,k,err,J,kl:Object.values(kn).map(([c,a,n])=>[c,a,R(n)]).filter(z=>z[2])}})}
+/* akun di file GL/TB yang belum ada di COA Klien ditambahkan, supaya namanya tampil di buku besar klien */
+function catatKlien(acc){if(!CoreLS.boleh('master:manage'))return;const S=SS();S.coaKlien=S.coaKlien||{};acc.forEach(a=>{if(a.a&&!S.coaKlien[a.kode])S.coaKlien[a.kode]={n:a.nama||a.kode,j:S.setup.jenisUsaha||'D'}})}
 function tbCompare(acc,m){const per={};acc.forEach(a=>{if(!a.a)return;per[a.a]=(per[a.a]||0)+a.d-a.k});const bal=EM[m].bal;const keys=[...new Set([...Object.keys(per),...Object.keys(bal).filter(a=>Math.abs(bal[a])>=1)])].sort();
  return keys.map(a=>{const k=R(per[a]||0),b=R(bal[a]||0);return {a,k,b,d:k-b,inTB:a in per}})}
 
@@ -2820,12 +2825,13 @@ ACT['gl-reset']=()=>{ST.gl=null;ST.glPick={};rerender()};
 ACT['gl-contoh']=()=>{const typ=ST.glType||'GL';ST.glPick={};if(typ==='GL')loadGL('GL',('Contoh_Accurate_Jurnal_Des'+TAHUN.Y+'.csv'),contohGL());else{const m=ST.gl&&ST.gl.tbM||11;loadGL('TB','Contoh_Accurate_Neraca_Saldo_'+BLN[m-1]+Y+'.csv',contohTB(m));ST.gl.tbM=m}SIM.save();rerender()};
 ACT['gl-fmt']=()=>{const typ=ST.glType||'GL';saveFile(typ==='GL'?'Format_upload_GL.csv':'Format_upload_TB.csv','\uFEFF'+csvOf(typ==='GL'?contohGL().slice(0,4):contohTB(11).slice(0,5)),'text/csv')};
 ACT['gl-kirim']=()=>{const acc=glAcc();const VV=glVouchers(acc).filter(v=>!v.err.length);const S=SS();let n=0;
- acc.forEach(a=>{if(a.a)GLM()[a.kode]=a.a});
- VV.forEach(v=>{const I=Object.fromEntries(['mitra','nfp','nbp','ntpn'].map(q=>[q,(v.L.find(r=>r[q])||{})[q]]).filter(q=>q[1]));const d={jenis:'Lain',sub:'Jurnal manual',pre:'JU',tgl:v.t,mitra:'–',no:v.no,ket:v.ket||('Impor '+v.no),...I,jl:v.J,src:'Upload GL',by:'File '+ST.gl.name,id:++S.nid};if(S.setup.auto)S.docs.push(d);else S.drafts.push(d);GLI().push(v.no+'|'+v.t);n++});
+ acc.forEach(a=>{if(a.a)GLM()[a.kode]=a.a});catatKlien(acc);
+ VV.forEach(v=>{const I=Object.fromEntries(['mitra','nfp','nbp','ntpn'].map(q=>[q,(v.L.find(r=>r[q])||{})[q]]).filter(q=>q[1]));const d={jenis:'Lain',sub:'Jurnal manual',pre:'JU',tgl:v.t,mitra:'–',no:v.no,ket:v.ket||('Impor '+v.no),...I,jl:v.J,kl:v.kl,src:'Upload GL',by:'File '+ST.gl.name,id:++S.nid};if(S.setup.auto)S.docs.push(d);else S.drafts.push(d);GLI().push(v.no+'|'+v.t);n++});
  logAct('Mengimpor buku besar',ST.gl.name+' · '+n+' bukti ke '+(S.setup.auto?'jurnal':'kotak verifikasi'));SIM.commit();toast(n+' jurnal dikirim ke '+(S.setup.auto?'buku (setujui otomatis aktif)':'kotak verifikasi'));rerender()};
 ACT['gl-tbjp']=()=>{const acc=glAcc();const m=ST.gl.tbM||11;const CP=tbCompare(acc,m).filter(c=>Math.abs(c.d)>=1);const S=SS();if(locked(mCut(m))){toast(lockMsg());return}
  acc.forEach(a=>{if(a.a)GLM()[a.kode]=a.a});
- const d={jenis:'Lain',sub:'Jurnal penyesuaian',pre:'JP',tgl:mCut(m),mitra:'–',no:'TB-'+BLN[m-1]+Y,ket:'Penyesuaian ke neraca saldo klien per '+fd(mCut(m))+' ('+ST.gl.name+')',jl:CP.map(c=>c.d>0?[c.a,c.d,0]:[c.a,0,-c.d]),src:'Upload TB',by:'File '+ST.gl.name,id:++S.nid};
+ catatKlien(acc);const KN=(()=>{const H=BukuKlien.susun({J:EM[m].J,ds:EM[m].ds,coa:S.coaKlien,map:GLM(),saKlien:S.saKlien}),o={};H.akun.forEach(z=>{if(z.klien&&z.app.length===1)o[z.kode]=[z.kode,z.app[0],-z.saldo]});acc.forEach(z=>{if(z.a){const q=o[z.kode]||(o[z.kode]=[z.kode,z.a,0]);if(q[1]===z.a)q[2]+=z.d-z.k}});return Object.values(o).map(([c,a,n])=>[c,a,R(n)]).filter(z=>z[2])})();
+ const d={jenis:'Lain',sub:'Jurnal penyesuaian',pre:'JP',kl:KN,tgl:mCut(m),mitra:'–',no:'TB-'+BLN[m-1]+Y,ket:'Penyesuaian ke neraca saldo klien per '+fd(mCut(m))+' ('+ST.gl.name+')',jl:CP.map(c=>c.d>0?[c.a,c.d,0]:[c.a,0,-c.d]),src:'Upload TB',by:'File '+ST.gl.name,id:++S.nid};
  if(S.setup.auto)S.docs.push(d);else S.drafts.push(d);logAct('Mengimpor neraca saldo',ST.gl.name+' · '+CP.length+' akun disesuaikan');SIM.commit();toast('Jurnal penyesuaian '+CP.length+' akun dikirim ke '+(S.setup.auto?'buku':'kotak verifikasi'));rerender()};
 V.addEventListener('change',async e=>{const t=e.target;
  if(t.dataset&&t.dataset.gl==='map'){ST.glPick=ST.glPick||{};ST.glPick[t.dataset.k]=t.value;if(t.value)GLM()[t.dataset.k]=t.value;else delete GLM()[t.dataset.k];SIM.save();rerender();return}
@@ -6632,7 +6638,7 @@ const css=document.createElement('style');css.textContent='.pbKpi b{font-size:cl
 const boleh=()=>CoreLS.boleh('master:manage');
 const KL=()=>SS().coaKlien||{},GM=()=>SS().glMap||{};
 /* a: akun pembukuan yang membawa COA Coretax-nya, cek: belum diperiksa orang, m: dipilih atau dibenarkan orang, j: jenis usaha saat disarankan, x: judul kelompok yang tidak dipakai */
-const simpanan=()=>Object.entries(KL()).map(([kode,k])=>{const a=GM()[kode];return {kode,nama:k.n,a:a&&COA[a]?a:'',cek:!!k.cek,x:!!k.x,m:!!k.m,j:k.j||'D',why:''}}).sort((p,q)=>p.kode<q.kode?-1:1);
+const simpanan=()=>Object.entries(KL()).map(([kode,k])=>{const a=GM()[kode];return {kode,nama:k.n,a:a&&COA[a]?a:'',cek:!!k.cek,x:!!k.x,m:!!k.m,u:!!k.u,j:k.j||'D',why:''}}).sort((p,q)=>p.kode<q.kode?-1:1);
 const kerja=()=>ST.ck&&ST.ck.pid===SS().pid?ST.ck:(ST.ck={pid:SS().pid,L:simpanan(),ubah:false,file:'',info:''});
 const stat=r=>r.x?'lewat':!r.a?'belum':r.cek?'cek':'ok';
 const PIL={lewat:['Tidak dipakai','p-mute'],belum:['Belum dipetakan','p-bad'],cek:['Perlu dicek','p-warn'],ok:['Siap','p-ok']};
@@ -6719,7 +6725,7 @@ function namaiRekening(L,dulu){if(!CoreLS.boleh('company:update'))return 0;const
 
 function simpan(){try{CoreLS.harus('master:manage')}catch(x){toast(x.message);return}
  const S=SS(),W=kerja(),G=S.glMap||(S.glMap={}),K={},dulu=Object.keys(KL()).map(k=>G[k]).filter(a=>/^1101-\d\d$/.test(a||''));let n=0;
- W.L.forEach(r=>{K[r.kode]={n:r.nama,...(r.x?{x:1}:{}),...(!r.x&&r.a&&r.cek?{cek:1}:{}),...(r.m?{m:1}:{}),j:jenis()};if(!r.x&&r.a){G[r.kode]=r.a;n++}else delete G[r.kode]});
+ W.L.forEach(r=>{K[r.kode]={n:r.nama,...(r.x?{x:1}:{}),...(!r.x&&r.a&&r.cek?{cek:1}:{}),...(r.m?{m:1}:{}),...(r.u&&!r.x?{u:1}:{}),j:jenis()};if(!r.x&&r.a){G[r.kode]=r.a;n++}else delete G[r.kode]});
  S.coaKlien=K;const nr=namaiRekening(W.L,dulu),sisa=W.L.filter(r=>!r.x&&!r.a).length;ST.ck=null;logAct('Memetakan COA klien',n+' akun terpetakan'+(sisa?', '+sisa+' belum':'')+(nr?', '+nr+' nama rekening mengikuti klien':''));SIM.commit();toast(n+' akun tersimpan'+(sisa?'. '+sisa+' akun belum punya pasangan':''));rerender()}
 
 V.addEventListener('change',async e=>{const t=e.target;
@@ -6740,6 +6746,75 @@ V.addEventListener('click',e=>{const b=e.target.closest('[data-ckb]');if(!b)retu
  if(a==='hapus'){try{CoreLS.harus('master:manage')}catch(x){toast(x.message);return}if(!window.__dua('Hapus daftar COA klien dan semua pemetaannya? Jurnal yang sudah ada tidak berubah.'))return;
   const S=SS();Object.keys(KL()).forEach(k=>{if(S.glMap)delete S.glMap[k]});S.coaKlien={};ST.ck=null;logAct('Menghapus COA klien','Daftar akun dan pemetaannya');SIM.commit();toast('Daftar COA klien dihapus');rerender()}});
 const css=document.createElement('style');css.textContent='#ckTabel input{min-width:min(400px,38vw);width:100%}@media(max-width:700px){#ckTabel input{min-width:0}}';document.head.appendChild(css);
+})();
+
+/* ===== Buku besar & neraca saldo menurut akun klien. Pembagiannya di web/buku-klien.js; layar akun aplikasi tetap ada ===== */
+(()=>{
+const lama=PG['buku-besar'],ARR=['Neraca saldo','Buku besar','Akun bersama'];
+const ada=()=>{const K=SS().coaKlien||{},M=SS().glMap||{};return Object.keys(K).some(k=>!K[k].x&&M[k])};
+const klien=()=>ada()&&ST.bkMode!=='app';
+const hitung=()=>{const S=SS(),e=E();return BukuKlien.susun({J:e.J,ds:e.ds,coa:S.coaKlien,map:S.glMap,saKlien:S.saKlien})};
+const nmK=k=>((SS().coaKlien||{})[k]||{}).n||'';
+const label=o=>o.klien?o.kode+' '+(o.nama||nmK(o.kode)):an(o.kode);
+const co=a=>{const {t,c}=window.__mapSt(a);return c?t+' '+c[1]:''};
+const ang=v=>Math.abs(v)<.5?'':v<0?'('+rp(-v)+')':rp(v);
+const pilihMode=()=>ada()?`<div class="chips" style="margin-bottom:12px" role="group" aria-label="Tampilan akun">${[['klien','Akun klien'],['app','Akun aplikasi']].map(([k,l])=>`<button type="button" class="chip${(klien()?'klien':'app')===k?' on':''}" data-bk="mode" data-v="${k}">${l}</button>`).join('')}</div>`:'';
+const bolehPindah=()=>['transaction:update','transaction:approve','transaction:post'].every(p=>CoreLS.boleh(p));
+const asli=x=>x&&typeof x==='object'&&!x.auto?SS().docs.find(d=>d.id===x.id):null;
+
+function neraca(H){const L=H.akun.filter(o=>Math.abs(o.saldo)>=.5||Math.abs(o.jp)>=.5||Math.abs(o.sebelum)>=.5),D=L.reduce((s,o)=>s+Math.max(o.saldo,0),0),K=L.reduce((s,o)=>s+Math.max(-o.saldo,0),0);
+ const app=L.filter(o=>!o.klien).length;
+ return (L.length?tbl(['Akun klien','COA Coretax','>Sebelum penyesuaian','>Penyesuaian','>Setelah'],L.map(o=>`<tr data-bk="akun" data-v="${esc(o.id)}" style="cursor:pointer"><td>${o.klien?`<b>${esc(o.kode)}</b> ${esc(o.nama||nmK(o.kode))}`:`${esc(an(o.kode))} ${pill('akun aplikasi','p-mute')}`}</td><td><small>${o.app.map(a=>esc(co(a))).join('<br>')}</small></td><td class="r">${ang(o.sebelum)}</td><td class="r">${ang(o.jp)}</td><td class="r">${ang(o.saldo)}</td></tr>`).concat([`<tr class="tot"><td colspan="4">Total debit ${rp(D)} · kredit ${rp(K)}</td><td class="r">${Math.abs(D-K)<1?pill('Seimbang','p-ok'):pill('Selisih '+rp(D-K),'p-bad')}</td></tr>`])):'<p class="hint">Belum ada jurnal di periode ini.</p>')+
+ `<div class="acts" style="margin-top:12px;justify-content:flex-start"><button type="button" class="btn s o" data-bk="unduh">Unduh neraca saldo (CSV)</button></div><p class="hint">Debit positif, kredit dalam kurung. Klik akun untuk membuka buku besarnya.${app?' '+app+' akun bertanda "akun aplikasi" belum punya pasangan di <a href="#coa-klien">COA Klien</a>.':''}</p>`}
+
+function buku(H){const L=H.akun.filter(o=>o.klien||Math.abs(o.saldo)>=.5||o.n);
+ /* dari halaman lain, tautan buku besar membawa akun aplikasi */
+ if(ST.acc&&ST.acc!==ST.bkDari){ST.bkDari=ST.acc;const u=H.utama(ST.acc);ST.bkAk=u?'K'+u:'A'+ST.acc}
+ const o=L.find(z=>z.id===ST.bkAk)||L.find(z=>z.n)||L[0];if(!o)return '<p class="hint">Belum ada akun.</p>';
+ let s=0;const izin=bolehPindah(),R_=H.baris.filter(b=>b.id===o.id),MAX=300;
+ const rows=R_.map(b=>{s+=b.d-b.k;const G=H.kelompok[b.app]||[],d=o.klien&&G.length>1&&izin?asli(b.src):null,bisa=d&&!locked(d.tgl);
+  return `<tr${b.vch==='SA'?'':` data-tlv="${esc(b.vch)}"`}><td>${fds(b.tgl)}</td><td><b>${esc(b.vch)}</b></td><td>${esc(b.ket)}</td><td class="r">${b.d?rp(b.d):''}</td><td class="r">${b.k?rp(b.k):''}</td><td class="r">${ang(s)||'0'}</td>${o.bersama=o.bersama||G.length>1,''}<td>${bisa?`<select data-bkp="${d.id}" data-a="${b.app}" data-dari="${esc(o.kode)}" data-bagi="${b.bagi?1:''}" aria-label="Pindahkan ke akun klien lain">${opt(G.map(k=>[k,k+' '+nmK(k)]).concat(G.includes(o.kode)?[]:[[o.kode,label(o)]]),o.kode)}</select>`:''}</td></tr>`});
+ const kolom=['Tanggal','Voucher','Keterangan','>Debit','>Kredit','>Saldo'],isi=rows.slice(-MAX).map(r=>o.bersama?r:r.replace(/<td><\/td><\/tr>$/,'</tr>'));
+ return `<label class="form" style="margin-bottom:10px"><span class="hint">Akun</span><select id="bkAcc">${L.map(z=>`<option value="${esc(z.id)}"${z.id===o.id?' selected':''}>${esc(label(z))}</option>`).join('')}</select></label>
+ <p class="hint">COA Coretax: ${o.app.map(a=>esc(co(a))).join(', ')||'–'}</p>${rows.length?tbl(o.bersama?[...kolom,'Akun klien']:kolom,isi,'stack'):'<p class="hint">Belum ada jurnal di akun ini.</p>'}${rows.length>MAX?`<p class="hint">Menampilkan ${MAX} baris terakhir dari ${rows.length}.</p>`:''}
+ ${o.bersama?'<p class="hint">Akun ini berbagi satu akun Coretax dengan akun klien lain. Kalau transaksi salah tempat, pilih akun yang benar di kolom terakhir. Laporan dan pajak tidak berubah.</p>':''}`}
+
+/* akun klien yang berbagi satu akun aplikasi: akun utama untuk transaksi dari form, dan pembagian saldo awal */
+const awalApp=()=>{const o={};E().J.forEach(j=>{if(j.vch==='SA')o[j.a]=(o[j.a]||0)+j.d-j.k});return o};
+const bolehAwal=()=>CoreLS.boleh('opening-balance:update')&&!SS().setup.saKunci;
+function bersama(H){const S=SS(),G=Object.entries(H.kelompok).filter(([,L])=>L.length>1).sort((p,q)=>p[0]<q[0]?-1:1),A=awalApp(),W=S.saKlien||{},bu=CoreLS.boleh('master:manage'),ba=bolehAwal();
+ if(!G.length)return '<p class="hint">Setiap akun klien punya akun Coretax sendiri, jadi tidak ada yang perlu dibagi.</p>';
+ return `<p class="hint" style="margin-top:0">Akun klien di bawah ini berbagi satu akun Coretax. <b>Akun utama</b> menerima transaksi dari form dan sisa saldo awal yang tidak dibagi. Transaksi dari Upload GL tetap di akun klien aslinya.</p><form id="fBk" onsubmit="return false">${G.map(([a,L])=>{const t=A[a]||0,sg=t<0||(!t&&/^[23]/.test(a))?-1:1,sisa=t-L.slice(1).reduce((s,k)=>s+(+W[k]||0),0),nrc=/^[123]/.test(a);
+  return `<h4 style="margin:18px 0 6px">${esc(co(a)||an(a))}${nrc?` <span class="hint">saldo awal ${rp(t*sg)}</span>`:''}</h4>${tbl(['Akun klien','Akun utama',...(nrc?['>Saldo awal (Rp)']:[])],L.map((k,i)=>`<tr><td><b>${esc(k)}</b> ${esc(nmK(k))}</td><td><input type="radio" name="u_${a}" value="${esc(k)}"${i?'':' checked'}${bu?'':' disabled'} aria-label="Jadikan ${esc(k)} akun utama"></td>${nrc?`<td class="r">${i?`<input type="number" step="any" data-bks="${esc(k)}" data-sg="${sg}" value="${+W[k]?W[k]*sg:''}" style="max-width:180px;text-align:right"${ba?'':' disabled'} aria-label="Saldo awal ${esc(k)}">`:`${rp(sisa*sg)}<br><small class="hint">sisanya</small>`}</td>`:''}</tr>`))}`}).join('')}
+ ${bu||ba?'<div class="acts" style="margin-top:12px"><button type="button" class="btn" data-bk="simpan">Simpan pembagian</button></div>':''}</form>${S.setup.saKunci?'<p class="hint">Saldo awal sudah dikunci atau berasal dari saldo akhir tahun lalu, jadi pembagiannya tidak bisa diubah di sini.</p>':''}`}
+
+function simpan(){const S=SS(),f=document.getElementById('fBk'),K=S.coaKlien,H=hitung();let ganti=false;
+ if(CoreLS.boleh('master:manage'))Object.entries(H.kelompok).filter(([,L])=>L.length>1).forEach(([a,L])=>{const r=f.querySelector(`input[name="u_${a}"]:checked`);if(!r||r.value===L[0])return;L.forEach(k=>{delete K[k].u});K[r.value].u=1;ganti=true});
+ if(bolehAwal()){const W={...(S.saKlien||{})},utama=new Set(Object.values(BukuKlien.kelompok(K,S.glMap)).map(L=>L[0]));
+  f.querySelectorAll('[data-bks]').forEach(i=>{const v=(+i.value||0)*+i.dataset.sg;if(v)W[i.dataset.bks]=v;else delete W[i.dataset.bks]});
+  /* akun utama selalu menampung sisa, jadi nilainya tidak disimpan */
+  utama.forEach(k=>delete W[k]);S.saKlien=W}
+ logAct('Membagi akun klien yang berbagi akun Coretax',ganti?'Akun utama dan saldo awal':'Saldo awal');SIM.commit();toast('Pembagian disimpan');rerender()}
+
+function unduh(){const q=s=>{const t=String(s);return /[;"\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t},L=hitung().akun.filter(o=>Math.abs(o.saldo)>=.5);
+ window.__glPetak.saveFile('Neraca_saldo_klien_'+E().cut+'.csv','\uFEFF'+[['Kode Akun','Nama Akun','Debit','Kredit','COA Coretax'],...L.map(o=>[o.kode,o.klien?o.nama||nmK(o.kode):COA[o.kode][0],o.saldo>0?Math.round(o.saldo):'',o.saldo<0?Math.round(-o.saldo):'',o.app.map(co).join(' / ')])].map(r=>r.map(q).join(';')).join('\r\n'),'text/csv')}
+
+PG['buku-besar']=()=>{if(!klien()){if(!['Neraca saldo','Buku besar'].includes(tabv('bb',ARR)))ST.tab.bb=ARR[0];const h=lama();return ada()?h.replace('<div class="card">',m=>pilihMode()+m):h}
+ if(!ARR.includes(tabv('bb',ARR)))ST.tab.bb=ARR[0];
+ const H=hitung(),t=tabv('bb',ARR);
+ return ph('Laporan & review','Buku besar & neraca saldo','Memakai kode dan nama akun klien. Jurnalnya sama dengan buku aplikasi, jadi totalnya juga sama.')+pilihMode()+`<div class="card">${tabs('bb',ARR)}${t==='Buku besar'?buku(H):t==='Akun bersama'?bersama(H):neraca(H)}</div>`};
+
+V.addEventListener('click',e=>{if(e.target.closest('select[data-bkp]')){e.stopPropagation();return}
+ const b=e.target.closest('[data-bk]');if(!b)return;const a=b.dataset.bk;
+ if(a==='mode'){ST.bkMode=b.dataset.v;rerender()}
+ if(a==='akun'){ST.bkAk=b.dataset.v;ST.bkDari=ST.acc;ST.tab.bb='Buku besar';rerender()}
+ if(a==='simpan')simpan();if(a==='unduh')unduh()},true);
+V.addEventListener('change',e=>{const t=e.target;if(t.id==='bkAcc'){ST.bkAk=t.value;ST.bkDari=ST.acc;rerender();return}
+ if(!t.dataset||!t.dataset.bkp)return;const S=SS(),d=S.docs.find(x=>String(x.id)===t.dataset.bkp),a=t.dataset.a,x=docs.find(z=>d&&z.id===d.id);
+ if(!d||!x||locked(d.tgl)||!bolehPindah()){toast(d&&locked(d.tgl)?lockMsg():'Transaksi ini tidak bisa dipindah');rerender();return}
+ const total=x.J.filter(j=>j.a===a).reduce((s,j)=>s+j.d-j.k,0);
+ d.kl=BukuKlien.pindah(d.kl,{a,dari:t.dataset.dari,ke:t.value,total,bagi:!!t.dataset.bagi});
+ logAct('Memindahkan ke akun klien lain',(x.vch||d.no||'')+' · '+t.dataset.dari+' → '+t.value);SIM.commit();toast('Dipindah ke '+t.value+' '+nmK(t.value));rerender()});
 })();
 
 SIM.segarTahun();route();

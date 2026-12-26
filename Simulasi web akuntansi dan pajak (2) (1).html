@@ -1400,7 +1400,7 @@ function submitDoc(x,route){const S=SS();
  if(locked(x.tgl)){toast(lockMsg());return}
  {const o=ST.edit&&ST.editRoute===route?findRaw(ST.edit):null;if(o&&locked(o.tgl)){toast(lockMsg());return}}
  const wasEdit=ST.edit&&ST.editRoute===route;
- if(wasEdit){S.docs=S.docs.filter(d=>d.id!==ST.edit);S.drafts=S.drafts.filter(d=>d.id!==ST.edit);x.id=ST.edit;ST.edit=null;ST.editRoute=null}else x.id=++S.nid;
+ if(wasEdit){const o=findRaw(ST.edit);if(o&&o.kl&&!x.kl)x.kl=o.kl;S.docs=S.docs.filter(d=>d.id!==ST.edit);S.drafts=S.drafts.filter(d=>d.id!==ST.edit);x.id=ST.edit;ST.edit=null;ST.editRoute=null}else x.id=++S.nid;
  x.src=x.src||'Form';x.by='Anda';
  if(S.setup.auto){S.docs.push(x);logAct(wasEdit?'Mengubah & menyetujui':'Membuat & menyetujui',jLabel(x));SIM.commit();toast('Tersimpan dan langsung jadi jurnal')}
  else{S.drafts.push(x);logAct(wasEdit?'Mengubah (kembali ke verifikasi)':'Membuat',jLabel(x));SIM.commit();toast('Masuk kotak verifikasi. Setujui di sana supaya jadi jurnal.')}
@@ -2965,7 +2965,12 @@ function glVouchers(acc){const g=ST.gl;const map={};acc.forEach(a=>map[a.kode]=a
   if(Math.abs(d-k)>=1)err.push('Tidak seimbang (selisih '+rp(d-k)+')');const un=[...new Set(v.L.filter(r=>!map[r.kode]).map(r=>r.kode))];if(un.length)err.push('Akun belum dipetakan: '+un.join(', '));
   if(imp.has(v.no+'|'+v.t))err.push('Sudah pernah diimpor');
   const jl={};v.L.forEach(r=>{const a=map[r.kode];if(!a)return;const o=jl[a]||(jl[a]=[a,0,0]);o[1]+=r.d;o[2]+=r.k});
-  const J=Object.values(jl).map(([a,d,k])=>{const n=R(d-k);return n>0?[a,n,0]:[a,0,-n]}).filter(j=>j[1]||j[2]);return {...v,d,k,err,J}})}
+  const J=Object.values(jl).map(([a,d,k])=>{const n=R(d-k);return n>0?[a,n,0]:[a,0,-n]}).filter(j=>j[1]||j[2]);
+  /* kode akun klien ikut disimpan, supaya buku besar klien tetap terpisah walau akun aplikasinya sama */
+  const kn={};v.L.forEach(r=>{const a=map[r.kode];if(a)kn[r.kode]=[r.kode,a,((kn[r.kode]||[])[2]||0)+r.d-r.k]});
+  return {...v,d,k,err,J,kl:Object.values(kn).map(([c,a,n])=>[c,a,R(n)]).filter(z=>z[2])}})}
+/* akun di file GL/TB yang belum ada di COA Klien ditambahkan, supaya namanya tampil di buku besar klien */
+function catatKlien(acc){if(!CoreLS.boleh('master:manage'))return;const S=SS();S.coaKlien=S.coaKlien||{};acc.forEach(a=>{if(a.a&&!S.coaKlien[a.kode])S.coaKlien[a.kode]={n:a.nama||a.kode,j:S.setup.jenisUsaha||'D'}})}
 function tbCompare(acc,m){const per={};acc.forEach(a=>{if(!a.a)return;per[a.a]=(per[a.a]||0)+a.d-a.k});const bal=EM[m].bal;const keys=[...new Set([...Object.keys(per),...Object.keys(bal).filter(a=>Math.abs(bal[a])>=1)])].sort();
  return keys.map(a=>{const k=R(per[a]||0),b=R(bal[a]||0);return {a,k,b,d:k-b,inTB:a in per}})}
 
@@ -3002,12 +3007,13 @@ ACT['gl-reset']=()=>{ST.gl=null;ST.glPick={};rerender()};
 ACT['gl-contoh']=()=>{const typ=ST.glType||'GL';ST.glPick={};if(typ==='GL')loadGL('GL','Contoh_Accurate_Jurnal_Des2026.csv',contohGL());else{const m=ST.gl&&ST.gl.tbM||11;loadGL('TB','Contoh_Accurate_Neraca_Saldo_'+BLN[m-1]+Y+'.csv',contohTB(m));ST.gl.tbM=m}SIM.save();rerender()};
 ACT['gl-fmt']=()=>{const typ=ST.glType||'GL';saveFile(typ==='GL'?'Format_upload_GL.csv':'Format_upload_TB.csv','\uFEFF'+csvOf(typ==='GL'?contohGL().slice(0,4):contohTB(11).slice(0,5)),'text/csv')};
 ACT['gl-kirim']=()=>{const acc=glAcc();const VV=glVouchers(acc).filter(v=>!v.err.length);const S=SS();let n=0;
- acc.forEach(a=>{if(a.a)GLM()[a.kode]=a.a});
- VV.forEach(v=>{const d={jenis:'Lain',sub:'Jurnal manual',pre:'JU',tgl:v.t,mitra:'–',no:v.no,ket:v.ket||('Impor '+v.no),jl:v.J,src:'Upload GL',by:'File '+ST.gl.name,id:++S.nid};if(S.setup.auto)S.docs.push(d);else S.drafts.push(d);GLI().push(v.no+'|'+v.t);n++});
+ acc.forEach(a=>{if(a.a)GLM()[a.kode]=a.a});catatKlien(acc);
+ VV.forEach(v=>{const d={jenis:'Lain',sub:'Jurnal manual',pre:'JU',tgl:v.t,mitra:'–',no:v.no,ket:v.ket||('Impor '+v.no),jl:v.J,kl:v.kl,src:'Upload GL',by:'File '+ST.gl.name,id:++S.nid};if(S.setup.auto)S.docs.push(d);else S.drafts.push(d);GLI().push(v.no+'|'+v.t);n++});
  logAct('Mengimpor buku besar',ST.gl.name+' · '+n+' bukti ke '+(S.setup.auto?'jurnal':'kotak verifikasi'));SIM.commit();toast(n+' jurnal dikirim ke '+(S.setup.auto?'buku (setujui otomatis aktif)':'kotak verifikasi'));rerender()};
 ACT['gl-tbjp']=()=>{const acc=glAcc();const m=ST.gl.tbM||11;const CP=tbCompare(acc,m).filter(c=>Math.abs(c.d)>=1);const S=SS();if(locked(mCut(m))){toast(lockMsg());return}
  acc.forEach(a=>{if(a.a)GLM()[a.kode]=a.a});
- const d={jenis:'Lain',sub:'Jurnal penyesuaian',pre:'JP',tgl:mCut(m),mitra:'–',no:'TB-'+BLN[m-1]+Y,ket:'Penyesuaian ke neraca saldo klien per '+fd(mCut(m))+' ('+ST.gl.name+')',jl:CP.map(c=>c.d>0?[c.a,c.d,0]:[c.a,0,-c.d]),src:'Upload TB',by:'File '+ST.gl.name,id:++S.nid};
+ catatKlien(acc);const KN=(()=>{const H=BukuKlien.susun({J:EM[m].J,ds:EM[m].ds,coa:S.coaKlien,map:GLM(),saKlien:S.saKlien}),o={};H.akun.forEach(z=>{if(z.klien&&z.app.length===1)o[z.kode]=[z.kode,z.app[0],-z.saldo]});acc.forEach(z=>{if(z.a){const q=o[z.kode]||(o[z.kode]=[z.kode,z.a,0]);if(q[1]===z.a)q[2]+=z.d-z.k}});return Object.values(o).map(([c,a,n])=>[c,a,R(n)]).filter(z=>z[2])})();
+ const d={jenis:'Lain',sub:'Jurnal penyesuaian',pre:'JP',kl:KN,tgl:mCut(m),mitra:'–',no:'TB-'+BLN[m-1]+Y,ket:'Penyesuaian ke neraca saldo klien per '+fd(mCut(m))+' ('+ST.gl.name+')',jl:CP.map(c=>c.d>0?[c.a,c.d,0]:[c.a,0,-c.d]),src:'Upload TB',by:'File '+ST.gl.name,id:++S.nid};
  if(S.setup.auto)S.docs.push(d);else S.drafts.push(d);logAct('Mengimpor neraca saldo',ST.gl.name+' · '+CP.length+' akun disesuaikan');SIM.commit();toast('Jurnal penyesuaian '+CP.length+' akun dikirim ke '+(S.setup.auto?'buku':'kotak verifikasi'));rerender()};
 V.addEventListener('change',async e=>{const t=e.target;
  if(t.dataset&&t.dataset.gl==='map'){ST.glPick=ST.glPick||{};ST.glPick[t.dataset.k]=t.value;if(t.value)GLM()[t.dataset.k]=t.value;else delete GLM()[t.dataset.k];SIM.save();rerender();return}

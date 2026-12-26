@@ -8,7 +8,7 @@ const isObject = value => !!value && typeof value === 'object' && !Array.isArray
 /* data per transaksi, dikunci dengan ID transaksi */
 const BY_DOC = ['bukti', 'g21'];
 const NAMES = {
-  setup: 'Profil dan pengaturan', sa: 'Saldo awal', saInv: 'Saldo awal per nota', saRinci: 'Rincian saldo awal', mitra: 'Lawan transaksi', barang: 'Barang', pegawai: 'Pegawai', ext: 'Data master',
+  setup: 'Profil dan pengaturan', sa: 'Saldo awal', saInv: 'Saldo awal per nota', saRinci: 'Rincian saldo awal', saKlien: 'Saldo awal akun klien', mitra: 'Lawan transaksi', barang: 'Barang', pegawai: 'Pegawai', ext: 'Data master',
   aset: 'Aset tetap', opname: 'Stok opname', rekon: 'Rekonsiliasi bank', rkRules: 'Aturan rekonsiliasi', kursAkhir: 'Kurs akhir bulan', spt: 'SPT', sptAlur: 'Tahap SPT', fiskal: 'Koreksi fiskal', cocok: 'Pencocokan pajak',
   eqNote: 'Ekualisasi', sp2dk: 'Surat SP2DK', uploads: 'Berkas pajak', bupot: 'Bukti potong', tutup: 'Tutup buku', glMap: 'Pemetaan akun klien', coaKlien: 'COA klien', ulang: 'Jurnal berulang', tahunBuku: 'Tahun buku', bukti: 'Lampiran', g21: 'Rincian PPh 21'
 };

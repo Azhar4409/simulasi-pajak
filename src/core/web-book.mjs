@@ -11,7 +11,7 @@ const firstYear = setup => (/^\d{4}-12-31$/.test(setup.saTgl || '') ? Number(set
 export const webBookId = companyId => `${WEB_BOOK_TYPE}:${companyId}`;
 
 const KEY_PERMISSIONS = Object.freeze({
-  sa: 'opening-balance:update', saInv: 'opening-balance:update', saRinci: 'opening-balance:update',
+  sa: 'opening-balance:update', saInv: 'opening-balance:update', saRinci: 'opening-balance:update', saKlien: 'opening-balance:update',
   mitra: 'master:manage', barang: 'master:manage', pegawai: 'master:manage', ext: 'master:manage', coaKlien: 'master:manage',
   aset: 'fixed-asset:manage', opname: 'inventory:manage',
   rekon: 'bank:manage', rkRules: 'bank:manage', kursAkhir: 'bank:manage',
@@ -398,7 +398,7 @@ export function requiredPermissions(previous, next, { demo = false } = {}) {
       else for (const field of changedKeys(before.setup, after.setup)) need(field === 'saSpt' ? 'opening-balance:update' : 'company:update');
     }
   }
-  const openingChanged = ['sa', 'saInv', 'saRinci'].some(key => !same(previous[key], next[key]));
+  const openingChanged = ['sa', 'saInv', 'saRinci', 'saKlien'].some(key => !same(previous[key], next[key]));
   if (openingChanged && oldSetup.saKunci && newSetup.saKunci) {
     throw new TypeError('Saldo awal terkunci; perubahan ditolak.');
   }

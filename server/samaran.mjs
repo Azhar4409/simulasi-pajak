@@ -8,8 +8,8 @@ import { stable } from '../src/core/web-book.mjs';
 const TOKEN = /(?:[Pp][Ee][Gg][Aa][Ww][Aa][Ii]|Keterangan|Identitas|Lampiran)-[0-9A-F]{8}/g;
 const PAYROLL = /^(5311|5312|5050|5051)-|^5101-01$/;
 /* isian yang berupa kode atau pilihan, bukan nama orang; `by` dan `u` adalah nama akun aplikasi */
-const KEEP = new Set(['id', 'jenis', 'sub', 'cara', 'rek', 'rekB', 'kat', 'pphJ', 'pphPelJ', 'pajak', 'src', 'pre', 'st', 'sel', 'arah', 'cur', 'tgl', 'no', 'ref', 'by', 'u', 'user', 'kons', 'oleh', 'auto', 'side', 'p', 'type', 'url', 'kop']);
-const SKIP = new Set(['setup', 'barang', 'glMap', 'coaKlien', 'glImp', 'revCfg', 'kursAkhir', 'rkRules', 'log', 'aset', 'sa', 'opname']);
+const KEEP = new Set(['id', 'jenis', 'sub', 'cara', 'rek', 'rekB', 'kat', 'pphJ', 'pphPelJ', 'pajak', 'src', 'pre', 'st', 'sel', 'arah', 'cur', 'tgl', 'no', 'ref', 'by', 'u', 'user', 'kons', 'oleh', 'auto', 'side', 'kl', 'p', 'type', 'url', 'kop']);
+const SKIP = new Set(['setup', 'barang', 'glMap', 'coaKlien', 'saKlien', 'glImp', 'revCfg', 'kursAkhir', 'rkRules', 'log', 'aset', 'sa', 'opname']);
 const isObject = value => !!value && typeof value === 'object' && !Array.isArray(value);
 const text = value => (typeof value === 'string' && value.trim().length > 2 ? value : '');
 

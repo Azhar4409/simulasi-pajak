@@ -127,7 +127,7 @@ function tutupTahun(book,y){const lama=[S,Y,POS];let h;
   let lb=+((S.setup.saPajak||{}).ppnLb)||0;for(let m=1;m<=12;m++)lb=Math.max(0,lb-(TX.ppnK[m]-TX.ppnM[m]));
   const rugi={};let pakai=B.komp;Object.entries((S.setup.saPajak||{}).rugi||{}).sort().forEach(([t,v])=>{const p=Math.min(pakai,+v||0);pakai-=p;if(+v-p>0&&+t>=y-4)rugi[t]=+v-p});if(B.fiskal<0&&B.skema!=='final')rugi[y]=-B.fiskal;
   const balik=docs.filter(x=>+x.tgl.slice(5,7)===12&&x.jenis==='Lain'&&(x.balik&&!x.auto||x.sub==='Penilaian ulang valas')).map(x=>({asal:x.id,pre:x.pre||'JU',ket:x.ket||'',jl:(x.jl||[]).map(j=>[j[0],+j[2]||0,+j[1]||0])}));
-  h=clone({sa,saInv,barang,aset:ASET.filter(a=>!a.sold).map(({sold,...a})=>a),ppnLb:lb,rugi,balik,LR:{pj:E.L.pj,hpp:E.L.hpp,beban:E.L.beban,lain:E.L.lain,laba:E.L.laba}});
+  h=clone({sa,saInv,saKlien:typeof BukuKlien==='undefined'?undefined:BukuKlien.tutup({J:E.J,ds:E.ds,coa:S.coaKlien,map:S.glMap,saKlien:S.saKlien}),barang,aset:ASET.filter(a=>!a.sold).map(({sold,...a})=>a),ppnLb:lb,rugi,balik,LR:{pj:E.L.pj,hpp:E.L.hpp,beban:E.L.beban,lain:E.L.lain,laba:E.L.laba}});
  }finally{[S,Y,POS]=lama}
  return h}
 /* dihitung ulang sesudah semua layar memasang kaitannya (valas, PPh 22/26) */
@@ -338,7 +338,7 @@ function kreditPph(cut){const D0=docs.filter(x=>x.tgl<=cut&&!(x.J||[]).some(j=>/
 }
 /* koleksi aturan pajak tetap satu sumber: pajak.js */
 const rules = between(fs.readFileSync(path.join(ROOT, 'pajak.js'), 'utf8'), 'const ATURAN = [', '\n];').text;
-const addon = ['addon.js', 'addon-pajak.js', 'addon-bupot.js', 'addon-spt.js', 'addon-cocok.js', 'addon-sp2dk.js', 'addon-fiskal.js', 'addon-badan.js', 'addon-coa.js'].map(name => fs.readFileSync(path.join(ROOT, 'tools', name), 'utf8')).join('\n');
+const addon = ['addon.js', 'addon-pajak.js', 'addon-bupot.js', 'addon-spt.js', 'addon-cocok.js', 'addon-sp2dk.js', 'addon-fiskal.js', 'addon-badan.js', 'addon-coa.js', 'addon-bukuklien.js'].map(name => fs.readFileSync(path.join(ROOT, 'tools', name), 'utf8')).join('\n');
 /* tahun yang ditulis di teks layar mengikuti tahun buku yang dibuka */
 app = yearText(app, [app.indexOf('function genSeed()'), app.indexOf('/* ====== pajak per masa dari buku')]);
 app = app.replace('/*ADDON*/', () => `window.ATURAN_PAJAK=[${rules}\n];\n${addon}`);
@@ -390,6 +390,7 @@ fs.writeFileSync(path.join(ROOT, 'index.html'), `<!DOCTYPE html>
 <script src="web/pph-badan.js"></script>
 <script src="web/tahun-buku.js"></script>
 <script src="web/coa-klien.js"></script>
+<script src="web/buku-klien.js"></script>
 <script type="module" src="web/bridge.mjs"></script>
 </body>
 </html>
