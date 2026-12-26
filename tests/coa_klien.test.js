@@ -79,3 +79,10 @@ test('bangunan dalam penyelesaian (CIP) punya akun sendiri', () => {
   assert.equal(S.saran('1301', 'Bangunan').a, '1523-02');
   assert.notEqual(S.saran('1303', 'Mesin Dalam Penyelesaian').a, '1523-03');
 });
+test('PPh Pasal 4 Ayat 2 dibayar di muka punya akun sendiri', () => {
+  for (const n of ['PPh 4 ayat (2) Dibayar Dimuka', 'PPh Pasal 4 Ayat 2 Dibayar di Muka', 'PPh Ps. 4(2)', 'PPh Final Dibayar Dimuka']) assert.equal(S.saran('1210', n).a, '1423-08', n);
+  assert.equal(S.saran('1207', 'PPh 23 Dibayar Dimuka').a, '1423-05');
+  assert.equal(S.saran('2105', 'Utang PPh 4 ayat (2)').a, '2191-06');
+  const L = baca([['Kode', 'Nama'], ['1210', 'PPh 4 ayat (2) Dibayar Dimuka'], ['1211', 'Sewa'], ['1212', 'Asuransi'], ['1220', 'Lain']]).akun;
+  assert.ok(!L[0].ragu && !L[0].induk);
+});

@@ -96,7 +96,7 @@
     akun.forEach(a => {
       const anak = turunan(a.kode, angka);
       if (awalan.has(a.kode) || (anak && judulKelompok(a.nama))) a.induk = true;
-      else if (anak >= 2) a.ragu = true; /* bisa jadi judul kelompok, bisa jadi akun biasa */
+      else if (anak >= 2 && !/\bpph\b.*\d/i.test(a.nama)) a.ragu = true; /* bisa jadi judul kelompok, bisa jadi akun biasa */
     });
     return { akun, dobel: [...dobel], lewat };
   }
