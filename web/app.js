@@ -4799,7 +4799,7 @@ const batalNama=a=>{const s=SIM.S.setup;if(!a||!s.rekAuto||!s.rekAuto[a]||dipaka
 const cari=n=>{const s=String(n??'').trim();if(!s)return '';const k=s.match(/^1101-\d\d/);if(k&&COA[k[0]]&&k[0]!=='1101-01')return k[0];
  const M=MAPR();if(M[N(s)]&&COA[M[N(s)]])return M[N(s)];const B=BANKS();const sama=B.find(a=>N(COA[a][0])===N(s));if(sama){M[N(s)]=sama;return sama}
  const b=B.find(a=>baku(a)&&!dipakai(a));if(!b)return null;M[N(s)]=b;namai(b,s);SIM.save();return b};
-window.__rekCari=cari;
+window.__rekCari=cari;window.__rek={BANKS,baku,dipakai,namai,batalNama};
 const JP={'':'4002-01','domestik':'4002-01','grosir / biasa':'4002-01','grosir':'4002-01','eceran':'4002-02','online':'4002-04','online / marketplace':'4002-04','ekspor':'4003-01'};
 window.__upPost=(g,get,num,seen)=>{const x=g.x;const nama=String(get('Rekening bank')??'').trim(),tuj=String(get('Rekening tujuan (pindah antar rekening)')??'').trim();
  const kosong=[nama&&/belum diisi/i.test(nama)?'Rekening bank':'',tuj&&/belum diisi/i.test(tuj)?'Rekening tujuan':''].filter(Boolean);if(kosong.length){g.err.push('Baris '+g.rows[0]+': '+kosong.join(' dan ')+' belum diisi');return}
@@ -6577,74 +6577,101 @@ V.addEventListener('submit',e=>{const f=e.target,c=f.classList;if(!c||!(c.contai
 const css=document.createElement('style');css.textContent='.pbKpi b{font-size:clamp(16px,1.55vw,22px)!important;overflow-wrap:anywhere}.pbRows>div{gap:16px}.pbRows b{overflow-wrap:anywhere}.pbRows>div>b{text-align:right}';document.head.appendChild(css);
 })();
 
-/* ===== Upload COA klien: daftar akun klien dipasangkan ke akun aplikasi, yang membawa COA Coretax-nya =====
-   Pemetaan disimpan di glMap (dipakai juga oleh Upload GL / TB); nama akun klien di coaKlien. Pembacaan file di web/coa-klien.js. */
+/* ===== Upload COA klien: setiap akun klien dipasangkan langsung ke COA Coretax =====
+   Di belakang layar yang disimpan tetap akun pembukuan (glMap, dipakai juga oleh Upload GL / TB): akun yang kodenya sama dengan COA Coretax,
+   atau akun sendiri. Nama akun klien ada di coaKlien. Pembacaan file di web/coa-klien.js. */
 (()=>{
 const boleh=()=>CoreLS.boleh('master:manage');
 const KL=()=>SS().coaKlien||{},GM=()=>SS().glMap||{};
-/* a: akun aplikasi, y: tingkat keyakinan saran, cek: belum diperiksa orang, x: akun induk yang tidak dipakai */
+/* a: akun pembukuan yang membawa COA Coretax-nya, cek: belum diperiksa orang, x: judul kelompok yang tidak dipakai */
 const simpanan=()=>Object.entries(KL()).map(([kode,k])=>{const a=GM()[kode];return {kode,nama:k.n,a:a&&COA[a]?a:'',cek:!!k.cek,x:!!k.x,why:''}}).sort((p,q)=>p.kode<q.kode?-1:1);
 const kerja=()=>ST.ck&&ST.ck.pid===SS().pid?ST.ck:(ST.ck={pid:SS().pid,L:simpanan(),ubah:false,file:'',info:''});
 const stat=r=>r.x?'lewat':!r.a?'belum':r.cek?'cek':'ok';
 const PIL={lewat:['Tidak dipakai','p-mute'],belum:['Belum dipetakan','p-bad'],cek:['Perlu dicek','p-warn'],ok:['Siap','p-ok']};
 const SAR=['Semua','Perlu dicek','Belum dipetakan','Tidak dipakai'],SARK={'Perlu dicek':'cek','Belum dipetakan':'belum','Tidak dipakai':'lewat'};
-const coretax=a=>{if(!a)return '–';const {t,c}=window.__mapSt(a);return c?`<small>${esc(t)} ${esc(c[1])}</small>`:`<a href="#coa-peta">${pill('belum dipetakan','p-warn')}</a>`};
+const sendiri=a=>!!window.__cx().coa[a];
+/* teks pilihan: akun Coretax, atau akun sendiri yang sudah punya padanan */
+const teksA=a=>{if(sendiri(a))return an(a)+' (akun sendiri)';const {t,c}=window.__mapSt(a);return c?t+' '+c[1]:an(a)};
+const pilihan=()=>[...window.__ciPost().map(r=>{const k=Object.keys(COA),a=COA[r[0]]&&window.__mapSt(r[0]).t===r[0]?r[0]:k.find(z=>!sendiri(z)&&window.__mapSt(z).t===r[0]);return a?[a,r[0]+' '+r[1]]:null}).filter(Boolean),...Object.keys(COA).filter(sendiri).map(a=>[a,teksA(a)])];
+const ketSendiri=a=>{if(!a||!sendiri(a))return '';const {t,c}=window.__mapSt(a);return c?`<br><small class="hint">COA Coretax: ${esc(t+' '+c[1])}</small>`:`<br><a href="#coa-peta">${pill('akun sendiri ini belum punya padanan Coretax','p-warn')}</a>`};
 const baris=(r,i)=>{const s=stat(r),b=boleh();return `<tr data-ckr="${i}"><td><b>${esc(r.kode)}</b> ${esc(r.nama)}</td>
- <td>${r.x?'<small class="hint">Akun induk atau tidak dipakai</small>':`<input list="ckAkun" data-ck="${i}" value="${r.a?esc(an(r.a)):''}" placeholder="Ketik kode atau nama akun" aria-label="Akun aplikasi untuk ${esc(r.kode+' '+r.nama)}" autocomplete="off"${b?'':' disabled'}>${r.why?`<br><small class="hint">${esc(r.why)}</small>`:''}`}</td>
- <td>${r.x?'–':coretax(r.a)}</td><td>${pill(...PIL[s])}</td>
+ <td>${r.x?'<small class="hint">Judul kelompok atau tidak dipakai</small>':`<input list="ckAkun" data-ck="${i}" value="${r.a?esc(teksA(r.a)):''}" placeholder="Ketik kode atau nama akun Coretax" aria-label="COA Coretax untuk ${esc(r.kode+' '+r.nama)}" autocomplete="off"${b?'':' disabled'}>${ketSendiri(r.a)}${r.why?`<br><small class="hint">${esc(r.why)}</small>`:''}`}</td>
+ <td>${pill(...PIL[s])}</td>
  <td><div class="acts" style="justify-content:flex-start">${!b?'':(s==='cek'?`<button type="button" class="btn s" data-ckb="benar" data-i="${i}">Benar</button>`:'')+`<button type="button" class="btn s o" data-ckb="lewat" data-i="${i}">${r.x?'Pakai':'Lewati'}</button>`}</div></td></tr>`};
 const ringkas=()=>{const W=kerja(),n=s=>W.L.filter(r=>stat(r)===s).length;
- return `<div class="grid g4">${kpi('check','c2','Siap',n('ok'),'sudah punya pasangan')}${kpi('warn','c3','Perlu dicek',n('cek'),'saran kurang yakin')}${kpi('warn','c4','Belum dipetakan',n('belum'),'pilih akunnya')}${kpi('list','c1','Tidak dipakai',n('lewat'),'akun induk')}</div>`};
-const tombol=()=>{const W=kerja();return boleh()?`<button type="button" class="btn" data-ckb="simpan"${W.ubah?'':' disabled'}>${W.ubah?'Simpan pemetaan':'Sudah tersimpan'}</button>${W.ubah?'<button type="button" class="btn o" data-ckb="batal">Batalkan perubahan</button>':''}`:''};
+ return `<div class="grid g4">${kpi('check','c2','Siap',n('ok'),'sudah punya pasangan')}${kpi('warn','c3','Perlu dicek',n('cek'),'saran kurang yakin')}${kpi('warn','c4','Belum dipetakan',n('belum'),'pilih akunnya')}${kpi('list','c1','Tidak dipakai',n('lewat'),'judul kelompok')}</div>`};
+const tombol=()=>{const W=kerja();return boleh()?`<button type="button" class="btn" data-ckb="simpan"${W.ubah?'':' disabled'}>${W.ubah?'Simpan pemetaan':'Sudah tersimpan'}</button>${W.ubah?'<button type="button" class="btn o" data-ckb="batal">Batalkan perubahan</button>':''}${W.L.some(r=>stat(r)==='belum')?'<button type="button" class="btn o" data-ckb="saran">Cari saran lagi</button>':''}`:''};
 
 PG['coa-klien']=()=>{const W=kerja(),f=tabv('ckf',SAR),k=SARK[f];
  const L=W.L.map((r,i)=>[r,i]).filter(([r])=>!k||stat(r)===k);
- return ph('Pengaturan','Upload COA klien','Unggah daftar akun klien, periksa pasangannya, lalu simpan. Setiap akun klien ikut ke COA Coretax milik akun pasangannya.')+
+ return ph('Pengaturan','Upload COA klien','Unggah daftar akun klien, periksa pasangan COA Coretax-nya, lalu simpan.')+
  (boleh()?`<div class="card"><h3>1. Unggah daftar akun klien</h3><div class="grid g2" style="gap:16px"><div><p class="hint" style="margin-top:0">Excel atau CSV, sheet pertama. Cukup kolom <b>kode akun</b> dan <b>nama akun</b>; format kode bebas. Kolom lain boleh ada.</p><input type="file" id="ckFile" accept=".xlsx,.xls,.csv,.txt" aria-label="File COA klien" style="max-width:100%"></div>
   <div><p class="hint" style="margin-top:0">Belum punya filenya? Isi format ini, lalu unggah kembali.</p><button type="button" class="btn s o" data-ckb="format">Unduh format CSV</button></div></div>${W.info?`<p class="note${W.warn?' w':' i'}" style="margin:12px 0 0">${esc(W.info)}</p>`:''}</div>`:'<p class="note i">Peran Anda hanya bisa melihat pemetaan ini.</p>')+
  (W.L.length?`<div id="ckRingkas" style="margin-top:16px">${ringkas()}</div>
- <div class="card" style="margin-top:16px"><h3>2. Periksa pasangan akun <span class="m">${W.L.length} akun klien${W.file?' · '+esc(W.file):''}</span></h3>${tabs('ckf',SAR)}
-  <datalist id="ckAkun">${Object.keys(COA).sort().map(a=>`<option value="${esc(an(a))}">`).join('')}</datalist>
-  <div id="ckTabel">${L.length?tbl(['Akun klien','Akun aplikasi','COA Coretax','Status',''],L.map(([r,i])=>baris(r,i)),'stack'):'<p class="hint">Tidak ada akun di kelompok ini.</p>'}</div>
+ <div class="card" style="margin-top:16px"><h3>2. Pasangkan ke COA Coretax <span class="m">${W.L.length} akun klien${W.file?' · '+esc(W.file):''}</span></h3>${tabs('ckf',SAR)}
+  <datalist id="ckAkun">${pilihan().map(([,l])=>`<option value="${esc(l)}">`).join('')}</datalist>
+  <div id="ckTabel">${L.length?tbl(['Akun klien','COA Coretax','Status',''],L.map(([r,i])=>baris(r,i)),'stack'):'<p class="hint">Tidak ada akun di kelompok ini.</p>'}</div>
   <div class="acts" id="ckAksi" style="margin-top:12px;justify-content:flex-start">${tombol()}</div>
-  <p class="hint">Beberapa akun klien boleh masuk ke satu akun aplikasi. Kalau butuh akun yang berdiri sendiri, tambahkan dulu di <a href="#coa">COA sendiri</a>. Pemetaan yang disimpan langsung dipakai saat <a href="#upload-gl">buku besar atau neraca saldo klien</a> diunggah.</p>
+  <p class="hint">Beberapa akun klien boleh masuk ke satu akun Coretax; saldonya bergabung di buku besar. Kalau rinciannya perlu terpisah, tambahkan akunnya di <a href="#coa">COA sendiri</a>, lalu pilih di sini. Saat disimpan, nama rekening kas dan bank mengikuti nama dari klien. Pemetaan yang disimpan langsung dipakai saat <a href="#upload-gl">buku besar atau neraca saldo klien</a> diunggah.</p>
   ${boleh()&&Object.keys(KL()).length?'<button type="button" class="btn s o" data-ckb="hapus">Hapus daftar COA klien</button>':''}</div>`:'<div class="card" style="margin-top:16px"><p class="hint" style="margin:0">Belum ada COA klien. Sesudah file diunggah, daftar akunnya muncul di sini beserta saran pasangannya.</p></div>')};
 if(!ALL.some(a=>a.k==='coa-klien'))ALL.push({k:'coa-klien',l:'Upload COA klien',ic:'up',g:'Pengaturan › Akun (COA)'});
 
 /* hanya baris yang diubah digambar ulang, supaya kursor tidak hilang di daftar panjang */
 const segar=i=>{const W=kerja(),t=V.querySelector(`[data-ckr="${i}"]`);if(t)t.outerHTML=baris(W.L[i],i);
  const r=document.getElementById('ckRingkas'),a=document.getElementById('ckAksi');if(r)r.innerHTML=ringkas();if(a)a.innerHTML=tombol()};
-const cariAkun=v=>{const s=v.trim().toLowerCase();if(!s)return '';const K=Object.keys(COA);
- return K.find(a=>an(a).toLowerCase()===s||a.toLowerCase()===s)||(L=>L.length===1?L[0]:null)(K.filter(a=>COA[a][0].trim().toLowerCase()===s))};
+const cariAkun=v=>{const s=v.trim().toLowerCase();if(!s)return '';const L=pilihan(),nm=l=>l.slice(l.indexOf(' ')+1).toLowerCase();
+ const h=L.find(([,l])=>l.toLowerCase()===s||l.split(' ')[0].toLowerCase()===s);if(h)return h[0];const q=L.filter(([,l])=>nm(l)===s);return q.length===1?q[0][0]:null};
+
+/* saran untuk daftar akun; pakai: akun bank yang sudah punya pasangan, supaya tiap rekening mendapat akun sendiri */
+const digit=s=>(String(s).match(/\d[\d\-.\s]{4,}\d/)||[''])[0].replace(/\D/g,'');
+function saranBank(nama,pakai){const K=window.__rek,B=K.BANKS().filter(a=>!pakai.has(a)),n=nama.trim().toLowerCase(),d=digit(nama);
+ const sama=B.find(a=>COA[a][0].trim().toLowerCase()===n||(d.length>=6&&digit(COA[a][0])===d));if(sama)return [sama,false,'Rekening yang sama sudah ada'];
+ const bca=B.find(a=>/\bbca\b/.test(n)&&COA[a][0]==='Bank BCA');if(bca)return [bca,false,'Rekening bank tersendiri'];
+ const b=B.find(a=>K.baku(a)&&!K.dipakai(a));return b?[b,false,'Rekening bank tersendiri']:['',false,'Akun bank yang tersedia sudah habis. Tambahkan lewat COA sendiri']}
+function sarankan(r,pakai){if(CoaKlien.rekeningBank(r.kode,r.nama)){const [a,cek,why]=saranBank(r.nama,pakai);if(a)pakai.add(a);return {a,cek,why}}
+ const id=CoaKlien.indonesia(r.nama),s=window.__glPetak.saran(r.kode,id),ok=s.c>=60&&!!COA[s.a]&&!/^1101-(0[2-9]|[1-9]\d)$/.test(s.a);
+ if(!ok)return {a:'',cek:false,why:s.a&&COA[s.a]?'Saran lemah: '+teksA(s.a):'Tidak ada saran'};
+ const t=window.__mapSt(s.a).t,rinci=!sendiri(s.a)&&window.__ciPost().some(z=>z[0].startsWith(t+'-'));
+ return {a:s.a,cek:s.c<80||id!==r.nama||rinci||!!r.ragu,why:rinci?'Akun ini punya rincian. Pilih yang paling sesuai':r.ragu?'Mungkin judul kelompok. Klik Lewati kalau tidak dipakai mencatat':id!==r.nama?'Dari terjemahan: '+id:s.why}}
+const terpakai=L=>new Set(L.filter(r=>!r.x&&r.a).map(r=>r.a));
 
 function muat(name,rows){const H=CoaKlien.baca(rows);if(!H.akun.length){toast('Kolom kode akun dan nama akun tidak ditemukan. Coba format CSV yang disediakan.');return}
- const lama=new Map(simpanan().map(r=>[r.kode,r]));window.__glPetak.mulai();
- const L=H.akun.map(a=>{const o=lama.get(a.kode);if(o&&o.nama.toLowerCase()===a.nama.toLowerCase()&&(o.a||o.x))return {...o,why:'Pemetaan yang sudah tersimpan'};
-  const s=window.__glPetak.saran(a.kode,a.nama),pakai=s.c>=60&&COA[s.a];return {kode:a.kode,nama:a.nama,a:pakai?s.a:'',cek:!!pakai&&s.c<80,x:a.induk,why:pakai||!s.a||!COA[s.a]?s.why:'Saran lemah: '+an(s.a)}});
- const baru=new Set(L.map(r=>r.kode));lama.forEach((r,k)=>{if(!baru.has(k))L.push(r)});
+ const lama=new Map(simpanan().map(r=>[r.kode,r])),tetap=a=>{const o=lama.get(a.kode);return o&&o.nama.toLowerCase()===a.nama.toLowerCase()&&(o.a||o.x)?o:null};
+ const kode=new Set(H.akun.map(a=>a.kode)),pakai=terpakai([...H.akun.map(tetap).filter(Boolean),...[...lama.values()].filter(r=>!kode.has(r.kode))]);
+ const L=H.akun.map(a=>{const o=tetap(a);if(o)return {...o,why:'Pemetaan yang sudah tersimpan'};if(a.induk)return {kode:a.kode,nama:a.nama,a:'',cek:false,x:true,why:''};return {kode:a.kode,nama:a.nama,x:false,...sarankan(a,pakai)}});
+ lama.forEach((r,k)=>{if(!kode.has(k))L.push(r)});
  ST.tab.ckf=SAR[0];ST.ck={pid:SS().pid,L,ubah:true,file:name,warn:H.dobel.length>0,info:H.akun.length+' akun terbaca. Belum disimpan.'+(H.lewat?' '+H.lewat+' baris tanpa kode atau nama dilewati.':'')+(H.dobel.length?' Kode dengan nama berbeda, yang dipakai baris pertama: '+H.dobel.slice(0,10).join(', ')+(H.dobel.length>10?' dan lainnya':'')+'.':'')};
  rerender()}
+/* daftar yang sudah tersimpan: hanya akun yang belum punya pasangan */
+function saranLagi(){const W=kerja(),pakai=terpakai(W.L),I=new Map(CoaKlien.baca([['Kode','Nama'],...W.L.map(r=>[r.kode,r.nama])]).akun.map(a=>[a.kode,a]));let n=0;
+ W.L.forEach(r=>{if(r.x||r.a)return;const a=I.get(r.kode)||r;if(a.induk){r.x=true;r.why='';n++;return}Object.assign(r,sarankan(a,pakai));if(r.a)n++});
+ if(n)W.ubah=true;toast(n?n+' akun mendapat saran. Periksa, lalu simpan.':'Tidak ada saran baru. Pilih akunnya manual.');rerender()}
+/* nama rekening kas & bank mengikuti klien bila satu akun hanya dipakai satu rekening. Nama yang diganti sendiri oleh pengguna tidak diubah. */
+function namaiRekening(L,dulu){if(!CoreLS.boleh('company:update'))return 0;const K=window.__rek,s=SS().setup,P={};let n=0;L.forEach(r=>{if(!r.x&&/^1101-\d\d$/.test(r.a))(P[r.a]=P[r.a]||[]).push(r.nama)});
+ new Set([...Object.keys(P),...dulu]).forEach(a=>{const nm=P[a]&&P[a].length===1?P[a][0].slice(0,80):'';if(!COA[a]||sendiri(a)||COA[a][0]===nm)return;
+  if((s.rekAuto||{})[a])K.batalNama(a);if(nm&&(K.baku(a)||(a==='1101-01'&&!(s.rekNama||{})[a]))){K.namai(a,nm);n++}});return n}
 
 function simpan(){try{CoreLS.harus('master:manage')}catch(x){toast(x.message);return}
- const S=SS(),W=kerja(),G=S.glMap||(S.glMap={}),K={};let n=0;
+ const S=SS(),W=kerja(),G=S.glMap||(S.glMap={}),K={},dulu=Object.keys(KL()).map(k=>G[k]).filter(a=>/^1101-\d\d$/.test(a||''));let n=0;
  W.L.forEach(r=>{K[r.kode]={n:r.nama,...(r.x?{x:1}:{}),...(!r.x&&r.a&&r.cek?{cek:1}:{})};if(!r.x&&r.a){G[r.kode]=r.a;n++}else delete G[r.kode]});
- S.coaKlien=K;const sisa=W.L.filter(r=>!r.x&&!r.a).length;ST.ck=null;logAct('Memetakan COA klien',n+' akun terpetakan'+(sisa?', '+sisa+' belum':''));SIM.commit();toast(n+' akun tersimpan'+(sisa?'. '+sisa+' akun belum punya pasangan':''));rerender()}
+ S.coaKlien=K;const nr=namaiRekening(W.L,dulu),sisa=W.L.filter(r=>!r.x&&!r.a).length;ST.ck=null;logAct('Memetakan COA klien',n+' akun terpetakan'+(sisa?', '+sisa+' belum':'')+(nr?', '+nr+' nama rekening mengikuti klien':''));SIM.commit();toast(n+' akun tersimpan'+(sisa?'. '+sisa+' akun belum punya pasangan':''));rerender()}
 
 V.addEventListener('change',async e=>{const t=e.target;
  if(t.id==='ckFile'){const f=t.files&&t.files[0];if(!f)return;if(kerja().ubah&&!window.__dua('Perubahan pemetaan yang belum disimpan akan diganti isi file ini. Lanjutkan?')){t.value='';return}
   let rows;try{rows=await window.__glPetak.readFile(f)}catch(x){toast('File tidak terbaca: '+x.message);return}muat(f.name,rows);return}
  if(t.dataset&&t.dataset.ck!=null){const i=+t.dataset.ck,W=kerja(),r=W.L[i],a=cariAkun(t.value);
-  if(a==null){toast('Akun "'+t.value+'" tidak ada. Pilih dari daftar yang muncul.');t.value=r.a?an(r.a):'';return}
+  if(a==null){toast('Akun "'+t.value+'" tidak ada. Pilih dari daftar yang muncul.');t.value=r.a?teksA(r.a):'';return}
   r.a=a;r.cek=false;r.why=a?'Dipilih Anda':'';W.ubah=true;segar(i)}});
 V.addEventListener('click',e=>{const b=e.target.closest('[data-ckb]');if(!b)return;const a=b.dataset.ckb,W=kerja(),i=+b.dataset.i;
  if(a==='benar'){W.L[i].cek=false;W.ubah=true;segar(i)}
  if(a==='lewat'){W.L[i].x=!W.L[i].x;W.ubah=true;segar(i)}
  if(a==='simpan')simpan();
+ if(a==='saran')saranLagi();
  if(a==='batal'){ST.ck=null;rerender()}
  if(a==='format')window.__glPetak.saveFile('Format_COA_klien.csv','\uFEFF'+['Kode Akun;Nama Akun','110-01;Kas Besar','111-02;Bank BCA','112-00;Piutang Dagang','210-01;Hutang Dagang','410-00;Penjualan','610-01;Gaji Karyawan'].join('\r\n'),'text/csv');
  if(a==='hapus'){try{CoreLS.harus('master:manage')}catch(x){toast(x.message);return}if(!window.__dua('Hapus daftar COA klien dan semua pemetaannya? Jurnal yang sudah ada tidak berubah.'))return;
   const S=SS();Object.keys(KL()).forEach(k=>{if(S.glMap)delete S.glMap[k]});S.coaKlien={};ST.ck=null;logAct('Menghapus COA klien','Daftar akun dan pemetaannya');SIM.commit();toast('Daftar COA klien dihapus');rerender()}});
-const css=document.createElement('style');css.textContent='#ckTabel input{min-width:240px;width:100%}@media(max-width:700px){#ckTabel input{min-width:0}}';document.head.appendChild(css);
+const css=document.createElement('style');css.textContent='#ckTabel input{min-width:min(400px,38vw);width:100%}@media(max-width:700px){#ckTabel input{min-width:0}}';document.head.appendChild(css);
 })();
 
 SIM.segarTahun();route();
