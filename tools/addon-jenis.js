@@ -85,6 +85,14 @@ PREV.doc=previewDoc;
 const _sd=submitDoc;submitDoc=function(x,route){const f=route==='jual'&&document.getElementById('fDoc');
  if(f&&f.elements.jt&&!f.elements.jt.value){toast('Pilih jenis transaksi. Kalau ragu, pilih Tidak yakin.');f.elements.jt.focus();return}return _sd(x,route)};
 
+/* ---------- Upload Excel: kolom Jenis transaksi ---------- */
+window.__upDaftarJT=()=>aktif()?FORM.flatMap(([f])=>pilihan(f).map(r=>[r.n,f])).concat([['Tidak yakin','Semua']]):[];
+/* hasil: jenis yang dipakai, atau null bila akun ditentukan kolom lain atau baris pertama notanya */
+window.__upJT=(f,get,pertama,err)=>{if(!aktif()||!FORM.some(z=>z[0]===f))return null;const v=String(get('Jenis transaksi (lihat sheet Daftar)')??'').trim(),k=v.toLowerCase(),ragu={id:'?',n:'Tidak yakin',a:sementara(f)};
+ if(k==='tidak yakin')return ragu;
+ if(!v){if(!pertama||String(get('Akun (rekap / transaksi lain)')??'').trim()||f==='Penjualan'&&String(get('Jenis penjualan (kosong = domestik)')??'').trim()||f==='Biaya'&&/^\d{4}-\d{2}/.test(String(get('Barang / akun biaya')??'').trim()))return null;return ragu}
+ const r=pilihan(f).find(z=>z.n.toLowerCase()===k);if(!r)err.push('Jenis transaksi "'+v+'" tidak ada untuk '+f+'. Lihat sheet Daftar di template');return r||ragu};
+
 /* ---------- kotak verifikasi ---------- */
 const _vw=verWarn;verWarn=function(x){if(!x.jt)return _vw(x);
  return (x.jt==='?'?'<div class="note" style="margin-top:10px"><b>Pengirim tidak yakin jenis transaksinya.</b> Klik Ubah, pilih jenisnya, lalu setujui.</div>':`<p class="hint">Jenis transaksi: <b>${esc(x.jtn||'')}</b></p>`)+_vw(x).replace(x.jt==='?'?/<p class="note g"[^>]*>Lolos pemeriksaan otomatis\.<\/p>/:/$^/,'')};
