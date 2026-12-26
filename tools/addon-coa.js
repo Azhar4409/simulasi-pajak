@@ -1,4 +1,4 @@
-/* ===== Upload COA klien: setiap akun klien dipasangkan langsung ke COA Coretax =====
+/* ===== COA Klien: setiap akun klien dipasangkan langsung ke COA Coretax =====
    Di belakang layar yang disimpan tetap akun pembukuan (glMap, dipakai juga oleh Upload GL / TB): akun yang kodenya sama dengan COA Coretax,
    atau akun sendiri. Nama akun klien ada di coaKlien. Pembacaan file di web/coa-klien.js. */
 (()=>{
@@ -29,19 +29,22 @@ const tombol=()=>{const W=kerja();return boleh()?`<button type="button" class="b
 const JENIS=[['D','Dagang'],['M','Manufaktur'],['X','Dagang & Manufaktur'],['J','Jasa'],['U','Umum']];
 const kartuJenis=()=>`<div class="form" style="max-width:420px;margin-bottom:12px"><label>Jenis usaha klien<select id="ckJenis"${CoreLS.boleh('company:update')?'':' disabled'}>${opt(JENIS,SS().setup.jenisUsaha||'D')}</select></label></div><p class="hint" style="margin-top:0">Pilihan COA Coretax dan sarannya mengikuti jenis usaha ini, sama dengan di Profil usaha.</p>`;
 
-PG['coa-klien']=()=>{const W=kerja();ikutJenis(W);const f=tabv('ckf',SAR),k=SARK[f];
+/* akun bawaan tetap ada karena jurnal otomatis memakainya, tetapi jarang perlu dibuka */
+const lanjutan=()=>{const n=Object.keys(COA).filter(a=>!window.__mapSt(a).c).length;return `<details class="card" style="margin-top:16px"${n?' open':''}><summary><b>Pengaturan lanjutan</b></summary><p class="hint">Jurnal otomatis (PPN, PPh, penyusutan, penjualan) memakai akun bawaan aplikasi, yang sudah dipasangkan ke COA Coretax. Buka bagian ini hanya untuk menambah akun, mengganti nama akun, atau mengubah pasangan akun bawaan.${n?' <b>'+n+' akun bawaan belum punya pasangan Coretax.</b>':''}</p><div class="acts" style="justify-content:flex-start"><a class="btn s o" href="#coa">Akun bawaan aplikasi</a><a class="btn s o" href="#coa-peta">Pemetaan akun bawaan</a></div></details>`};
+
+PG['coa-klien']=()=>{const W=kerja();ikutJenis(W);const f=tabv('ckf',SAR),k=SARK[f],ada=W.L.length>0;
  const L=W.L.map((r,i)=>[r,i]).filter(([r])=>!k||stat(r)===k);
- return ph('Pengaturan','Upload COA klien','Unggah daftar akun klien, periksa pasangan COA Coretax-nya, lalu simpan.')+
- (boleh()?`<div class="card"><h3>1. Unggah daftar akun klien</h3>${kartuJenis()}<div class="grid g2" style="gap:16px"><div><p class="hint" style="margin-top:0">Excel atau CSV, sheet pertama. Cukup kolom <b>kode akun</b> dan <b>nama akun</b>; format kode bebas. Kolom lain boleh ada.</p><input type="file" id="ckFile" accept=".xlsx,.xls,.csv,.txt" aria-label="File COA klien" style="max-width:100%"></div>
-  <div><p class="hint" style="margin-top:0">Belum punya filenya? Isi format ini, lalu unggah kembali.</p><button type="button" class="btn s o" data-ckb="format">Unduh format CSV</button></div></div>${W.info?`<p class="note${W.warn?' w':' i'}" style="margin:12px 0 0">${esc(W.info)}</p>`:''}</div>`:'<p class="note i">Peran Anda hanya bisa melihat pemetaan ini.</p>')+
+ return ph('Pengaturan','COA Klien','Daftar akun klien dan pasangannya di COA Coretax.')+
+ (boleh()?`<div class="card"><h3>${ada?'Jenis usaha':'Unggah daftar akun klien'}</h3>${kartuJenis()}${ada?'<details><summary><b>Unggah ulang atau tambah akun dari file</b></summary>':''}<div class="grid g2" style="gap:16px${ada?';margin-top:12px':''}"><div><p class="hint" style="margin-top:0">Excel atau CSV, sheet pertama. Cukup kolom <b>kode akun</b> dan <b>nama akun</b>; format kode bebas. Kolom lain boleh ada.</p><input type="file" id="ckFile" accept=".xlsx,.xls,.csv,.txt" aria-label="File COA klien" style="max-width:100%"></div>
+  <div><p class="hint" style="margin-top:0">Belum punya filenya? Isi format ini, lalu unggah kembali.</p><button type="button" class="btn s o" data-ckb="format">Unduh format CSV</button></div></div>${ada?'</details>':''}${W.info?`<p class="note${W.warn?' w':' i'}" style="margin:12px 0 0">${esc(W.info)}</p>`:''}</div>`:'<p class="note i">Peran Anda hanya bisa melihat pemetaan ini.</p>')+
  (W.L.length?`<div id="ckRingkas" style="margin-top:16px">${ringkas()}</div>
- <div class="card" style="margin-top:16px"><h3>2. Pasangkan ke COA Coretax <span class="m">${W.L.length} akun klien${W.file?' · '+esc(W.file):''}</span></h3>${tabs('ckf',SAR)}
+ <div class="card" style="margin-top:16px"><h3>Daftar akun klien <span class="m">${W.L.length} akun klien${W.file?' · '+esc(W.file):''}</span></h3>${tabs('ckf',SAR)}
   <datalist id="ckAkun">${pilihan().map(([,l])=>`<option value="${esc(l)}">`).join('')}</datalist>
   <div id="ckTabel">${L.length?tbl(['Akun klien','COA Coretax','Status',''],L.map(([r,i])=>baris(r,i)),'stack'):'<p class="hint">Tidak ada akun di kelompok ini.</p>'}</div>
   <div class="acts" id="ckAksi" style="margin-top:12px;justify-content:flex-start">${tombol()}</div>
-  <p class="hint">Beberapa akun klien boleh masuk ke satu akun Coretax; saldonya bergabung di buku besar. Kalau rinciannya perlu terpisah, tambahkan akunnya di <a href="#coa">COA sendiri</a>, lalu pilih di sini. Saat disimpan, nama rekening kas dan bank mengikuti nama dari klien. Pemetaan yang disimpan langsung dipakai saat <a href="#upload-gl">buku besar atau neraca saldo klien</a> diunggah.</p>
-  ${boleh()&&Object.keys(KL()).length?'<button type="button" class="btn s o" data-ckb="hapus">Hapus daftar COA klien</button>':''}</div>`:'<div class="card" style="margin-top:16px"><p class="hint" style="margin:0">Belum ada COA klien. Sesudah file diunggah, daftar akunnya muncul di sini beserta saran pasangannya.</p></div>')};
-if(!ALL.some(a=>a.k==='coa-klien'))ALL.push({k:'coa-klien',l:'Upload COA klien',ic:'up',g:'Pengaturan › Akun (COA)'});
+  <p class="hint">Beberapa akun klien boleh masuk ke satu akun Coretax; saldonya bergabung di buku besar. Kalau rinciannya perlu terpisah, tambahkan akunnya lewat Pengaturan lanjutan di bawah, lalu pilih di sini. Saat disimpan, nama rekening kas dan bank mengikuti nama dari klien. Pemetaan yang disimpan langsung dipakai saat <a href="#upload-gl">buku besar atau neraca saldo klien</a> diunggah.</p>
+  ${boleh()&&Object.keys(KL()).length?'<button type="button" class="btn s o" data-ckb="hapus">Hapus daftar COA klien</button>':''}</div>`:'<div class="card" style="margin-top:16px"><p class="hint" style="margin:0">Belum ada COA klien. Sesudah file diunggah, daftar akunnya muncul di sini beserta saran pasangannya. Kalau perusahaan ini tidak punya daftar akun sendiri, langsung saja mencatat: aplikasi memakai akun bawaannya.</p></div>')+lanjutan()};
+if(!ALL.some(a=>a.k==='coa-klien'))ALL.push({k:'coa-klien',l:'COA Klien',ic:'up',g:'Pengaturan › Akun (COA)'});
 
 /* hanya baris yang diubah digambar ulang, supaya kursor tidak hilang di daftar panjang */
 const segar=i=>{const W=kerja(),t=V.querySelector(`[data-ckr="${i}"]`);if(t)t.outerHTML=baris(W.L[i],i);
@@ -54,7 +57,7 @@ const digit=s=>(String(s).match(/\d[\d\-.\s]{4,}\d/)||[''])[0].replace(/\D/g,'')
 function saranBank(nama,pakai){const K=window.__rek,B=K.BANKS().filter(a=>!pakai.has(a)),n=nama.trim().toLowerCase(),d=digit(nama);
  const sama=B.find(a=>COA[a][0].trim().toLowerCase()===n||(d.length>=6&&digit(COA[a][0])===d));if(sama)return [sama,false,'Rekening yang sama sudah ada'];
  const bca=B.find(a=>/\bbca\b/.test(n)&&COA[a][0]==='Bank BCA');if(bca)return [bca,false,'Rekening bank tersendiri'];
- const b=B.find(a=>K.baku(a)&&!K.dipakai(a));return b?[b,false,'Rekening bank tersendiri']:['',false,'Akun bank yang tersedia sudah habis. Tambahkan lewat COA sendiri']}
+ const b=B.find(a=>K.baku(a)&&!K.dipakai(a));return b?[b,false,'Rekening bank tersendiri']:['',false,'Akun bank yang tersedia sudah habis. Tambahkan lewat Pengaturan lanjutan']}
 function sarankan(r,pakai){if(CoaKlien.rekeningBank(r.kode,r.nama)){const [a,cek,why]=saranBank(r.nama,pakai);if(a)pakai.add(a);return {a,cek,why}}
  const id=CoaKlien.indonesia(r.nama),s=window.__glPetak.saran(r.kode,id,true),ok=s.c>=60&&!!COA[s.a]&&!/^1101-(0[2-9]|[1-9]\d)$/.test(s.a);
  if(!ok)return {a:'',cek:false,why:s.a&&COA[s.a]?'Saran lemah: '+teksA(s.a):'Tidak ada saran'};

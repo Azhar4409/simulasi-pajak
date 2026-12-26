@@ -408,7 +408,7 @@ function load(){const o=baca(KEY);if(!o)return null;const r=regBaca();
  try{const d=r.daftar.find(p=>p.id===o.pid);if(r.aktif!==o.pid||!d){r.aktif=o.pid;if(!d)r.daftar.push({id:o.pid,nama:o.setup.nama,user:o.user||'',kons:o.kons||''});LS.set(KEY,JSON.stringify(o));regTulis(r);LS.del(slotK(o.pid))}}catch(e){}
  return o}
 /* mengganti isi S: akun buatan sendiri, nama rekening dan pemetaan milik data sebelumnya tidak boleh terbawa */
-function tukar(s){const X=(S&&S.ext)||{},MP=window.MAPAPP_COA;if(MP)Object.keys(X.map||{}).forEach(k=>delete MP[k]);if(MP&&!MP['5001-05'])MP['5001-05']='5001-01';if(MP&&!MP['1523-03'])MP['1523-03']='1523-02';if(MP&&!MP['1423-07'])MP['1423-07']='1499-01';if(MP&&!MP['1423-08'])MP['1423-08']='1499-01';
+function tukar(s){const X=(S&&S.ext)||{},MP=window.MAPAPP_COA;if(MP)Object.keys(X.map||{}).forEach(k=>delete MP[k]);if(MP&&!MP['5001-05'])MP['5001-05']='5001-01';if(MP&&!MP['1523-03'])MP['1523-03']='1523-02';if(MP&&!MP['1423-07'])MP['1423-07']='1499-01';if(MP&&!MP['1423-08'])MP['1423-08']='1499-01';if(MP&&!MP['2191-09'])MP['2191-09']='2191-01';
  Object.keys(COA).forEach(k=>delete COA[k]);COA_J=null;S=TahunBuku.sajikan(migrasiCoa(s),Y,tutupTahun);rebuild();if(CoreLS.cekTahun)CoreLS.cekTahun();if(window.__segarAkun)window.__segarAkun()}
 function setState(s){const id=S&&S.pid,u=S&&S.user,k=S&&S.kons;tukar(s);S.pid=id||'contoh';S.user=u||'';S.kons=k||'';save()}
 const PRS={NCTH,
