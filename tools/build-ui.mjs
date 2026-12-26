@@ -181,7 +181,6 @@ const due20=m=>D(m+1,20)`],
   ['kode objek bukti potong 2', "const k=(KOP[x.kat.slice(0,4)]||KOP._)[0];", "const k=window.__kopBupot&&window.__kopBupot(x)||(KOP[x.kat.slice(0,4)]||KOP._)[0];"],
   ['kotak unggah SPT yang tidak berfungsi', '\n <div class="drop" style="margin-top:12px"><b>Unggah file SPT / BPE / bupot (PDF, XML, Excel)</b><br><small>Contoh tampilan: pembacaan file belum aktif di simulasi.</small></div></form>', '</form>'],
   ['nomor BPE wajib', 'placeholder="dari bukti penerimaan elektronik"></label>', 'placeholder="wajib, dari bukti penerimaan elektronik" required></label>'],
-  ['tahun 44: hanya persediaan yang ada barangnya yang ditutup ke HPP', "if(!fifo){const pa=SA['1401-01']||0;", "if(!fifo){const paB=R(BRG.reduce((s,b)=>s+(+b.awal||0)*(b.hbA??b.hb),0)),pa=TahunBuku.turunan(S)&&Math.abs(paB-(SA['1401-01']||0))>=1?paB:SA['1401-01']||0;"],
   /* ----- buku vs Coretax (web/cocok-coretax.js) ----- */
   ['cocok 1: faktur masukan dari semua jurnal', "const fmDocs=()=>docs.filter(x=>(x.jenis==='Pembelian'||x.jenis==='Biaya')&&(+x.ppn||0)>0&&inY(x));", "const fmDocs=()=>window.__dokPajak('ppnM').filter(x=>x.ppn>0);"],
   ['cocok 2: bukti potong pelanggan dari semua jurnal', "const bpDocs=()=>docs.filter(x=>x.jenis==='Terima'&&(+x.pphPel||0)>0&&inY(x));", "const bpDocs=()=>window.__dokPajak('hak').filter(x=>x.pphPel>0);"],
@@ -338,7 +337,7 @@ function kreditPph(cut){const D0=docs.filter(x=>x.tgl<=cut&&!(x.J||[]).some(j=>/
 }
 /* koleksi aturan pajak tetap satu sumber: pajak.js */
 const rules = between(fs.readFileSync(path.join(ROOT, 'pajak.js'), 'utf8'), 'const ATURAN = [', '\n];').text;
-const addon = ['addon.js', 'addon-pajak.js', 'addon-bupot.js', 'addon-spt.js', 'addon-cocok.js', 'addon-sp2dk.js', 'addon-fiskal.js', 'addon-badan.js', 'addon-coa.js', 'addon-bukuklien.js', 'addon-jenis.js'].map(name => fs.readFileSync(path.join(ROOT, 'tools', name), 'utf8')).join('\n');
+const addon = ['addon.js', 'addon-pajak.js', 'addon-bupot.js', 'addon-spt.js', 'addon-cocok.js', 'addon-sp2dk.js', 'addon-fiskal.js', 'addon-badan.js', 'addon-coa.js', 'addon-bukuklien.js', 'addon-jenis.js', 'addon-bahan.js'].map(name => fs.readFileSync(path.join(ROOT, 'tools', name), 'utf8')).join('\n');
 /* tahun yang ditulis di teks layar mengikuti tahun buku yang dibuka */
 app = yearText(app, [app.indexOf('function genSeed()'), app.indexOf('/* ====== pajak per masa dari buku')]);
 app = app.replace('/*ADDON*/', () => `window.ATURAN_PAJAK=[${rules}\n];\n${addon}`);

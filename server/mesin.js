@@ -213,7 +213,7 @@ function jurnalDocLama(x,fifo){const L=[];const npkp=!!(S&&S.setup&&S.setup.pkp=
  else if(x.jenis==='Bayar'){const s=+x.selisih||0;L.push(['2102-01',x.total,0]);if(s>0)L.push(['5421-01',s,0]);if(s<0)L.push(['4501-01',0,-s]);L.push([rekAk(x.rek),0,x.total+s])}
  else if(x.retur){const r=x.retur;const lw=r.sel==='potong'?(r.arah==='J'?'1122-01':'2102-01'):rekAk(r.sel);
   if(r.arah==='J'){L.push(['4011-01',r.dpp,0]);if(r.ppn)L.push(['2191-01',r.ppn,0]);L.push([lw,0,r.dpp+r.ppn]);if(fifo&&x.hpp)L.push(['1401-01',x.hpp,0],['5001-05',0,x.hpp])}
-  else{L.push([lw,r.dpp+r.ppn,0]);L.push([fifo?'1401-01':'5001-03',0,r.dpp+(npkp?r.ppn:0)]);if(r.ppn&&!npkp)L.push(['1423-01',0,r.ppn])}}
+  else{L.push([lw,r.dpp+r.ppn,0]);L.push([akRetur(r,fifo),0,r.dpp+(npkp?r.ppn:0)]);if(r.ppn&&!npkp)L.push(['1423-01',0,r.ppn])}}
  else if(x.jualAset){const j=x.jualAset;const inf=asetJual(j.key,x.tgl);if(inf){const h=+j.harga||0,p=+j.ppn||0;const lr=R(h-inf.nb);
   if(h+p)L.push([rekAk(j.rek||'Bank'),h+p,0]);if(inf.ak)L.push([susutAk(inf.a.ak)[1],inf.ak,0]);if(lr<0)L.push(['5405-01',-lr,0]);L.push([inf.a.ak,0,inf.a.h]);if(p)L.push(['2191-01',0,p]);if(lr>0)L.push(['4503-01',0,lr])}}
  else{(x.jl||[]).forEach((j,i)=>L.push([window.__uniAk?window.__uniAk(x,i,j[0],fifo):j[0],+j[1]||0,+j[2]||0]));if(fifo&&x.mv&&x.hpp)L.push(['5001-05',x.hpp,0],['1401-01',0,x.hpp])}
@@ -242,6 +242,25 @@ function uniMesin(u){const npkp=!!(S&&S.setup&&S.setup.pkp===false);const nmA=a=
 /* dokumen form (sudah dihitung calc) -> dokumen jurnal universal (nilai Rp & pajak dari calc) */
 /* akun pembelian: metode perpetual selalu ke persediaan; selain itu mengikuti jenis transaksi yang tersimpan di dokumennya (jt, kat) */
 function akBeli(x,fifo){return fifo?'1401-01':x&&x.jt&&x.kat&&COA[x.kat]?x.kat:'5001-01'}
+/* golongan barang (barang.gol) untuk usaha manufaktur: tiap golongan punya akun persediaan dan akun pembelian sendiri.
+   Tanpa golongan = barang dagangan. Metode perpetual belum memisahkan golongan. */
+const GOL_BRG={baku:['1402-01','5022-01','Bahan baku'],penolong:['1402-02','5022-03','Bahan penolong'],kemasan:['1402-03','5022-04','Bahan kemasan']};
+const AK_BAHAN=['1402-01','1402-02','1402-03'];
+const akBarang=b=>{const g=b&&GOL_BRG[b.gol];return g&&!/^(FIFO|Average)$/.test(S.setup.metode)?g[0]:'1401-01'};
+const isBahan=n=>akBarang(BRG.find(b=>b.n===n))!=='1401-01';
+const nilaiPers=(L,hb)=>{const o={};L.forEach(b=>{const a=akBarang(b);o[a]=(o[a]||0)+(+b.awal||0)*(+hb(b)||0)});return o};
+const PERS_LAMA={};
+/* saldo awal yang masih menumpuk di 1401-01 dipindah ke akun bahan sesuai golongan barangnya; totalnya sama */
+function saBahan(sa){const N=nilaiPers(BRG,b=>b.hbA??b.hb);let o=sa;AK_BAHAN.forEach(a=>{const v=R(N[a]||0),ada=o['1401-01']||0;if(v>0&&!o[a]&&ada>=v-1){o={...o,[a]:Math.min(v,ada),'1401-01':ada-Math.min(v,ada)}}});return o}
+/* penutupan persediaan (periodik) per golongan: awal ke HPP, akhir ke neraca */
+function tutupStok(cut,op,items,add){const sa=saBahan(SA),vjp='JP 9'+cut.slice(5,7)+'/'+cut.slice(8)+'/'+cut.slice(5,7)+'/'+Y;
+ return ['1401-01',...AK_BAHAN].filter(a=>a==='1401-01'||BRG.some(b=>akBarang(b)===a)).map(a=>{const bhn=a!=='1401-01',B=new Set(BRG.filter(b=>akBarang(b)===a).map(b=>b.n)),I=items.filter(i=>B.has(i.n));
+  const paB=R(nilaiPers(BRG,b=>b.hbA??b.hb)[a]||0),pa=TahunBuku.turunan(S)&&Math.abs(paB-(sa[a]||0))>=1?paB:sa[a]||0,akhir=I.reduce((s,i)=>s+i.nilai,0),nm=bhn?' '+Object.values(GOL_BRG).find(g=>g[0]===a)[2].toLowerCase():'';
+  if(pa)add(cut,vjp,'Tutup persediaan awal'+nm+' (periodik)','JP',[{a:bhn?'5021-01':'5008-01',d:pa,k:0},{a,d:0,k:pa}]);
+  if(akhir)add(cut,vjp,'Persediaan akhir'+nm+(op?' (stok opname '+fd(op.tgl)+' × harga rata-rata)':' (saldo buku × harga rata-rata)'),'JP',[{a,d:akhir,k:0},{a:bhn?'5032-01':'5009-01',d:0,k:akhir}]);
+  return {a,awal:pa,beli:I.reduce((s,i)=>s+(i.vb||0),0),akhir}})}
+/* retur mengikuti akun pembelian nota asalnya */
+const akRetur=(r,fifo)=>fifo?'1401-01':/^5022/.test(akBeli(((S&&S.docs)||[]).find(d=>d.id===r.refId)))?'5029-01':'5001-03';
 const akPotBeli=x=>/^5022/.test(akBeli(x))?'5022-07':'5001-04';
 function uniDari(x,fifo){const J=x.jenis;
  const lawan=J==='Biaya'?(x.cara==='Kredit'?'2102-01':rekDoc(x)):x.cara==='Kas'||x.cara==='Bank'?rekDoc(x):J==='Penjualan'?'1122-01':'2102-01';
@@ -300,7 +319,7 @@ function saSusut(sa){let sisa=-(sa['1530-01']||0);if(sisa<=0||Object.keys(sa).so
 
 function engine(cut){
  const J=[];const add=(tgl,vch,ket,src,L)=>L.forEach(l=>J.push({tgl,vch,ket,src,a:l.a,d:l.d,k:l.k}));
- add(Y+'-01-01','SA','Saldo awal',null,Object.entries(saSusut(SA)).filter(([a,v])=>v).map(([a,v])=>({a,d:v>0?v:0,k:v<0?-v:0})));
+ add(Y+'-01-01','SA','Saldo awal',null,Object.entries(saSusut(saBahan(SA))).filter(([a,v])=>v).map(([a,v])=>({a,d:v>0?v:0,k:v<0?-v:0})));
  const ds=docs.filter(x=>x.tgl<=cut);
  ds.forEach(x=>add(x.tgl,x.vch,x.jenis==='Lain'?x.ket:x.jenis+' · '+x.mitra+(x.ket?' · '+x.ket:''),x,x.J));
  susut(cut).forEach((s,i)=>add(s.tgl,'JP '+String(i+1).padStart(3,'0')+'/'+s.tgl.slice(8)+'/'+s.tgl.slice(5,7)+'/'+Y,'Penyusutan aset tetap '+BLNL[s.m-1],'JP',s.L));
@@ -314,17 +333,15 @@ function engine(cut){
  if(fifo){const F=fifoRun(ds,cut);items=BRG.map(b=>{const o=q[b.n];const L=F.lay[b.n]||[];const qty=L.reduce((a,t)=>a+t.q,0),nilai=R(L.reduce((a,t)=>a+t.q*t.c,0));return {n:b.n,sat:b.sat,awal:o.awal,beli:o.beli,jual:o.jual,qty:o.awal+o.beli-o.jual,avg:qty?nilai/qty:b.hb,nilai,fisik:null}})}
  else items=BRG.map(b=>{const o=q[b.n];let qty=o.awal+o.beli-o.jual;const avg=(o.awal+o.beli)?(o.awal*(b.hbA??b.hb)+o.vb)/(o.awal+o.beli):b.hb;let fisik=null;
   if(op&&op.qty[b.n]!=null&&op.qty[b.n]!==''){const after=ds.filter(x=>x.tgl>op.tgl);const bi=after.filter(x=>x.jenis==='Pembelian').reduce((a,x)=>a+x.lines.filter(l=>l.brg===b.n).reduce((s,l)=>s+ +l.qty,0),0),ju=after.filter(x=>x.jenis==='Penjualan').reduce((a,x)=>a+x.lines.filter(l=>l.brg===b.n).reduce((s,l)=>s+ +l.qty,0),0);fisik=+op.qty[b.n];qty=fisik+bi-ju}
-  return {n:b.n,sat:b.sat,awal:o.awal,beli:o.beli,jual:o.jual,qty,buku:o.awal+o.beli-o.jual,avg,nilai:R(qty*avg),fisik}});
+  return {n:b.n,sat:b.sat,awal:o.awal,beli:o.beli,jual:o.jual,vb:o.vb,qty,buku:o.awal+o.beli-o.jual,avg,nilai:R(qty*avg),fisik}});
  const akhir=items.reduce((a,i)=>a+i.nilai,0);
- if(!fifo){const paB=R(BRG.reduce((s,b)=>s+(+b.awal||0)*(b.hbA??b.hb),0)),pa=TahunBuku.turunan(S)&&Math.abs(paB-(SA['1401-01']||0))>=1?paB:SA['1401-01']||0;const vjp='JP 9'+cut.slice(5,7)+'/'+cut.slice(8)+'/'+cut.slice(5,7)+'/'+Y;
-  if(pa)add(cut,vjp,'Tutup persediaan awal (periodik)','JP',[{a:'5008-01',d:pa,k:0},{a:'1401-01',d:0,k:pa}]);
-  if(akhir)add(cut,vjp,op?'Persediaan akhir (stok opname '+fd(op.tgl)+' × harga rata-rata)':'Persediaan akhir (saldo buku × harga rata-rata)','JP',[{a:'1401-01',d:akhir,k:0},{a:'5009-01',d:0,k:akhir}])}
+ const gol=fifo?[]:tutupStok(cut,op,items,add);
  const bal=new Proxy({},Z0);J.forEach(j=>{bal[j.a]=(bal[j.a]||0)+j.d-j.k});
  const g=pre=>Object.keys(bal).filter(a=>a.startsWith(pre)).reduce((s,a)=>s+bal[a],0);
  const pj=-g('40');const hpp=g('50');const beban=g('53');const lain=-g('4')-g('5')-(pj-hpp-beban);
  const L={pj,hpp,kotor:pj-hpp,beban,usaha:pj-hpp-beban,lain,laba:pj-hpp-beban+lain};
  const aset=g('1'),liab=-g('2'),ekuitas=-g('3')+L.laba;
- return {J,bal,g,L,items,akhir,aset,liab,ekuitas,cut,ds,fifo,op};
+ return {J,bal,g,L,items,gol,akhir,aset,liab,ekuitas,cut,ds,fifo,op};
 }
 const cutOf=m=>m>=mon(POS)?POS:D(m,lastDay(m));
 const setoranDes=()=>{const L=S.docs.filter(x=>x.tgl&&x.tgl.slice(0,4)===String(Y+1)&&x.tgl<=HARI);
@@ -355,7 +372,7 @@ const masaPertama=()=>{const L=S.docs.filter(d=>d.tgl&&d.tgl<=POS);return !L.len
 
 function rebuild(){
  setCoaJenis(S.setup.jenisUsaha,usedCodes(S));
- fill(MITRA,S.mitra);fill(BRG,S.barang);fillObj(SA,S.sa);
+ fill(MITRA,S.mitra);fill(BRG,S.barang);fillObj(SA,S.sa);fillObj(PERS_LAMA,nilaiPers(BRG,b=>b.hb));
  const ds=clone(S.docs).filter(x=>x.tgl&&x.tgl.slice(0,4)===String(Y)&&x.tgl<=POS).map(calc);
  /* pemindahbukuan PPN masukan ke utang PPN di akhir tiap masa (otomatis) */
  const T0=taxOf(ds);let aid=1e6;
@@ -395,7 +412,7 @@ function rebuild(){
 const KODE_LAMA={"1501-01": "1529-02", "1501-02": "1529-01", "1509-01": "1530-01", "3201-01": "3200-01", "4101-01": "4511-01", "4101-02": "4599-02", "5330-01": "5314-01", "5399-01": "5409-01", "1102-01": "1422-01", "2201-01": "2301-01", "3103-01": "3298-01"};
 function migrasiCoa(o){if(!o||o.coaV>=2)return o;const re=new RegExp('"('+Object.keys(KODE_LAMA).join('|')+')(?=["|])','g');const t=JSON.stringify(o).replace(re,(m,k)=>'"'+KODE_LAMA[k]);const n=JSON.parse(t);n.coaV=2;
  (n.log=n.log||[]).unshift({t:new Date().toISOString().slice(0,16).replace('T',' '),u:'Sistem',a:'Memindahkan kode akun ke COA induk',d:Object.entries(KODE_LAMA).map(([a,b])=>a+'→'+b).join(', ')});return n}
-const usedCodes=s=>{const u=new Set(Object.keys(s.sa||{}));[...(s.docs||[]),...(s.drafts||[])].forEach(x=>{if(x.kat)u.add(x.kat);(x.jl||[]).forEach(j=>u.add(j[0]));if(x.aset)u.add(x.aset.ak)});(s.aset||[]).forEach(a=>u.add(a.ak));return [...u]};
+const usedCodes=s=>{const u=new Set(Object.keys(s.sa||{}));[...(s.docs||[]),...(s.drafts||[])].forEach(x=>{if(x.kat)u.add(x.kat);(x.jl||[]).forEach(j=>u.add(j[0]));if(x.aset)u.add(x.aset.ak)});(s.barang||[]).forEach(b=>{const g=GOL_BRG[b.gol];if(g)[g[0],g[1],'5021-01','5022-07','5029-01','5032-01'].forEach(a=>u.add(a))});(s.aset||[]).forEach(a=>u.add(a.ak));return [...u]};
 /* ====== PENYIMPANAN PER PERUSAHAAN ======
    KEY            = data perusahaan yang sedang aktif (kunci lama, jadi data lama langsung terbaca)
    KEY__<id>      = data perusahaan lain
@@ -521,11 +538,12 @@ const SIM={Y,POS,HARI,segarTahun,masaPertama,POSD,BLN,BLNL,D,lastDay,R,rp,rps,pc
 window.SIM=SIM;
 const SS=()=>S;
 const isBrg=n=>!!n&&BRG.some(b=>b.n===n);
-window.__uniAk=(x,i,a,fifo)=>{const m=x.jlm&&x.jlm[i];if(!m||m.auto||!isBrg(m.brg))return a;if(fifo&&a==='5001-01'&&m.dk==='D')return '1401-01';if(!fifo&&/^1401/.test(a))return '5001-01';return a};
+window.__uniAk=(x,i,a,fifo)=>{const m=x.jlm&&x.jlm[i];if(!m||m.auto||!isBrg(m.brg))return a;if(fifo&&a==='5001-01'&&m.dk==='D')return '1401-01';if(!fifo&&/^1401/.test(a))return '5001-01';if(!fifo&&isBahan(m.brg)){const g=Object.values(GOL_BRG).find(z=>z[0]===a);if(g)return g[1]}return a};
+const akStok=(a,n)=>/^1401/.test(a)||a==='5001-01'||/^(1402-0[123]|5022-0[12348])/.test(a)&&isBahan(n);
 const mvOf=x=>{if(x.sub!=='Jurnal universal'||!x.jlm)return null;const mv=[];(x.jl||[]).forEach((j,i)=>{const m=x.jlm[i];if(!m||m.auto||!isBrg(m.brg)||!(+m.qty>0))return;const a=j[0];
-  if((+j[1]||0)>0&&(/^1401/.test(a)||a==='5001-01'))mv.push({brg:m.brg,qty:+m.qty,v:+j[1],dir:'in'});
+  if((+j[1]||0)>0&&akStok(a,m.brg))mv.push({brg:m.brg,qty:+m.qty,v:+j[1],dir:'in'});
   else if((+j[2]||0)>0&&/^40/.test(a))mv.push({brg:m.brg,qty:+m.qty,v:0,dir:'out',sale:true});
-  else if((+j[2]||0)>0&&(/^1401/.test(a)||a==='5001-01'))mv.push({brg:m.brg,qty:+m.qty,v:+j[2],dir:'out'})});return mv.length?mv:null};
+  else if((+j[2]||0)>0&&akStok(a,m.brg))mv.push({brg:m.brg,qty:+m.qty,v:+j[2],dir:'out'})});return mv.length?mv:null};
 const KA=()=>{const S=SS();return S.kursAkhir||(S.kursAkhir={})};
 window.__calcFx=(x,_calc)=>{if(!(x&&x.lines&&x.cur&&x.cur!=='IDR'&&(x.jenis==='Penjualan'||x.jenis==='Pembelian'))){const r=_calc(x);if(r&&r.sub==='Jurnal universal')r.mv=mvOf(r);return r}
  const k=+x.kurs||0,kp=+x.kursP||k;_calc(x);x.dppV=x.dpp;x.ppnV=x.ppn;x.potV=x.pot||0;x.totalV=x.total;

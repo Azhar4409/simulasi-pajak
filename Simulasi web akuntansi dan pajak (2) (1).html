@@ -419,7 +419,7 @@ function jurnalDocLama(x,fifo){const L=[];const npkp=!!(S&&S.setup&&S.setup.pkp=
  else if(x.jenis==='Bayar'){const s=+x.selisih||0;L.push(['2102-01',x.total,0]);if(s>0)L.push(['5421-01',s,0]);if(s<0)L.push(['4501-01',0,-s]);L.push([rekAk(x.rek),0,x.total+s])}
  else if(x.retur){const r=x.retur;const lw=r.sel==='potong'?(r.arah==='J'?'1122-01':'2102-01'):rekAk(r.sel);
   if(r.arah==='J'){L.push(['4011-01',r.dpp,0]);if(r.ppn)L.push(['2191-01',r.ppn,0]);L.push([lw,0,r.dpp+r.ppn]);if(fifo&&x.hpp)L.push(['1401-01',x.hpp,0],['5001-05',0,x.hpp])}
-  else{L.push([lw,r.dpp+r.ppn,0]);L.push([fifo?'1401-01':'5001-03',0,r.dpp+(npkp?r.ppn:0)]);if(r.ppn&&!npkp)L.push(['1423-01',0,r.ppn])}}
+  else{L.push([lw,r.dpp+r.ppn,0]);L.push([akRetur(r,fifo),0,r.dpp+(npkp?r.ppn:0)]);if(r.ppn&&!npkp)L.push(['1423-01',0,r.ppn])}}
  else if(x.jualAset){const j=x.jualAset;const inf=asetJual(j.key,x.tgl);if(inf){const h=+j.harga||0,p=+j.ppn||0;const lr=R(h-inf.nb);
   if(h+p)L.push([rekAk(j.rek||'Bank'),h+p,0]);if(inf.ak)L.push([susutAk(inf.a.ak)[1],inf.ak,0]);if(lr<0)L.push(['5405-01',-lr,0]);L.push([inf.a.ak,0,inf.a.h]);if(p)L.push(['2191-01',0,p]);if(lr>0)L.push(['4503-01',0,lr])}}
  else{(x.jl||[]).forEach((j,i)=>L.push([window.__uniAk?window.__uniAk(x,i,j[0],fifo):j[0],+j[1]||0,+j[2]||0]));if(fifo&&x.mv&&x.hpp)L.push(['5001-05',x.hpp,0],['1401-01',0,x.hpp])}
@@ -448,6 +448,25 @@ function uniMesin(u){const npkp=!!(S&&S.setup&&S.setup.pkp===false);const nmA=a=
 /* dokumen form (sudah dihitung calc) -> dokumen jurnal universal (nilai Rp & pajak dari calc) */
 /* akun pembelian: metode perpetual selalu ke persediaan; selain itu mengikuti jenis transaksi yang tersimpan di dokumennya (jt, kat) */
 function akBeli(x,fifo){return fifo?'1401-01':x&&x.jt&&x.kat&&COA[x.kat]?x.kat:'5001-01'}
+/* golongan barang (barang.gol) untuk usaha manufaktur: tiap golongan punya akun persediaan dan akun pembelian sendiri.
+   Tanpa golongan = barang dagangan. Metode perpetual belum memisahkan golongan. */
+const GOL_BRG={baku:['1402-01','5022-01','Bahan baku'],penolong:['1402-02','5022-03','Bahan penolong'],kemasan:['1402-03','5022-04','Bahan kemasan']};
+const AK_BAHAN=['1402-01','1402-02','1402-03'];
+const akBarang=b=>{const g=b&&GOL_BRG[b.gol];return g&&!/^(FIFO|Average)$/.test(S.setup.metode)?g[0]:'1401-01'};
+const isBahan=n=>akBarang(BRG.find(b=>b.n===n))!=='1401-01';
+const nilaiPers=(L,hb)=>{const o={};L.forEach(b=>{const a=akBarang(b);o[a]=(o[a]||0)+(+b.awal||0)*(+hb(b)||0)});return o};
+const PERS_LAMA={};
+/* saldo awal yang masih menumpuk di 1401-01 dipindah ke akun bahan sesuai golongan barangnya; totalnya sama */
+function saBahan(sa){const N=nilaiPers(BRG,b=>b.hbA??b.hb);let o=sa;AK_BAHAN.forEach(a=>{const v=R(N[a]||0),ada=o['1401-01']||0;if(v>0&&!o[a]&&ada>=v-1){o={...o,[a]:Math.min(v,ada),'1401-01':ada-Math.min(v,ada)}}});return o}
+/* penutupan persediaan (periodik) per golongan: awal ke HPP, akhir ke neraca */
+function tutupStok(cut,op,items,add){const sa=saBahan(SA),vjp='JP 9'+cut.slice(5,7)+'/'+cut.slice(8)+'/'+cut.slice(5,7)+'/'+Y;
+ return ['1401-01',...AK_BAHAN].filter(a=>a==='1401-01'||BRG.some(b=>akBarang(b)===a)).map(a=>{const bhn=a!=='1401-01',B=new Set(BRG.filter(b=>akBarang(b)===a).map(b=>b.n)),I=items.filter(i=>B.has(i.n));
+  const paB=R(nilaiPers(BRG,b=>b.hbA??b.hb)[a]||0),pa=TahunBuku.turunan(S)&&Math.abs(paB-(sa[a]||0))>=1?paB:sa[a]||0,akhir=I.reduce((s,i)=>s+i.nilai,0),nm=bhn?' '+Object.values(GOL_BRG).find(g=>g[0]===a)[2].toLowerCase():'';
+  if(pa)add(cut,vjp,'Tutup persediaan awal'+nm+' (periodik)','JP',[{a:bhn?'5021-01':'5008-01',d:pa,k:0},{a,d:0,k:pa}]);
+  if(akhir)add(cut,vjp,'Persediaan akhir'+nm+(op?' (stok opname '+fd(op.tgl)+' × harga rata-rata)':' (saldo buku × harga rata-rata)'),'JP',[{a,d:akhir,k:0},{a:bhn?'5032-01':'5009-01',d:0,k:akhir}]);
+  return {a,awal:pa,beli:I.reduce((s,i)=>s+(i.vb||0),0),akhir}})}
+/* retur mengikuti akun pembelian nota asalnya */
+const akRetur=(r,fifo)=>fifo?'1401-01':/^5022/.test(akBeli(((S&&S.docs)||[]).find(d=>d.id===r.refId)))?'5029-01':'5001-03';
 const akPotBeli=x=>/^5022/.test(akBeli(x))?'5022-07':'5001-04';
 function uniDari(x,fifo){const J=x.jenis;
  const lawan=J==='Biaya'?(x.cara==='Kredit'?'2102-01':rekDoc(x)):x.cara==='Kas'||x.cara==='Bank'?rekDoc(x):J==='Penjualan'?'1122-01':'2102-01';
@@ -506,7 +525,7 @@ function saSusut(sa){let sisa=-(sa['1530-01']||0);if(sisa<=0||Object.keys(sa).so
 
 function engine(cut){
  const J=[];const add=(tgl,vch,ket,src,L)=>L.forEach(l=>J.push({tgl,vch,ket,src,a:l.a,d:l.d,k:l.k}));
- add(Y+'-01-01','SA','Saldo awal',null,Object.entries(saSusut(SA)).filter(([a,v])=>v).map(([a,v])=>({a,d:v>0?v:0,k:v<0?-v:0})));
+ add(Y+'-01-01','SA','Saldo awal',null,Object.entries(saSusut(saBahan(SA))).filter(([a,v])=>v).map(([a,v])=>({a,d:v>0?v:0,k:v<0?-v:0})));
  const ds=docs.filter(x=>x.tgl<=cut);
  ds.forEach(x=>add(x.tgl,x.vch,x.jenis==='Lain'?x.ket:x.jenis+' · '+x.mitra+(x.ket?' · '+x.ket:''),x,x.J));
  susut(cut).forEach((s,i)=>add(s.tgl,'JP '+String(i+1).padStart(3,'0')+'/'+s.tgl.slice(8)+'/'+s.tgl.slice(5,7)+'/'+Y,'Penyusutan aset tetap '+BLNL[s.m-1],'JP',s.L));
@@ -520,17 +539,15 @@ function engine(cut){
  if(fifo){const F=fifoRun(ds,cut);items=BRG.map(b=>{const o=q[b.n];const L=F.lay[b.n]||[];const qty=L.reduce((a,t)=>a+t.q,0),nilai=R(L.reduce((a,t)=>a+t.q*t.c,0));return {n:b.n,sat:b.sat,awal:o.awal,beli:o.beli,jual:o.jual,qty:o.awal+o.beli-o.jual,avg:qty?nilai/qty:b.hb,nilai,fisik:null}})}
  else items=BRG.map(b=>{const o=q[b.n];let qty=o.awal+o.beli-o.jual;const avg=(o.awal+o.beli)?(o.awal*b.hb+o.vb)/(o.awal+o.beli):b.hb;let fisik=null;
   if(op&&op.qty[b.n]!=null&&op.qty[b.n]!==''){const after=ds.filter(x=>x.tgl>op.tgl);const bi=after.filter(x=>x.jenis==='Pembelian').reduce((a,x)=>a+x.lines.filter(l=>l.brg===b.n).reduce((s,l)=>s+ +l.qty,0),0),ju=after.filter(x=>x.jenis==='Penjualan').reduce((a,x)=>a+x.lines.filter(l=>l.brg===b.n).reduce((s,l)=>s+ +l.qty,0),0);fisik=+op.qty[b.n];qty=fisik+bi-ju}
-  return {n:b.n,sat:b.sat,awal:o.awal,beli:o.beli,jual:o.jual,qty,buku:o.awal+o.beli-o.jual,avg,nilai:R(qty*avg),fisik}});
+  return {n:b.n,sat:b.sat,awal:o.awal,beli:o.beli,jual:o.jual,vb:o.vb,qty,buku:o.awal+o.beli-o.jual,avg,nilai:R(qty*avg),fisik}});
  const akhir=items.reduce((a,i)=>a+i.nilai,0);
- if(!fifo){const pa=SA['1401-01']||0;const vjp='JP 9'+cut.slice(5,7)+'/'+cut.slice(8)+'/'+cut.slice(5,7)+'/'+Y;
-  if(pa)add(cut,vjp,'Tutup persediaan awal (periodik)','JP',[{a:'5008-01',d:pa,k:0},{a:'1401-01',d:0,k:pa}]);
-  if(akhir)add(cut,vjp,op?'Persediaan akhir (stok opname '+fd(op.tgl)+' × harga rata-rata)':'Persediaan akhir (saldo buku × harga rata-rata)','JP',[{a:'1401-01',d:akhir,k:0},{a:'5009-01',d:0,k:akhir}])}
+ const gol=fifo?[]:tutupStok(cut,op,items,add);
  const bal=new Proxy({},Z0);J.forEach(j=>{bal[j.a]=(bal[j.a]||0)+j.d-j.k});
  const g=pre=>Object.keys(bal).filter(a=>a.startsWith(pre)).reduce((s,a)=>s+bal[a],0);
  const pj=-g('40');const hpp=g('50');const beban=g('53');const lain=-g('4')-g('5')-(pj-hpp-beban);
  const L={pj,hpp,kotor:pj-hpp,beban,usaha:pj-hpp-beban,lain,laba:pj-hpp-beban+lain};
  const aset=g('1'),liab=-g('2'),ekuitas=-g('3')+L.laba;
- return {J,bal,g,L,items,akhir,aset,liab,ekuitas,cut,ds,fifo,op};
+ return {J,bal,g,L,items,gol,akhir,aset,liab,ekuitas,cut,ds,fifo,op};
 }
 const cutOf=m=>m>=12?POS:D(m,lastDay(m));
 const due20=m=>D(m+1,20),dueEnd=m=>D(m+1,lastDay(m+1));
@@ -540,7 +557,7 @@ const fillObj=(o,src)=>{Object.keys(o).forEach(k=>delete o[k]);Object.assign(o,s
 
 function rebuild(){
  setCoaJenis(S.setup.jenisUsaha,usedCodes(S));
- fill(MITRA,S.mitra);fill(BRG,S.barang);fillObj(SA,S.sa);
+ fill(MITRA,S.mitra);fill(BRG,S.barang);fillObj(SA,S.sa);fillObj(PERS_LAMA,nilaiPers(BRG,b=>b.hb));
  const ds=clone(S.docs).filter(x=>x.tgl&&x.tgl.slice(0,4)===String(Y)&&x.tgl<=POS).map(calc);
  /* pemindahbukuan PPN masukan ke utang PPN di akhir tiap masa (otomatis) */
  const T0=taxOf(ds);let aid=1e6;
@@ -578,7 +595,7 @@ function rebuild(){
 const KODE_LAMA={"1501-01": "1529-02", "1501-02": "1529-01", "1509-01": "1530-01", "3201-01": "3200-01", "4101-01": "4511-01", "4101-02": "4599-02", "5330-01": "5314-01", "5399-01": "5409-01", "1102-01": "1422-01", "2201-01": "2301-01", "3103-01": "3298-01"};
 function migrasiCoa(o){if(!o||o.coaV>=2)return o;const re=new RegExp('"('+Object.keys(KODE_LAMA).join('|')+')(?=["|])','g');const t=JSON.stringify(o).replace(re,(m,k)=>'"'+KODE_LAMA[k]);const n=JSON.parse(t);n.coaV=2;
  (n.log=n.log||[]).unshift({t:new Date().toISOString().slice(0,16).replace('T',' '),u:'Sistem',a:'Memindahkan kode akun ke COA induk',d:Object.entries(KODE_LAMA).map(([a,b])=>a+'→'+b).join(', ')});return n}
-const usedCodes=s=>{const u=new Set(Object.keys(s.sa||{}));[...(s.docs||[]),...(s.drafts||[])].forEach(x=>{if(x.kat)u.add(x.kat);(x.jl||[]).forEach(j=>u.add(j[0]));if(x.aset)u.add(x.aset.ak)});(s.aset||[]).forEach(a=>u.add(a.ak));return [...u]};
+const usedCodes=s=>{const u=new Set(Object.keys(s.sa||{}));[...(s.docs||[]),...(s.drafts||[])].forEach(x=>{if(x.kat)u.add(x.kat);(x.jl||[]).forEach(j=>u.add(j[0]));if(x.aset)u.add(x.aset.ak)});(s.barang||[]).forEach(b=>{const g=GOL_BRG[b.gol];if(g)[g[0],g[1],'5021-01','5022-07','5029-01','5032-01'].forEach(a=>u.add(a))});(s.aset||[]).forEach(a=>u.add(a.ak));return [...u]};
 /* ====== PENYIMPANAN PER PERUSAHAAN ======
    KEY            = data perusahaan yang sedang aktif (kunci lama, jadi data lama langsung terbaca)
    KEY__<id>      = data perusahaan lain
@@ -679,6 +696,8 @@ function badan(cut){const E=engine(cut);const L=E.L;const b=a=>E.bal[a]||0;
 const SIM={Y,POS,POSD,BLN,BLNL,D,lastDay,R,rp,rps,pct,esc,fd,fds,addD,dDiff,mon,COA,an,BRG,MITRA,docs,SA,TX,PPNKB,SETOR,ASET,susut,engine,cutOf,EM,MON,SPT,BUPOT,DRAFT,laporRows,bayarRows,ekual,badan,persAwal:0,KMK,dueEnd,due20,dueSPT,
  ppnRate,ppnPar,ppnHitung,ppnTgl,uniPpnK,kodeDariPar,uniMesin,uniDari,jurnalUni,jurnalDocLama,UNI_CFG,calc,jurnalDoc,asetJual,PPH_AK,PAJAK_AK,PRS,genSeed,emptyState,setState,commit,save,rebuild,logAct,clone,rawLine,get S(){return S}};
 window.SIM=SIM;
+/* dipakai layar di luar mesin */
+Object.assign(window,{akBeli,akRetur,isBahan,akBarang,nilaiPers,GOL_BRG,AK_BAHAN,PERS_LAMA});
 S=load()||Object.assign(genSeed(),{pid:'contoh'});rebuild();
 }
 
@@ -1555,7 +1574,7 @@ PG.koreksi=()=>{const L=docs.filter(x=>x.sub==='Jurnal koreksi').slice().reverse
  <div class="card"><h3>Kapan pakai jurnal koreksi?</h3><div class="rows"><div><span>Salah akun, salah nilai, atau salah periode pada transaksi yang sudah jadi jurnal</span></div><div><span>Jika berdampak PPN, buat juga faktur pengganti/pembatalan di Coretax dan pembetulan SPT Masa PPN</span></div><div><span>Transaksi yang masih di kotak verifikasi cukup diubah langsung, tidak perlu jurnal koreksi</span></div></div></div></div></div>`+simNote2};
 PG.penyesuaian=()=>{const e=E();const s=susut(e.cut);
  return ph('Pembukuan · mode lengkap','Jurnal penyesuaian (JP)','Penyusutan dan persediaan akhir (periodik) dijurnal otomatis. Penyesuaian lain (akrual, cadangan, koreksi) diisi di sini.')+
- `<div class="grid g21">${jurnalForm('JP','penyesuaian')}<div class="grid" style="align-content:start"><div class="card"><h3>Otomatis s.d. ${cutTxt()}</h3><div class="rows"><div><span>Penyusutan ${s.length} bulan</span><b>${rp(s.reduce((a,x)=>a+x.v,0))}</b></div>${e.fifo?'<div><span>HPP FIFO per penjualan</span><b>'+rp(e.L.hpp)+'</b></div>':`<div><span>Persediaan awal ditutup (JP-03)</span><b>${rp(SA['1401-01']||0)}</b></div><div><span>Persediaan akhir ${e.op?'(stok opname)':'(saldo buku)'}</span><b>${rp(e.akhir)}</b></div>`}</div></div>
+ `<div class="grid g21">${jurnalForm('JP','penyesuaian')}<div class="grid" style="align-content:start"><div class="card"><h3>Otomatis s.d. ${cutTxt()}</h3><div class="rows"><div><span>Penyusutan ${s.length} bulan</span><b>${rp(s.reduce((a,x)=>a+x.v,0))}</b></div>${e.fifo?'<div><span>HPP FIFO per penjualan</span><b>'+rp(e.L.hpp)+'</b></div>':`<div><span>Persediaan awal ditutup (JP-03)</span><b>${rp((e.gol||[]).reduce((s,g)=>s+g.awal,0))}</b></div><div><span>Persediaan akhir ${e.op?'(stok opname)':'(saldo buku)'}</span><b>${rp(e.akhir)}</b></div>`}</div></div>
  <div class="card"><h3>JP manual yang sudah diposting</h3>${juList('JP')}</div></div></div>`+simNote2};
 
 /* ---------- Kotak verifikasi ---------- */
@@ -1652,7 +1671,12 @@ ACT['scan-alt']=b=>{const x=scanL()[+b.dataset.i];if(x){x.a=b.dataset.a;ST.scanO
 ACT['scan-reset']=()=>{ST.scanL=null;ST.scanOk=false;rerender()};
 const isUsedMitra=n=>SS().docs.some(d=>d.mitra===n)||SS().drafts.some(d=>d.mitra===n);
 const isUsedBrg=n=>SS().docs.some(d=>d.lines&&d.lines.some(l=>l.brg===n))||SS().drafts.some(d=>d.lines&&d.lines.some(l=>l.brg===n));
-const syncPers=()=>{const S=SS();const v=S.barang.reduce((a,b)=>a+(+b.awal||0)*(+b.hb||0),0);if(v)S.sa['1401-01']=v;else delete S.sa['1401-01']};
+const syncPers=()=>{const S=SS(),N=nilaiPers(S.barang,b=>b.hb),jml=o=>Object.values(o).reduce((a,v)=>a+v,0);
+ /* saldo awal terkunci dan nilainya tidak berubah: cukup dibagi ulang saat dihitung (saBahan) */
+ if(S.setup.saKunci&&Math.abs(jml(N)-jml(PERS_LAMA))<.5)return;
+ ['1401-01',...AK_BAHAN].forEach(a=>{const v=N[a]||0;if(v)S.sa[a]=v;else if(a==='1401-01'||PERS_LAMA[a])delete S.sa[a]})};
+const pakaiGol=()=>/^[MX]$/.test(SS().setup.jenisUsaha||'')||BRG.some(b=>b.gol);
+const OPT_GOL=()=>[['','Barang dagangan / barang jadi'],...Object.entries(GOL_BRG).map(([k,g])=>[k,g[2]])];
 
 /* ---------- Profil ---------- */
 PG.profil=()=>{const s=SS().setup;
@@ -1694,8 +1718,8 @@ FORMS.profil=f=>{const S=SS();const E_=f.elements,g=n=>E_[n].value;const old=S.s
 
 /* ---------- Master data ---------- */
 PG.master=()=>{const arr=['Barang','Kas & rekening'];const t=tabv('mst',arr);let b,form='';if(!arr.includes(ST.tab.mst))ST.tab.mst=arr[0];
- if(t==='Barang'){b=tbl(['Nama barang','Satuan','Kode','PPN','>Harga beli','>Harga jual','>Stok awal',''],BRG.map((x,i)=>`<tr><td><b>${esc(x.n)}</b></td><td>${esc(x.sat)}</td><td>${esc(x.kode||'')}</td><td>${x.ppn?'12% (DPP 11/12)':'Dibebaskan'}</td><td class="r">${rp(x.hb)}</td><td class="r">${rp(x.hj)}</td><td class="r">${rp(x.awal)}</td><td><button class="btn s o" data-sim="row-ubah" data-k="brg" data-i="${i}">Ubah</button> ${isUsedBrg(x.n)?pill('Dipakai','p-mute'):`<button class="btn s o" data-sim="del-barang" data-i="${i}">Hapus</button>`}</td></tr>`),'stack');
-  form=`<form class="card" data-sf="barang" novalidate style="margin-top:16px"><h3>Tambah barang</h3><div class="form"><label>Nama barang<input name="n" required></label><label>Satuan<input name="sat" value="Pcs"></label><label>Kode barang Coretax<input name="kode" placeholder="6 digit"></label>
+ if(t==='Barang'){b=tbl(['Nama barang',...(pakaiGol()?['Golongan']:[]),'Satuan','Kode','PPN','>Harga beli','>Harga jual','>Stok awal',''],BRG.map((x,i)=>`<tr><td><b>${esc(x.n)}</b></td>${pakaiGol()?`<td><select data-gol="${i}" aria-label="Golongan ${esc(x.n)}"${CoreLS.boleh('master:manage')?'':' disabled'}>${opt(OPT_GOL(),x.gol||'')}</select></td>`:''}<td>${esc(x.sat)}</td><td>${esc(x.kode||'')}</td><td>${x.ppn?'12% (DPP 11/12)':'Dibebaskan'}</td><td class="r">${rp(x.hb)}</td><td class="r">${rp(x.hj)}</td><td class="r">${rp(x.awal)}</td><td><button class="btn s o" data-sim="row-ubah" data-k="brg" data-i="${i}">Ubah</button> ${isUsedBrg(x.n)?pill('Dipakai','p-mute'):`<button class="btn s o" data-sim="del-barang" data-i="${i}">Hapus</button>`}</td></tr>`),'stack');
+  form=`<form class="card" data-sf="barang" novalidate style="margin-top:16px"><h3>Tambah barang</h3><div class="form"><label>Nama barang<input name="n" required></label>${pakaiGol()?`<label>Golongan<select name="gol">${opt(OPT_GOL(),'')}</select></label>`:''}<label>Satuan<input name="sat" value="Pcs"></label><label>Kode barang Coretax<input name="kode" placeholder="6 digit"></label>
   <label>PPN<select name="ppn">${opt([['1','Kena PPN 12% (DPP 11/12)'],['0','Dibebaskan (sembako)']],'1')}</select></label><label>Harga beli (Rp)<input name="hb" type="number" min="0" required></label><label>Harga jual (Rp)<input name="hj" type="number" min="0" required></label></div>
   <div class="acts" style="margin-top:12px"><button class="btn" type="submit">Simpan barang</button></div><p class="hint">Stok awal diisi di <a href="#sa-persediaan">Saldo awal › Persediaan</a>.</p></form>`}
  else b=`<form id="fRek">${tbl(['Akun','Nama rekening','>Saldo awal','>Saldo s.d. '+cutTxt()],Object.keys(COA).filter(a=>/^1101-/.test(a)).sort().map(a=>`<tr><td>${a}</td><td><input name="nm_${a}" value="${esc(COA[a][0])}" aria-label="Nama rekening ${a}" placeholder="mis. Bank Mandiri 123" style="width:100%;min-width:180px"></td><td class="r">${rp(SA[a]||0)}</td><td class="r">${rp(E().bal[a]||0)}</td></tr>`))}<div class="acts" style="margin-top:12px"><button class="btn" type="button" data-sim="rek-nama">Simpan nama rekening</button></div></form>`+'<p class="hint">Ganti nama "Kas/Bank 03" dan seterusnya dengan nama rekening sebenarnya; nama baru dipakai di semua form, rekon bank dan laporan. Saldo awal diubah di <a href="#sa-kas-bank">Saldo awal › Kas & bank</a>.</p>';
@@ -1756,8 +1780,8 @@ PREV.mitra=(f,e)=>{if(e&&e.target.name!=='af')return;const on=f.elements.af.valu
 ACT['edit-mitra']=b=>{ST.editMitra=+b.dataset.i;rerender();const f=document.getElementById('fMitra');if(f)f.scrollIntoView({behavior:'smooth',block:'start'})};
 ACT['cancel-mitra']=()=>{ST.editMitra=null;rerender()};
 FORMS.barang=f=>{const S=SS();const g=n=>f.elements[n].value.trim();const n=g('n');if(!n){toast('Isi nama barang');return}if(S.barang.some(b=>b.n.toLowerCase()===n.toLowerCase())){toast('Nama barang sudah ada (huruf besar/kecil dianggap sama)');return}
- if(!(nv(g('hb'))>0)||!(nv(g('hj'))>0)){toast('Isi harga beli dan jual');return}
- S.barang.push({n,sat:g('sat')||'Pcs',kode:g('kode'),ppn:g('ppn')==='1',hb:nv(g('hb')),hj:nv(g('hj')),awal:0});syncPers();logAct('Menambah barang',n);SIM.commit();toast('Barang disimpan');rerender()};
+ const gol=f.elements.gol?g('gol'):'';if(!(nv(g('hb'))>0)||!gol&&!(nv(g('hj'))>0)){toast(gol?'Isi harga beli':'Isi harga beli dan jual');return}
+ S.barang.push({n,...(gol?{gol}:{}),sat:g('sat')||'Pcs',kode:g('kode'),ppn:g('ppn')==='1',hb:nv(g('hb')),hj:nv(g('hj')),awal:0});syncPers();logAct('Menambah barang',n);SIM.commit();toast('Barang disimpan');rerender()};
 ACT['jk-dari']=b=>{ST.jkRef=+b.dataset.id;ST.edit=null;ST.editRoute=null;ST.mode='akuntan';location.hash='#koreksi'};
 ACT['del-mitra']=b=>{const S=SS();const m=S.mitra[+b.dataset.i];if(!m||!window.__dua('Hapus '+m.n+'?'))return;S.mitra.splice(+b.dataset.i,1);delete XM()[m.n];ST.editMitra=null;logAct('Menghapus lawan transaksi',m.n);SIM.commit();rerender()};
 ACT['del-barang']=b=>{const S=SS();const m=S.barang[+b.dataset.i];if(!m||!window.__dua('Hapus '+m.n+'?'))return;S.barang.splice(+b.dataset.i,1);syncPers();logAct('Menghapus barang',m.n);SIM.commit();rerender()};
@@ -1766,9 +1790,10 @@ ACT['del-barang']=b=>{const S=SS();const m=S.barang[+b.dataset.i];if(!m||!window
 const SA_AK=()=>Object.keys(COA).filter(a=>/^[123]/.test(a)).sort();
 /* bangunan dalam penyelesaian (1523-03) belum disusutkan: saldo awalnya diisi di Neraca, bukan dari daftar aset */
 const SA_ASET=a=>/^15(2[1-9]|30)/.test(a)&&a!=='1523-03';
-const SA_RO=a=>a==='1401-01'||/^1101-/.test(a)||SA_ASET(a);
-const SA_SRC=a=>a==='1401-01'?'Diisi di <a href="#sa-persediaan">Saldo awal › Persediaan</a> (per barang)':/^1101-/.test(a)?'Sama dengan <a href="#sa-kas-bank">Saldo awal › Kas & bank</a>':SA_ASET(a)?'Diisi di <a href="#sa-aset-tetap">Saldo awal › Aset tetap</a> (per aset)':'';
-const SA_LOCKIN=a=>a==='1401-01'||SA_ASET(a);
+const SA_PERS=a=>a==='1401-01'||!!PERS_LAMA[a];
+const SA_RO=a=>SA_PERS(a)||/^1101-/.test(a)||SA_ASET(a);
+const SA_SRC=a=>SA_PERS(a)?'Diisi di <a href="#sa-persediaan">Saldo awal › Persediaan</a> (per barang)':/^1101-/.test(a)?'Sama dengan <a href="#sa-kas-bank">Saldo awal › Kas & bank</a>':SA_ASET(a)?'Diisi di <a href="#sa-aset-tetap">Saldo awal › Aset tetap</a> (per aset)':'';
+const SA_LOCKIN=a=>SA_PERS(a)||SA_ASET(a);
 const saTgl=()=>SS().setup.saTgl||'2025-12-31';const saTxt=()=>fd(saTgl());const saMid=()=>saTgl()>'2025-12-31';
 const SA_GRP=[['1','Aset'],['2','Kewajiban'],['3','Ekuitas']];
 const saMap=a=>{const f=window.__mapSt;if(!f)return '';const {t,c}=f(a);return c?`<small class="hint">${t} ${esc(c[1])}</small>`:`<a href="#coa-peta">${pill('belum dipetakan','p-warn')}</a>`};
@@ -1812,7 +1837,7 @@ const saPage=t=>{const S=SS();let b='';
   <form class="card" id="fSAi" style="margin-top:16px"><h3>Tambah nota saldo awal</h3><div class="form"><label>Jenis<select name="j">${opt(['Piutang','Utang'],'Piutang')}</select></label><label>Lawan transaksi<input name="mitra" list="saMit"></label><datalist id="saMit">${MITRA.map(m=>`<option value="${esc(m.n)}">`).join('')}</datalist><label>No nota<input name="no"></label><label>Tanggal nota<input name="tgl" type="date" max="${saTgl()}"></label><label>Sisa belum dibayar (Rp)<input name="v" type="number" min="0"></label></div>
   <div class="acts" style="margin-top:12px"><button class="btn" type="button" data-sim="sa-inv-add">Tambah nota</button></div><p class="hint">Rincian ini jadi dasar umur piutang/utang awal. Pelunasannya lewat Terima & bayar, pilih nota "Saldo awal".</p></form>`}
  else if(t==='Persediaan'){const tot=S.barang.reduce((a,x)=>a+(+x.awal||0)*(+x.hb||0),0);
-  b=`<form class="card" id="fSAp"><h3>Persediaan awal ${saTxt()}</h3>${tbl(['Barang','Satuan','>Stok awal','>Harga pokok / satuan','>Nilai'],S.barang.map((x,i)=>`<tr><td><b>${esc(x.n)}</b></td><td>${esc(x.sat)}</td><td class="r"><input name="q${i}" type="number" min="0" step="any" value="${+x.awal||0}" style="max-width:110px;text-align:right"></td><td class="r"><input name="h${i}" type="number" min="0" step="any" value="${+x.hb||0}" style="max-width:150px;text-align:right"></td><td class="r">${rp((+x.awal||0)*(+x.hb||0))}</td></tr>`).concat([`<tr class="tot"><td colspan="4">Total persediaan awal (akun 1401-01)</td><td class="r">${rp(tot)}</td></tr>`]))}
+  b=`<form class="card" id="fSAp"><h3>Persediaan awal ${saTxt()}</h3>${tbl(['Barang','Satuan','>Stok awal','>Harga pokok / satuan','>Nilai'],S.barang.map((x,i)=>`<tr><td><b>${esc(x.n)}</b></td><td>${esc(x.sat)}</td><td class="r"><input name="q${i}" type="number" min="0" step="any" value="${+x.awal||0}" style="max-width:110px;text-align:right"></td><td class="r"><input name="h${i}" type="number" min="0" step="any" value="${+x.hb||0}" style="max-width:150px;text-align:right"></td><td class="r">${rp((+x.awal||0)*(+x.hb||0))}</td></tr>`).concat([`<tr class="tot"><td colspan="4">Total persediaan awal (akun ${Object.keys(PERS_LAMA).filter(a=>PERS_LAMA[a]).sort().join(', ')||'1401-01'})</td><td class="r">${rp(tot)}</td></tr>`]))}
   <div class="acts" style="margin-top:12px"><button class="btn" type="button" data-sim="sa-pers">Simpan persediaan awal</button></div><p class="hint">Isi dari hasil stok opname ${saTxt()}. Harga pokok per satuan ikut jadi harga beli default di master barang. Barang baru ditambah di Master data.</p></form>`}
  else{const AKA=Object.keys(COA).filter(a=>/^15(21|23|29)-\d\d$/.test(a)&&SA_ASET(a)).sort();const rows=S.aset.map((a,i)=>{const ak=akumAwal(a);return `<tr><td><b>${esc(a.n)}</b><br><small class="hint">${esc(a.kel||'')}</small></td><td>${a.ak} ${esc((COA[a.ak]||[''])[0])}</td><td>${fd(a.tgl)}</td><td class="r">${rp(+a.h)}</td><td class="r">${a.u} th</td><td>${(a.mt||S.setup.susut||'GL')==='SM'?'Saldo menurun':'Garis lurus'}</td><td class="r">${rp(ak)}</td><td class="r">${rp(a.h-ak)}</td><td><button class="btn s o" data-sim="row-ubah" data-k="aset" data-i="${i}">Ubah</button> <button class="btn s o" data-sim="sa-aset-del" data-i="${i}">Hapus</button></td></tr>`});
   b=`<div class="card"><h3>Aset tetap per ${saTxt()}</h3>${tbl(['Aset','Akun','Perolehan','>Harga','>Umur','Metode','>Akum. penyusutan','>Nilai buku',''],rows,'stack')}<p class="hint">Harga perolehan masuk ke akun aset, akumulasi penyusutan sampai ${saTxt()} dihitung otomatis ke akun akumulasi kelompoknya (1530-02 sampai 1530-04, bangunan 1524-01). Aset yang dibeli tahun 2026 dicatat lewat Transaksi lain › Beli aset.</p></div>
@@ -3654,7 +3679,7 @@ function reviewInput(x,mode){const out=[];const add=(id,msg,lv)=>{if(ON(id))out.
  if((x.jenis==='Terima'||x.jenis==='Bayar')&&x.ref){const o=docs.find(d=>d.no===x.ref&&(d.jenis===(x.jenis==='Terima'?'Penjualan':'Pembelian')));if(o&&x.tgl<o.tgl)add('bayar','Dilunasi '+fds(x.tgl)+', nota '+o.no+' bertanggal '+fds(o.tgl))}
  /* jurnal manual */
  if(isManual){const J=x.jl||[];MANUAL.forEach(([re,n,f])=>{const hit=J.filter(z=>re.test(z[0]));if(hit.length&&!(x.sub==='Jurnal universal'&&(x.jlm||[]).some((mt,i)=>mt&&mt.auto&&re.test((x.jl[i]||[])[0]))&&hit.every(z=>(x.jlm||[])[J.indexOf(z)]&&(x.jlm||[])[J.indexOf(z)].auto)))add('manual','Akun '+n+' ('+hit.map(z=>z[0]).join(', ')+') diisi manual. Biasanya lewat '+f)});
-  J.forEach(z=>{if(/^4/.test(z[0])&&+z[1]>0&&!/^40(11|12)/.test(z[0]))add('posisi',z[0]+' '+nm(z[0])+' di debit '+rp(z[1]));if(/^5/.test(z[0])&&+z[2]>0&&!/^50(03|04|09)|^5314/.test(z[0]))add('posisi',z[0]+' '+nm(z[0])+' di kredit '+rp(z[2]))})}
+  J.forEach(z=>{if(/^4/.test(z[0])&&+z[1]>0&&!/^40(11|12)/.test(z[0]))add('posisi',z[0]+' '+nm(z[0])+' di debit '+rp(z[1]));if(/^5/.test(z[0])&&+z[2]>0&&!/^50(03|04|09|22-07|29|32|99)|^5314/.test(z[0]))add('posisi',z[0]+' '+nm(z[0])+' di kredit '+rp(z[2]))})}
  /* deskripsi */
  if((x.jenis==='Biaya'||isManual)&&!(x.ket||'').trim())add('desk','Deskripsi masih kosong');
  if(window.__revJenis)try{window.__revJenis(x,add,live)}catch(e){console.warn(e)}
@@ -3991,11 +4016,12 @@ const _ptb=PG['terima-bayar'];PG['terima-bayar']=()=>_ptb().replace('<div class=
 
 /* ================= 5. FORM UNIVERSAL GERAKKAN STOK ================= */
 const isBrg=n=>!!n&&BRG.some(b=>b.n===n);
-window.__uniAk=(x,i,a,fifo)=>{const m=x.jlm&&x.jlm[i];if(!m||m.auto||!isBrg(m.brg))return a;if(fifo&&a==='5001-01'&&m.dk==='D')return '1401-01';if(!fifo&&/^1401/.test(a))return '5001-01';return a};
+window.__uniAk=(x,i,a,fifo)=>{const m=x.jlm&&x.jlm[i];if(!m||m.auto||!isBrg(m.brg))return a;if(fifo&&a==='5001-01'&&m.dk==='D')return '1401-01';if(!fifo&&/^1401/.test(a))return '5001-01';if(!fifo&&isBahan(m.brg)){const g=Object.values(GOL_BRG).find(z=>z[0]===a);if(g)return g[1]}return a};
+const akStok=(a,n)=>/^1401/.test(a)||a==='5001-01'||/^(1402-0[123]|5022-0[12348])/.test(a)&&isBahan(n);
 const mvOf=x=>{if(x.sub!=='Jurnal universal'||!x.jlm)return null;const mv=[];(x.jl||[]).forEach((j,i)=>{const m=x.jlm[i];if(!m||m.auto||!isBrg(m.brg)||!(+m.qty>0))return;const a=j[0];
-  if((+j[1]||0)>0&&(/^1401/.test(a)||a==='5001-01'))mv.push({brg:m.brg,qty:+m.qty,v:+j[1],dir:'in'});
+  if((+j[1]||0)>0&&akStok(a,m.brg))mv.push({brg:m.brg,qty:+m.qty,v:+j[1],dir:'in'});
   else if((+j[2]||0)>0&&/^40/.test(a))mv.push({brg:m.brg,qty:+m.qty,v:0,dir:'out',sale:true});
-  else if((+j[2]||0)>0&&(/^1401/.test(a)||a==='5001-01'))mv.push({brg:m.brg,qty:+m.qty,v:+j[2],dir:'out'})});return mv.length?mv:null};
+  else if((+j[2]||0)>0&&akStok(a,m.brg))mv.push({brg:m.brg,qty:+m.qty,v:+j[2],dir:'out'})});return mv.length?mv:null};
 window.__mvOf=mvOf;
 const _pu=PG['jurnal-universal'];if(_pu)PG['jurnal-universal']=()=>_pu().replace(/(<div id="fUniP")/,`<p class="hint" style="margin-top:8px">${I('box',14)} Baris berisi <b>barang dagangan dari master</b> ikut menggerakkan stok: debit Persediaan/Pembelian = barang masuk; kredit Penjualan (40xx) = barang keluar${/^(FIFO|Average)$/.test(SS().setup.metode)?' dan HPP + pengurangan persediaan dijurnal otomatis (perpetual)':' (periodik: persediaan akhir dihitung ulang saat tutup bulan)'}.</p>$1`);
 
@@ -4479,7 +4505,7 @@ ACT['rek-nama']=()=>{const n=window.__rekNamaSave(document.getElementById('fRek'
   if(k==='inv'){set('j',x.j);set('mitra',x.mitra);set('no',x.no);set('tgl',x.tgl);set('v',x.v)}
   else if(k==='aset'){set('n',x.n);set('ak',x.ak);set('tgl',x.tgl);set('h',x.h);set('u',x.u);set('mt',x.mt||'GL')}
   else if(k==='rc'){set('ak',x.ak);set('pihak',x.pihak);set('ket',x.ket);set('jt',x.jt);set('v',x.v)}
-  else{set('n',x.n);set('sat',x.sat);set('kode',x.kode);set('ppn',x.ppn?'1':'0');set('hb',x.hb);set('hj',x.hj)}
+  else{set('n',x.n);set('gol',x.gol||'');set('sat',x.sat);set('kode',x.kode);set('ppn',x.ppn?'1':'0');set('hb',x.hb);set('hj',x.hj)}
   f.dataset.ed=i;const sb=k==='brg'?f.querySelector('button[type=submit]'):f.querySelector('[data-sim="'+FM[k][2]+'"]');if(sb)sb.textContent='Simpan perubahan';
   if(!f.querySelector('.edbar')){const d=document.createElement('div');d.className='note i edbar';d.style.marginBottom='10px';d.innerHTML='Mengubah baris yang dipilih. Ubah isian lalu tekan <b>Simpan perubahan</b>. <button type="button" class="btn s o" data-sim="row-batal">Batal</button>';f.insertBefore(d,f.firstChild)}
   const h=f.querySelector('h3');if(h&&!h.dataset.o){h.dataset.o=h.textContent;h.textContent='Ubah data'}f.scrollIntoView({block:'center'})};
@@ -4492,8 +4518,8 @@ ACT['rek-nama']=()=>{const n=window.__rekNamaSave(document.getElementById('fRek'
  const ob=FORMS.barang;FORMS.barang=f=>{const ed=f.dataset.ed;if(ed==null||ed==='')return ob(f);const S=SS();const i=+ed;const x=S.barang[i];if(!x)return;
   const g=n=>(f.elements[n]?f.elements[n].value:'').trim();const n=g('n');if(!n){toast('Isi nama barang');return}
   if(S.barang.some((b,j)=>j!==i&&b.n.toLowerCase()===n.toLowerCase())){toast('Nama barang sudah ada (huruf besar/kecil dianggap sama)');return}
-  if(!(nv(g('hb'))>0)||!(nv(g('hj'))>0)){toast('Isi harga beli dan jual');return}
-  const old=x.n;Object.assign(x,{n,sat:g('sat')||'Pcs',kode:g('kode'),ppn:g('ppn')==='1',hb:nv(g('hb')),hj:nv(g('hj'))});
+  const gol=f.elements.gol?g('gol'):x.gol||'';if(!(nv(g('hb'))>0)||!gol&&!(nv(g('hj'))>0)){toast(gol?'Isi harga beli':'Isi harga beli dan jual');return}
+  if(gol)x.gol=gol;else delete x.gol;const old=x.n;Object.assign(x,{n,sat:g('sat')||'Pcs',kode:g('kode'),ppn:g('ppn')==='1',hb:nv(g('hb')),hj:nv(g('hj'))});
   if(old!==n){const fix=L=>(L||[]).forEach(l=>{if(l&&l.brg===old)l.brg=n});[...S.docs,...S.drafts].forEach(d=>{fix(d.lines);if(d.retur)fix(d.retur.lines);if(d.x&&d.x.lines)fix(d.x.lines)});
    const e=S.ext&&S.ext.barang;if(e&&e[old]){e[n]=e[old];delete e[old]}const q=S.opname&&(S.opname.q||S.opname);if(q&&typeof q==='object'&&old in q){q[n]=q[old];delete q[old]}}
   syncPers();logAct('Mengubah barang',old+(old!==n?' → '+n:''));SIM.commit();toast('Barang disimpan'+(old!==n?'; nama di transaksi lama ikut diganti':''));rerender()};
@@ -5265,7 +5291,7 @@ function rinci(m,aktual){const R0=new Map();const put=(g,pj,a,v,p,x,o={})=>{if(M
     if(q.auto==='PPh'&&q.side==='pot'&&q.pphJ)put('Kewajiban',q.pphJ,a,+q.dpp||0,+q.pph||0,x)})}
   else{
    if(T.dppK[m]||T.ppnK[m])put('Kewajiban','PPN keluaran',x.jenis==='Penjualan'?(x.kat||'4002-01'):x.retur?'4011-01':x.jualAset?((x.J||[]).find(j=>/^15(?!30)/.test(j.a)&&j.k)||{a:utama(x,'K')}).a:utama(x,x.um&&x.um.pakai?'D':'K'),T.dppK[m],T.ppnK[m],x,{dh:x.retur?'Retur: UU PPN Pasal 5A':x.um?'Uang muka: UU PPN Pasal 11 ayat (2)':x.jualAset?'Jual aset: UU PPN Pasal 16D':''});
-   if(T.dppM[m]||T.ppnM[m])put('Hak','PPN masukan',x.jenis==='Pembelian'?akBeli(x,FIFO()):x.jenis==='Biaya'?x.kat:x.aset?x.aset.ak:x.retur?(FIFO()?'1401-01':'5001-03'):utama(x,x.um&&x.um.pakai?'K':'D'),T.dppM[m],T.ppnM[m],x,{dh:x.retur?'Retur: UU PPN Pasal 5A':''});
+   if(T.dppM[m]||T.ppnM[m])put('Hak','PPN masukan',x.jenis==='Pembelian'?akBeli(x,FIFO()):x.jenis==='Biaya'?x.kat:x.aset?x.aset.ak:x.retur?akRetur(x.retur,FIFO()):utama(x,x.um&&x.um.pakai?'K':'D'),T.dppM[m],T.ppnM[m],x,{dh:x.retur?'Retur: UU PPN Pasal 5A':''});
    J5.forEach(([pj,d,p])=>{if(ob&&/PPh (23|4\(2\))/.test(pj))return;if(T[d][m]||T[p][m])put('Kewajiban',pj,x.kat||utama(x,'D'),T[d][m],T[p][m],x)});
    if(ob)put('Kewajiban',ob.jenis,x.kat,x.dpp,aktual?(+x.pph||0):window.__seharusnya(x),x,{tp:!x.pph,dh:/^28-403/.test(ob.kop)?'Sewa tanah/bangunan: PP 34/2017 (10%)':/^24-100/.test(ob.kop)?'Sewa harta selain tanah/bangunan: Pasal 23 ayat (1) huruf c angka 1':/^24-104/.test(ob.kop)?'Jasa: Pasal 23 ayat (1) huruf c angka 2; PMK 141/2015':''})}
   /* hak PPh: dipotong/dipungut pihak lain (kredit PPh Badan) */
