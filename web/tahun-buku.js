@@ -11,6 +11,7 @@
   const SETUP_SALDO = ['saTgl', 'saLR', 'saPajak', 'saSpt', 'saKunci'];
   const SETUP_TAHUN = ['pph25', 'skema'];
   const TAHUN_BAWAAN = 2026;
+  const MUNDUR = 5;
   const info = new WeakMap();
   const salin = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
   const kosong = v => v === undefined || v === null || v === '' || v === 0 || (typeof v === 'object' && !Object.values(v).some(x => !kosong(x)));
@@ -33,7 +34,9 @@
       Y, POS, hari, lalu: Y - 1, depan: Y + 1, pertama: mulai, contoh: !!contoh, bulan: +POS.slice(5, 7),
       posTxt: `${pendek(POS)} ${Y}`, posPendek: pendek(POS), sebut: contoh ? 'tanggal simulasi' : Y < kini ? 'akhir tahun buku' : 'hari ini',
       keHari: Math.round((Date.parse(POS) - Date.parse(`${Y}-01-01`)) / 864e5) + 1,
-      pilihan: Array.from({ length: kini - mulai + 1 }, (_, i) => kini - i)
+      pilihan: Array.from({ length: kini - mulai + 1 }, (_, i) => kini - i),
+      /* tahun sebelum pembukuan dimulai yang masih bisa dibuka, sampai lima tahun ke belakang */
+      sebelum: Array.from({ length: Math.max(0, mulai - (kini - MUNDUR)) }, (_, i) => mulai - 1 - i)
     };
   }
 
@@ -101,10 +104,29 @@
     return book;
   }
 
+  /* sudah ada saldo awal: angkanya milik tanggal saldo awal yang sekarang, jadi tidak boleh ikut mundur diam-diam */
+  const adaSaldoAwal = book => [...SALDO, 'saKunci'].some(k => !kosong(k === 'saKunci' ? book.setup[k] : book[k])) ||
+    !kosong(book.setup.saLR) || !kosong(book.setup.saPajak) || (book.barang || []).some(b => +b.awal);
+
+  /* Memajukan mulai pembukuan ke tanggal saldo awal yang lebih lama. Data setahun milik tahun pertama yang lama
+     dipindah ke tahunBuku[tahun itu], supaya tidak terbaca sebagai data tahun yang baru dibuka. Mengubah `book` langsung. */
+  function mundur(book, saTgl) {
+    const lama = awal(book);
+    if (awal({ setup: { saTgl } }) < lama) {
+      const th = {}, setup = {};
+      KHUSUS.forEach(k => { if (!kosong(book[k])) th[k] = book[k]; if (book[k] !== undefined) book[k] = salin(KOSONG[k]); });
+      ['saSpt', 'pph25'].forEach(k => { if (!kosong(book.setup[k])) { setup[k] = book.setup[k]; delete book.setup[k]; } });
+      if (Object.keys(setup).length) th.setup = setup;
+      if (Object.keys(th).length) book.tahunBuku = { ...(book.tahunBuku || {}), [lama]: th };
+    }
+    book.setup.saTgl = saTgl;
+    return book;
+  }
+
   /* laba rugi tahun lalu untuk kolom pembanding; perusahaan tanpa data tahun lalu bernilai 0 */
   const CONTOH_LALU = { pj: 1984500000, hpp: 1658200000, beban: 268400000, lain: 1520000, laba: 59420000 };
   const NOL = { pj: 0, hpp: 0, beban: 0, lain: 0, laba: 0 };
   const pembanding = S => (info.get(S) ? info.get(S).akhir.LR : (S || {}).pid === 'contoh' ? CONTOH_LALU : NOL);
 
-  root.TahunBuku = Object.freeze({ awal, tanggal, sajikan, bakukan, pembanding, turunan: S => info.has(S), info: S => info.get(S), KHUSUS, SETUP_TAHUN });
+  root.TahunBuku = Object.freeze({ awal, tanggal, adaSaldoAwal, mundur, sajikan, bakukan, pembanding, turunan: S => info.has(S), info: S => info.get(S), KHUSUS, SETUP_TAHUN });
 })(typeof window === 'undefined' ? globalThis : window);

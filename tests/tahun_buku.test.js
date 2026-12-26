@@ -130,3 +130,26 @@ test('Tanggal: data contoh terkunci, perusahaan lain mengikuti hari ini, tahun d
   assert.equal(T.awal({ setup: { saTgl: '2026-06-30' } }), 2026);
   assert.equal(T.awal({ setup: { saTgl: '2024-12-31' } }), 2025);
 });
+
+test('Membuka tahun sebelum pembukuan dimulai: angka 2026 tetap, data setahunnya tidak pindah tahun', () => {
+  const b = book(); b.sa = {}; b.spt = [{ id: 1, jenis: 'SPT Masa PPN', masa: 11, bpe: 'BPE-UJI-0001', lapor: '2026-12-20', nilai: {} }];
+  const opsi = { pilih: 2026, sekarang: '2027-02-10' }, asal = open(b, opsi), T = asal.TahunBuku;
+  assert.equal(T.adaSaldoAwal(b), false);
+  assert.equal(T.adaSaldoAwal(book()), true);
+  const m = plain(T.mundur(plain(b), '2023-12-31'));
+  assert.equal(T.awal(m), 2024);
+  assert.deepEqual([m.spt, plain(m.tahunBuku[2026].spt), m.tahunBuku[2026].setup.pph25, m.docs.length], [[], b.spt, 100000, b.docs.length]);
+  const baru = open(m, opsi);
+  assert.deepEqual(plain(baru.SIM.S.spt), b.spt);
+  assert.equal(baru.SIM.S.setup.pph25, 100000);
+  const A = asal.SIM.engine('2026-12-31'), B = baru.SIM.engine('2026-12-31');
+  for (const a of new Set([...Object.keys(A.bal), ...Object.keys(B.bal)])) near(B.bal[a] || 0, A.bal[a] || 0, a);
+  assert.deepEqual(plain(baru.TahunBuku.bakukan(baru.SIM.S)).tahunBuku, m.tahunBuku);
+  const dulu = open(m, { pilih: 2024, sekarang: '2027-02-10' });
+  assert.deepEqual([dulu.SIM.POS, plain(dulu.SIM.S.spt), Math.abs(dulu.SIM.engine('2024-12-31').L.pj)], ['2024-12-31', [], 0]);
+});
+
+test('Tahun sebelumnya yang ditawarkan paling jauh lima tahun ke belakang', () => {
+  const T = open(book(), { sekarang: '2026-12-24' }).TahunBuku, t = pertama => plain(T.tanggal({ pertama, sekarang: new Date('2026-12-26T10:00:00') }).sebelum);
+  assert.deepEqual([t(2026), t(2023), t(2021), t(2018)], [[2025, 2024, 2023, 2022, 2021], [2022, 2021], [], []]);
+});

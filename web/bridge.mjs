@@ -111,6 +111,22 @@ function createStorage(core, user, companies) {
   };
 
   const reload = () => { leaving = true; location.reload(); };
+  const bukaSebelum = year => {
+    const kembali = () => { document.getElementById('fThn').value = String(window.TAHUN.Y); };
+    const tolak = (text, hash) => { kembali(); alert(text); location.hash = hash; };
+    if (window.TAHUN.contoh) return tolak(`Data contoh hanya berisi tahun ${window.TAHUN.Y}.\n\nUntuk mengerjakan tahun ${year}, tambah perusahaan di halaman berikut dan pilih "Mulai tahun buku" ${year}.`, 'data-sim');
+    const book = window.TahunBuku.bakukan(window.SIM.S), saldo = `31 Desember ${year - 1}`;
+    if (book.setup.kunci) return tolak('Masih ada bulan yang dikunci. Buka kuncinya dulu di Tutup Buku & Audit, lalu pilih tahunnya lagi.', 'tutup');
+    if (window.TahunBuku.adaSaldoAwal(book)) {
+      return tolak(`Saldo awal tahun ${window.TAHUN.pertama} sudah diisi, jadi tahun ${year} tidak dibuka otomatis.\n\nPilih tahun ${window.TAHUN.pertama} dan buka Saldo Awal. Ubah tanggalnya ke ${saldo}, lalu ganti angkanya dengan saldo per tanggal itu.`, 'saldo-awal');
+    }
+    if (!confirm(`Mulai pembukuan ${book.setup.nama} dari tahun ${year}?\n\nSaldo awal nanti diisi per ${saldo}. Transaksi yang sudah ada tidak berubah.`)) return kembali();
+    const next = window.TahunBuku.mundur(JSON.parse(JSON.stringify(book)), `${year - 1}-12-31`);
+    localStorage.setItem(yearKey(book.pid), String(year));
+    window.SIM.setState(next);
+    window.SIM.logAct('Membuka tahun buku sebelumnya', String(year));
+    window.SIM.commit();
+  };
   const notify = message => { if (window.__ui) window.__ui.toast(message); };
 
   /* Perubahan yang belum diterima server tetap di layar. Selama tertahan, tidak ada yang dikirim sampai pengguna memilih;
@@ -282,9 +298,13 @@ function createStorage(core, user, companies) {
     },
     gantiTahun(year) {
       if (year === window.TAHUN.Y) return;
+      if (year < window.TAHUN.pertama) return bukaSebelum(year);
       localStorage.setItem(yearKey(window.SIM.S.pid), String(year));
       flushAndReload(`Sekarang membuka tahun buku ${year}`);
     },
+    /* tahun sebelum pembukuan dimulai: hanya untuk peran yang boleh mengubah saldo awal */
+    tahunSebelum: () => (can(window.TAHUN.contoh ? 'company:create' : 'opening-balance:update') ? window.TAHUN.sebelum : []),
+    pilihTahun: (id, year) => localStorage.setItem(yearKey(id), String(year)),
     tolak: reject,
     hapus(id) {
       waiting.delete(id);

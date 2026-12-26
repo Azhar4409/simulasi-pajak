@@ -427,8 +427,8 @@ const PRS={NCTH,
    catch(e){try{if(lama)LS.set(KEY,lama);LS.del(kLama)}catch(x){}throw new Error('Penyimpanan browser penuh, perusahaan tidak bisa dibuka. Unduh cadangan lalu hapus perusahaan yang tidak dipakai.')}}
   if(!o)throw new Error('Data perusahaan ini tidak terbaca.');
   o.pid=id;tukar(o);return true},
- tambah(nama,isi,user,kons){CoreLS.harus('company:create');const o=isi?migrasiCoa(clone(isi)):emptyTotal();const id=idBaru();o.pid=id;o.setup.nama=nama;o.user=user||'';o.kons=kons||'';
-  if(!isi)o.log=[{...o.log[0],a:'Membuat perusahaan',d:nama}];
+ tambah(nama,isi,user,kons,tahun){CoreLS.harus('company:create');const o=isi?migrasiCoa(clone(isi)):emptyTotal();const id=idBaru();o.pid=id;o.setup.nama=nama;o.user=user||'';o.kons=kons||'';
+  if(!isi){o.log=[{...o.log[0],a:'Membuat perusahaan',d:nama}];if(tahun)o.setup.saTgl=(tahun-1)+'-12-31'}
   const r=regBaca();try{LS.set(slotK(id),JSON.stringify(o));r.daftar.push({id,nama,user:user||'',kons:kons||''});regTulis(r)}catch(e){try{LS.del(slotK(id))}catch(x){}throw new Error('Penyimpanan browser penuh, perusahaan baru tidak bisa dibuat.')}
   return this.pindah(id)},
  nama(id,n,u,k){if(id===S.pid){S.setup.nama=n;S.user=u||'';S.kons=k||'';logAct('Mengubah perusahaan, user atau konsultan',[n,u,k].filter(Boolean).join(' · '));commit();return}
