@@ -43,9 +43,10 @@ const vm = require('node:vm'), fs = require('node:fs'), path = require('node:pat
 const app = fs.readFileSync(path.join(__dirname, '../web/app.js'), 'utf8').replace(/\r\n/g, '\n');
 const potong = (a, z) => { const i = app.indexOf(a), j = app.indexOf(z, i); assert.ok(i >= 0 && j > i, a); return app.slice(i, j); };
 const S = vm.createContext({});
-vm.runInContext(`var window=globalThis,S={setup:{}};${potong('const COA_INDUK=', 'const an=a=>')}
+vm.runInContext(`var window=globalThis,S={setup:{}};const SS=()=>S;${app.split('\n').find(l=>l.startsWith('const CI=[['))}
+window.__CI=CI;${potong('const COA_INDUK=', 'const an=a=>')}
 const R=Math.round,GLM=()=>({}),AKS=()=>Object.keys(COA).sort(),COA_INDUK_NAMA=k=>{const r=COA_INDUK.find(z=>z[0]===k);return r?r[1]:''};
-${potong('const KAMUS=[[/uang', '/* contoh: COA klien')};this.saran=saran;this.kode=Object.keys(COA)`, S);
+${potong('const KAMUS=[[/uang', '/* contoh: COA klien')};this.saran=saran;this.jenis=j=>{S.setup.jenisUsaha=j;setCoaJenis(j)}`, S);
 
 test('saran tidak pernah keluar dari kelompok akun klien', () => {
   const nama = ['BPJS TK Dibayar Dimuka', 'PPh 21 Dibayar Dimuka', 'Sewa', 'Gaji', 'Listrik', 'Biaya Lain-lain', 'Bunga', 'Penjualan', 'Modal', 'Utang', 'Piutang', 'Persediaan', 'Penyusutan', 'Komisi', 'PPN', 'Asuransi', 'Lain-lain'];
@@ -60,4 +61,21 @@ test('akun dibayar di muka dan utang sejenis mendapat akun yang tepat', () => {
     '2103 Hutang BPJS': '2195-03', '2104 Hutang Gaji': '2195-02', '2105 Hutang PPh 21': '2191-04', '2106 Hutang Dagang': '2102-01', '2107 Hutang Bank BRI': '2301-01', '2108 Hutang PPN': '2191-01', '2109 Biaya YMH Dibayar': '2195-01',
     '3100 Modal Disetor': '3102-01', '3200 Laba Ditahan': '3200-01', '4100 Penjualan': '4002-01', '4200 Retur Penjualan': '4011-01', '6103 BPJS Kesehatan': '5312-01', '6104 Gaji Karyawan': '5311-01', '6105 Sewa Kantor': '5315-02' };
   for (const [k, a] of Object.entries(cek)) { const i = k.indexOf(' '); assert.equal(S.saran(k.slice(0, i), k.slice(i + 1)).a, a, k); }
+});
+test('manufaktur: persediaan dan biaya pabrik memakai akun manufaktur', () => {
+  const uji = L => { for (const [k, a] of Object.entries(L)) { const i = k.indexOf(' '); assert.equal(S.saran(k.slice(0, i), k.slice(i + 1)).a, a, k); } };
+  try {
+    S.jenis('M');
+    uji({ '1120 Persediaan Bahan Baku': '1402-01', '1121 Persediaan Barang Dalam Proses': '1403-01', '1122 Persediaan Barang Jadi': '1404-01', '1123 Persediaan Mattress & Mebel': '1402-01', '1125 Persediaan Material Perkakas': '1402-01', '1127 Persediaan Barang lain lain': '1402-01', '1128 Persediaan Bahan Penolong': '1402-02', '1129 Persediaan Barang Dagang': '1404-01',
+      '1126 Persediaan Bahan Habis Pakai': '1402-01', '5101 Pembelian Bahan Baku': '5022-01', '5102 Upah Tenaga Kerja Langsung': '5050-01', '5103 Gaji Tenaga Kerja Tidak Langsung': '5051-01', '5104 Listrik Pabrik': '5059-01', '5105 Penyusutan Mesin': '5058-01', '6101 Gaji Karyawan': '5311-01' });
+    for (const [k, n] of [['1120', 'Persediaan Barang'], ['1121', 'Persediaan Barang Dagang'], ['5100', 'Pembelian']]) assert.ok(!/^(1401|5001)-/.test(S.saran(k, n).a), n);
+    S.jenis('X');
+    uji({ '1120 Persediaaan Barang': '1401-01', '1121 Persediaan Barang Dagang': '1401-01', '1124 Persediaan Bahan Baku': '1402-01' });
+  } finally { S.jenis('D'); }
+  uji({ '1125 Persediaan Material Perkakas': '1401-01', '1123 Persediaan Mattress & Mebel': '1401-01', '5104 Listrik Pabrik': '5322-01', '1101 Kas Kecil': '1101-01' });
+});
+test('bangunan dalam penyelesaian (CIP) punya akun sendiri', () => {
+  for (const n of ['Bangunan Dalam Progress (CIP)', 'Bangunan Dalam Penyelesaian', 'Construction in Progress']) assert.equal(S.saran('1302', n).a, '1523-03', n);
+  assert.equal(S.saran('1301', 'Bangunan').a, '1523-02');
+  assert.notEqual(S.saran('1303', 'Mesin Dalam Penyelesaian').a, '1523-03');
 });

@@ -159,7 +159,7 @@ const due20=m=>D(m+1,20)`],
   ['tahun 25b: saldo awal mundur ke tahun lain', "S.setup.saTgl=v;syncAset();logAct('Mengubah tanggal saldo awal',fd(v));saDone('Tanggal saldo awal jadi '+fd(v))", "TahunBuku.mundur(S,v);syncAset();logAct('Mengubah tanggal saldo awal',fd(v));saDone('Tanggal saldo awal jadi '+fd(v));if(CoreLS.cekTahun)CoreLS.cekTahun()"],
   /* ----- COA klien (web/coa-klien.js, layar di addon-coa.js) ----- */
   ['COA klien: nama rekening', "window.__rekCari=cari;", "window.__rekCari=cari;window.__rek={BANKS,baku,dipakai,namai,batalNama};"],
-  ['COA klien: pinjam pembaca file dan saran akun', "SIM.rekonStatus=rkStatus;SIM.cekTutup=cekTutup;", "SIM.rekonStatus=rkStatus;SIM.cekTutup=cekTutup;\nwindow.__glPetak={saran,readFile,saveFile,mulai:()=>{window.__BU=new Set(Object.values(GLM()).filter(a=>/^1101-0[2-9]$/.test(a)))}};"],
+  ['COA klien: pinjam pembaca file dan saran akun', "SIM.rekonStatus=rkStatus;SIM.cekTutup=cekTutup;", "SIM.rekonStatus=rkStatus;SIM.cekTutup=cekTutup;\nwindow.__glPetak={saran,bisa,readFile,saveFile,mulai:()=>{window.__BU=new Set(Object.values(GLM()).filter(a=>/^1101-0[2-9]$/.test(a)))}};"],
   ['COA klien: tab', "['coa-peta','Pemetaan ke Coretax']", "['coa-klien','Upload COA klien'],['coa-peta','Pemetaan ke Coretax']"],
   ['tahun 26: rugi 5 tahun', "const SA_RY=[2021,2022,2023,2024,2025];", "const SA_RY=[5,4,3,2,1].map(n=>Y-n);"],
   ['tahun 27: rugi 5 tahun', "kerugian 2021 sampai 2025", "kerugian ${Y-5} sampai 2025"],
