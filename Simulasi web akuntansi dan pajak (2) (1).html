@@ -1695,6 +1695,8 @@ const pakaiGol=()=>/^[MX]$/.test(SS().setup.jenisUsaha||'')||BRG.some(b=>b.gol);
 const OPT_GOL=()=>[['','Barang dagangan'],...Object.entries(GOL_BRG).map(([k,g])=>[k,g[2]])];
 
 /* ---------- Profil ---------- */
+/* deskripsi perusahaan: hanya keterangan (bahan CALK), tidak dipakai hitungan apa pun */
+const DESK=[['kegiatan','Kegiatan usaha','mis. membuat dan mengekspor furnitur'],['produk','Produk utama','mis. kursi, meja, rangka'],['proses','Proses produksi','mis. rangka dibuat sendiri, lalu dirakit dan di-finishing'],['pasar','Pasar','mis. ekspor dan lokal'],['akta','Akta pendirian','nomor, tanggal, dan nama notaris'],['lokasi','Lokasi kantor dan pabrik','mis. kantor di Cirebon, pabrik di Majalengka']];
 PG.profil=()=>{const s=SS().setup;
  return ph('Pengaturan','Profil usaha','Identitas usaha dan penanggung jawab pembukuan. Jenis usaha menentukan akun COA induk. Metode persediaan dan nomor voucher ada di menu Cara pembukuan.')+
  `<form data-sf="profil" id="fProf" novalidate>
@@ -1709,6 +1711,8 @@ PG.profil=()=>{const s=SS().setup;
  <p class="hint">Jenis usaha menentukan akun di COA induk dan Lampiran 1 SPT Badan (Umum L1-A, Manufaktur L1-B, Dagang L1-C, Jasa L1-D). Bukan PKP: penjualan tanpa PPN, PPN masukan tidak dikreditkan tapi masuk ke harga beli/biaya, dan tidak ada SPT Masa PPN. Angsuran PPh 25 diatur di Kalender & parameter. Standar laporan hanya mengubah susunan laba rugi dan arus kas, bukan jurnal atau pajak; SAK EMKM dan SAK EP saat ini memakai susunan yang sama.</p></div>
  <div class="card"><h3>Identitas pengguna <span class="m">penanggung jawab pembukuan</span></h3><div class="form" style="grid-template-columns:1fr">
  <label>Nama staf<input name="staf" value="${esc(s.staf||'')}" placeholder="yang menginput transaksi"></label><label>Manajer<input name="manajer" value="${esc(s.manajer||'')}" placeholder="yang memeriksa"></label><label>Direktur<input name="direktur" value="${esc(s.direktur||'')}" placeholder="yang menyetujui / menandatangani"></label></div></div></div>
+ <div class="card" style="margin-top:16px"><h3>Deskripsi perusahaan <span class="m">boleh dikosongkan</span></h3><div class="form" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))">${DESK.map(([k,l,p])=>`<label>${l}<textarea name="desk_${k}" rows="2" maxlength="1000" placeholder="${p}">${esc((s.desk||{})[k]||'')}</textarea></label>`).join('')}</div>
+ <p class="hint">Gambaran singkat untuk staf dan konsultan, dan bisa disalin ke Catatan atas Laporan Keuangan. Tidak memengaruhi jurnal, laporan, atau pajak.</p></div>
  <div class="card" style="margin-top:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><p class="hint" style="margin:0">Tanggal simulasi dikunci di 14 Des 2026 supaya status jatuh tempo pajak bisa dicoba.</p><button class="btn" type="submit">Simpan profil</button></div></form>`+simNote2};
 PG['cara-pembukuan']=()=>{const s=SS().setup;
  return ph('Pengaturan','Cara pembukuan','Menentukan jurnal otomatis, alur persetujuan dan nomor voucher. Tarif PPN ada di Kalender & parameter.')+
@@ -1727,7 +1731,7 @@ PG['cara-pembukuan']=()=>{const s=SS().setup;
 
 PREV.profil=f=>{if(f.elements.pkp&&f.elements.pkpTgl)f.elements.pkpTgl.disabled=f.elements.pkp.value==='0'};
 FORMS.profil=f=>{const S=SS();const E_=f.elements,g=n=>E_[n].value;const old=S.setup.metode;
- if(E_.nama){Object.assign(S.setup,{nama:g('nama').trim()||'Usaha simulasi',npwp:g('npwp').trim(),bentuk:g('bentuk'),klu:g('klu').trim(),jenisUsaha:g('ju'),...(E_.standar?{standar:g('standar')}:{}),pkp:g('pkp')!=='0',pkpTgl:g('pkp')!=='0'?g('pkpTgl'):'',telp:g('telp').trim(),hp:g('hp').trim(),email:g('email').trim(),alamat:g('alamat').trim(),staf:g('staf').trim(),manajer:g('manajer').trim(),direktur:g('direktur').trim()});ST.tab.cij=S.setup.jenisUsaha}
+ if(E_.nama){Object.assign(S.setup,{nama:g('nama').trim()||'Usaha simulasi',npwp:g('npwp').trim(),bentuk:g('bentuk'),klu:g('klu').trim(),jenisUsaha:g('ju'),...(E_.standar?{standar:g('standar')}:{}),pkp:g('pkp')!=='0',pkpTgl:g('pkp')!=='0'?g('pkpTgl'):'',telp:g('telp').trim(),hp:g('hp').trim(),email:g('email').trim(),alamat:g('alamat').trim(),staf:g('staf').trim(),manajer:g('manajer').trim(),direktur:g('direktur').trim()});const dk={};DESK.forEach(([k])=>{const v=E_['desk_'+k]?g('desk_'+k).trim():'';if(v)dk[k]=v});if(Object.keys(dk).length)S.setup.desk=dk;else delete S.setup.desk;ST.tab.cij=S.setup.jenisUsaha}
  if(E_.metode)Object.assign(S.setup,{metode:g('metode'),auto:E_.auto.checked,kunci:g('kunci'),susut:g('susut'),basis:g('basis'),skema:g('skema'),...(E_.catat?{catat:g('catat')}:{})});
  if(E_.pph25)S.setup.pph25=nv(g('pph25'));
  logAct('Mengubah profil',S.setup.nama+' · '+S.setup.metode);SIM.commit();setCo();toast(old!==S.setup.metode?'Metode diganti ke '+S.setup.metode+'; laporan dihitung ulang':(E_.nama?'Profil disimpan':E_.pph25?'Angsuran PPh 25 disimpan':'Cara pembukuan disimpan'));rerender()};
