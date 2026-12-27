@@ -35,16 +35,18 @@ function perNota(t,inv,saldo){if(!inv.length)return `<p class="hint" style="marg
 PG.umur=()=>{const e=E(),t=tabv('um',ARR),O=pilihan(t,e),k=O.some(([a])=>a===ST.pnA)?ST.pnA:'usaha',H=hitung(t,k,e),saldo=(t==='Piutang'?1:-1)*[...H.akun].reduce((s,a)=>s+(e.bal[a]||0),0),rinci=ST.pnK?rincian(t,H,ST.pnK):null,ok=Math.abs(H.total-saldo)<1;
  return ph('Laporan & review','Umur piutang & utang','Sisa per pelanggan dan pemasok dari semua jurnal, sampai '+fd(e.cut)+'.')+`<div class="card">${tabs('um',ARR)}
  ${rinci||`${O.length>1?`<label class="form" style="margin-bottom:12px"><span class="hint">Jenis ${t.toLowerCase()}</span><select id="pnAkun">${O.map(([a,l])=>`<option value="${a}"${a===k?' selected':''}>${esc(l)}</option>`).join('')}</select></label>`:''}${daftar(t,H)}
- <p class="hint">Total ${ang(R(H.total))}, saldo buku besar ${ang(R(saldo))} ${ok?pill('Cocok','p-ok'):pill('Tidak cocok','p-bad')}${H.lunas?` ${H.lunas} nama lain sudah lunas.`:''} Klik nama untuk melihat transaksinya.</p>
- ${H.daftar.length?'<div class="acts" style="justify-content:flex-start"><button type="button" class="btn s o" data-pnb="unduh">Unduh daftar (CSV)</button></div>':''}`}</div>
+ <p class="hint">Total ${ang(R(H.total))}, saldo buku besar ${ang(R(saldo))} ${ok?pill('Cocok','p-ok'):pill('Tidak cocok','p-bad')}${H.lunas?` ${H.lunas} nama lain sudah lunas.`:''} Klik nama untuk melihat transaksinya.</p>`}</div>
  ${!rinci&&k==='usaha'?`<div class="card" style="margin-top:16px"><h3>Umur per nota</h3>${perNota(t,nota(t,e),saldo)}</div>`:''}`};
 /* panel kontrol di beranda */
 window.__puCek=()=>{const e=E(),n=ARR.reduce((s,t)=>{const H=hitung(t,'usaha',e);return s+H.minus.length+(H.tanpa?1:0)},0);return n?`<a href="#umur">${pill(n+' perlu dicek','p-warn')}</a>`:pill('OK','p-ok')};
 
-function unduh(){const e=E(),t=tabv('um',ARR),O=pilihan(t,e),k=O.some(([a])=>a===ST.pnA)?ST.pnA:'usaha',H=hitung(t,k,e),q=s=>{let x=String(s);if(/^[=+\-@]/.test(x)&&!/^-?\d+$/.test(x))x="'"+x;return /[;"\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x};
- window.__glPetak.saveFile(t+'_per_nama_'+e.cut+'.csv','\uFEFF'+[['Nama','Bertambah','Berkurang','Sisa','Catatan'],...H.daftar.map(o=>[o.nama||JN,R(o.tambah),R(o.kurang),R(o.sisa),[!o.key?'Tanpa nama':'',o.key&&o.sisa<0?'Minus':'',o.mirip?'Mirip '+o.mirip.join(', '):''].filter(Boolean).join('. ')]),['Total','','',R(H.total),'']].map(r=>r.map(q).join(';')).join('\r\n'),'text/csv')}
+/* daftar per nama, atau transaksi satu nama bila sedang dibuka */
+window.__umUnduh=()=>{const e=E(),t=tabv('um',ARR),O=pilihan(t,e),k=O.some(([a])=>a===ST.pnA)?ST.pnA:'usaha',H=hitung(t,k,e),akun=O.find(o=>o[0]===k)[1],periode='Per '+fd(e.cut),q=ST.pnK&&H.semua.find(x=>(x.key||'-')===ST.pnK);
+ if(q){let s=0;return {nama:t+' per nama',judul:akun+' '+(q.nama||JN),berkas:t+' '+(q.nama||JN),periode,kolom:[{t:'Tanggal',p:1},{t:'Voucher',p:1},{t:'Keterangan'},{t:'Bertambah',r:1},{t:'Berkurang',r:1},{t:'Sisa',r:1}],baris:[...q.baris.slice().sort((a,b)=>a.tgl<b.tgl?-1:a.tgl>b.tgl?1:0).map(b=>{s+=b.v;return {s:[fds(b.tgl),b.vch,b.ket,b.v>0?R(b.v):'',b.v<0?R(-b.v):'',R(s)]}}),{g:'tot',s:['','','Jumlah',R(q.tambah),R(q.kurang),R(q.sisa)]}]}}
+ const J=f=>R(H.daftar.reduce((s,o)=>s+o[f],0));
+ return {nama:t+' per nama',judul:'Daftar '+akun+' per Nama',berkas:t+' per nama',periode,kosong:!H.daftar.length,kolom:[{t:t==='Piutang'?'Pelanggan':'Pemasok'},{t:'Bertambah',r:1},{t:'Berkurang',r:1},{t:'Sisa',r:1}],baris:[...H.daftar.map(o=>({s:[o.nama||JN,R(o.tambah),R(o.kurang),R(o.sisa)]})),{g:'tot',s:['Jumlah',J('tambah'),J('kurang'),J('sisa')]}]}};
 V.addEventListener('click',ev=>{if(ev.target.closest('[data-tab="um"]')){ST.pnK=null;ST.pnA='usaha';return}
- const b=ev.target.closest('[data-pnb]');if(b){if(b.dataset.pnb==='kembali'){ST.pnK=null;rerender()}else unduh();return}
+ const b=ev.target.closest('[data-pnb]');if(b){ST.pnK=null;rerender();return}
  const r=ev.target.closest('[data-pn]');if(r){ST.pnK=r.dataset.pn;rerender();scrollTo(0,0)}},true);
 V.addEventListener('change',ev=>{if(ev.target.id==='pnAkun'){ST.pnA=ev.target.value;ST.pnK=null;rerender()}});
 addEventListener('hashchange',()=>{ST.pnK=null});

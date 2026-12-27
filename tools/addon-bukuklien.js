@@ -49,6 +49,9 @@ function simpan(){const S=SS(),f=document.getElementById('fBk'),K=S.coaKlien,H=h
 function unduh(){const q=s=>{const t=String(s);return /[;"\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t},L=hitung().akun.filter(o=>Math.abs(o.saldo)>=.5);
  window.__glPetak.saveFile('Neraca_saldo_klien_'+E().cut+'.csv','\uFEFF'+[['Kode Akun','Nama Akun','Debit','Kredit','COA Coretax'],...L.map(o=>[o.kode,o.klien?o.nama||nmK(o.kode):COA[o.kode][0],o.saldo>0?Math.round(o.saldo):'',o.saldo<0?Math.round(-o.saldo):'',o.app.map(co).join(' / ')])].map(r=>r.map(q).join(';')).join('\r\n'),'text/csv')}
 
+window.__bkUnduh=()=>{if(!klien())return null;const H=hitung(),L=H.akun.filter(o=>o.klien||Math.abs(o.saldo)>=.5||o.n),o=L.find(z=>z.id===ST.bkAk)||L.find(z=>z.n)||L[0];
+ return {pilih:o&&o.kode,akun:L.map(z=>({kode:z.kode,nama:z.klien?z.nama||nmK(z.kode):COA[z.kode][0],saldo:z.saldo,baris:H.baris.filter(b=>b.id===z.id)}))}};
+
 PG['buku-besar']=()=>{if(!klien()){if(!['Neraca saldo','Buku besar'].includes(tabv('bb',ARR)))ST.tab.bb=ARR[0];const h=lama();return ada()?h.replace('<div class="card">',m=>pilihMode()+m):h}
  if(!ARR.includes(tabv('bb',ARR)))ST.tab.bb=ARR[0];
  const H=hitung(),t=tabv('bb',ARR);

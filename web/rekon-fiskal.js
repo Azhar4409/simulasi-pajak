@@ -68,10 +68,12 @@
     });
     const dihitung = u => u.st === 'Diterima' || u.st === 'Diubah';
     /* satu biaya tidak boleh dikoreksi dua kali: seluruh akun sudah dikoreksi, atau satu transaksi kena dua kata kunci */
+    const akunSebagian = new Set(L.filter(u => u.id.startsWith('kor:') && u.st === 'Diubah').map(u => u.a));
     const akunPenuh = new Set(L.filter(u => u.id.startsWith('kor:') && u.st === 'Diterima').map(u => u.a)), baris = new Map();
     L.forEach(u => {
       if (!u.id.startsWith('desk:')) return;
       if (akunPenuh.has(u.a)) { u.dobel = 'Sudah termasuk koreksi seluruh akun ' + u.a; return; }
+      if (akunSebagian.has(u.a)) u.rawan = true; /* nilainya mungkin sudah termasuk koreksi sebagian akunnya */
       if (!dihitung(u) || !u.baris) return;
       if (baris.has(u.baris)) u.dobel = 'Transaksi ini sudah dikoreksi'; else baris.set(u.baris, u);
     });
@@ -133,6 +135,15 @@
     cek(!u.v || nilai <= Math.round(u.v), 'Nilai koreksi tidak boleh lebih besar dari nilai di buku.');
     return catat(lama, { st: 'Diubah', nilai, ...isi, alasan: cekAlasan(d.alasan) }, o, 'ubah');
   }
+  /* usulan yang boleh diputuskan bersama-sama: belum diputuskan, atau sudah punya keputusan */
+  const bisaSekaligus = u => !u.manual && !u.dobel && !u.info && u.v > 0 && (u.st === 'Usulan' || !!u.putusan);
+  /* satu keputusan untuk banyak usulan. Kode dan sifat tetap menurut usulannya masing-masing; satu saja gagal, tidak ada yang tersimpan */
+  function putuskanBanyak(putusan, L, d, o) {
+    cek(['Diterima', 'Ditolak', 'Usulan'].includes(d.st), 'Pilih keputusannya.');
+    const P = L.filter(u => bisaSekaligus(u) && (d.st !== 'Usulan' || u.st !== 'Usulan'));
+    cek(P.length, d.st === 'Usulan' ? 'Usulan yang dipilih belum punya keputusan.' : 'Pilih dulu usulannya.');
+    return Object.fromEntries(P.map(u => [u.id, putuskan(putusan, u, { st: d.st, kode: u.kode, sifat: u.sifat, alasan: d.alasan }, o)]));
+  }
   /* koreksi yang ditambah sendiri; membatalkannya tidak menghapus catatannya */
   function manual(putusan, lama, d, o) {
     cek(!terkunci(putusan), 'Rekonsiliasi fiskal sudah disetujui. Buka kembali dulu.');
@@ -168,5 +179,5 @@
     return ['laba', 'pos', 'neg'].some(k => Math.abs((dulu[k] || 0) - kini[k]) > batas) ? { dulu, kini } : null;
   }
 
-  root.RekonFiskal = Object.freeze({ KODE, SIFAT, STATUS, SAH, kodeDari, kodeArah, umurFiskal, susutBulan, susut, terapkan, perlu, ringkas, koreksi, andai, kertasKerja, putuskan, manual, daftarManual, idManual, setujui, buka, berubah, terkunci });
+  root.RekonFiskal = Object.freeze({ KODE, SIFAT, STATUS, SAH, kodeDari, kodeArah, umurFiskal, susutBulan, susut, terapkan, perlu, ringkas, koreksi, andai, kertasKerja, putuskan, putuskanBanyak, bisaSekaligus, manual, daftarManual, idManual, setujui, buka, berubah, terkunci });
 })(typeof window !== 'undefined' ? window : globalThis);

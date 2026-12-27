@@ -93,6 +93,11 @@ const ppnWajib=m=>S.setup.pkp!==false&&masaBuku(m)&&!(S.setup.pkpTgl&&S.setup.pk
 const adaObjek=(j,m)=>j==='SPT Masa PPN'?ppnWajib(m):masaBuku(m)&&(/21/.test(j)?['bruto21','pph21']:['dpp23','pph23','dpp42','pph42','dpp22','pph22','dpp26','pph26']).some(k=>TX[k][m])||(/21/.test(j)&&!!window.__g21Lebih&&window.__g21Lebih(m).v>0);
 window.__adaObjek=adaObjek;`],
   ['status lapor tanpa objek', "}else if(due<POS){st='Belum lapor';cls='p-bad'}", "}else if(due<POS&&!adaObjek(j,m)){st='Tidak ada objek';cls='p-mute'}else if(due<POS){st='Belum lapor';cls='p-bad'}"],
+  /* saldo awal yang masuk lewat Upload GL (jurnal 1 Januari, hanya akun neraca) bukan arus kas, dan menjadi pembanding 31 Desember tahun lalu */
+  ['saldo awal dari jurnal: arus kas', "function arusKas(e){const by=new Map();e.J.forEach(j=>{if(j.vch==='SA')return;", "const awalJurnal=e=>{const B=new Map();e.J.forEach(j=>{if(j.vch!=='SA'&&j.tgl===TAHUN.Y+'-01-01'&&j.src&&typeof j.src==='object')B.set(j.vch,[...(B.get(j.vch)||[]),j])});return new Set([...B].filter(([,L])=>/saldo[\\s_-]*awal/i.test(L[0].src.no+' '+L[0].src.ket)&&L.every(j=>/^[123]/.test(j.a))).map(([v])=>v))};\nconst saldoAwal=e=>{const o={...SA},W=awalJurnal(e);e.J.forEach(j=>{if(W.has(j.vch))o[j.a]=(o[j.a]||0)+j.d-j.k});return o};\nfunction arusKas(e){const SA=saldoAwal(e),W=awalJurnal(e),by=new Map();e.J.forEach(j=>{if(j.vch==='SA'||W.has(j.vch))return;"],
+  ['saldo awal dari jurnal: neraca', "const e=E(),L=e.L;for(const k in GRP)delete GRP[k];", "const e=E(),L=e.L,SA=saldoAwal(e);for(const k in GRP)delete GRP[k];"],
+  ['unduh PDF: tombol contoh', "Neraca lajur</a>':''}`+btn('Unduh PDF','mock',1))+", "Neraca lajur</a>':''}`)+"],
+  ['unduh: jurnal sesuai saringan', "const PIV=[['','Tanpa ringkasan']", "window.__juFilt=()=>filt(flat(E()));const PIV=[['','Tanpa ringkasan']"],
   ['wajib lapor PPN', "lapor:dueEnd(m),denda:500000,wajibLapor:true,", "lapor:dueEnd(m),denda:500000,wajibLapor:window.__adaObjek('SPT Masa PPN',m),"],
   ['DPP di rincian pajak', "+(x.ket?' · '+x.ket:''),n:p})};", "+(x.ket?' · '+x.ket:''),n:p,dpp:v})};"],
   ['catatan contoh di dashboard 1', '<p class="hint">Mei: PPN masukan naik karena beli rak & freezer. Beras dan gula dibebaskan PPN, jadi PPN keluaran lebih kecil dari omzet.</p>', '${SIM.S.pid===\'contoh\'?\'<p class="hint">Mei: PPN masukan naik karena beli rak & freezer. Beras dan gula dibebaskan PPN, jadi PPN keluaran lebih kecil dari omzet.</p>\':\'\'}'],
@@ -337,7 +342,7 @@ function kreditPph(cut){const D0=docs.filter(x=>x.tgl<=cut&&!(x.J||[]).some(j=>/
 }
 /* koleksi aturan pajak tetap satu sumber: pajak.js */
 const rules = between(fs.readFileSync(path.join(ROOT, 'pajak.js'), 'utf8'), 'const ATURAN = [', '\n];').text;
-const addon = ['addon.js', 'addon-pajak.js', 'addon-bupot.js', 'addon-spt.js', 'addon-cocok.js', 'addon-sp2dk.js', 'addon-fiskal.js', 'addon-badan.js', 'addon-coa.js', 'addon-bukuklien.js', 'addon-jenis.js', 'addon-bahan.js', 'addon-input.js', 'addon-rekap.js', 'addon-umur.js'].map(name => fs.readFileSync(path.join(ROOT, 'tools', name), 'utf8')).join('\n');
+const addon = ['addon.js', 'addon-pajak.js', 'addon-bupot.js', 'addon-spt.js', 'addon-cocok.js', 'addon-sp2dk.js', 'addon-fiskal.js', 'addon-badan.js', 'addon-coa.js', 'addon-bukuklien.js', 'addon-jenis.js', 'addon-bahan.js', 'addon-input.js', 'addon-rekap.js', 'addon-umur.js', 'addon-unduh.js'].map(name => fs.readFileSync(path.join(ROOT, 'tools', name), 'utf8')).join('\n');
 /* tahun yang ditulis di teks layar mengikuti tahun buku yang dibuka */
 app = yearText(app, [app.indexOf('function genSeed()'), app.indexOf('/* ====== pajak per masa dari buku')]);
 app = app.replace('/*ADDON*/', () => `window.ATURAN_PAJAK=[${rules}\n];\n${addon}`);
@@ -392,6 +397,7 @@ fs.writeFileSync(path.join(ROOT, 'index.html'), `<!DOCTYPE html>
 <script src="web/minta-data.js"></script>
 <script src="web/rekap.js"></script>
 <script src="web/per-nama.js"></script>
+<script src="web/laporan-pdf.js"></script>
 <script src="web/buku-klien.js"></script>
 <script type="module" src="web/bridge.mjs"></script>
 </body>

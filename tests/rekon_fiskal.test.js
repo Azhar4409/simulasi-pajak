@@ -192,3 +192,15 @@ test('core: koreksi tahun buku berikutnya dijaga dengan cara yang sama', async (
   await c.salah(th({ ...sah(), [U.id]: RF.putuskan(putus, U, { st: 'Ditolak', alasan: 'Diubah setelah disetujui' }, O) }), /sudah disetujui/);
   await c.salah(c.buku({}), /tidak boleh dihapus/);
 });
+
+test('putuskan sekaligus: kode masing-masing dipertahankan, dan gagal satu berarti tidak ada yang tersimpan', () => {
+  const a = usul({ id: 'desk:1:sumbangan:5399-03', a: '5399-03', kode: 'FPO-05', sifat: T.sifat, st: 'Usulan', v: 100 }), b = usul({ id: 'desk:2:sanksi:5399-03', a: '5399-03', kode: 'FPO-12', sifat: T.sifat, st: 'Usulan', v: 50 });
+  const N = RF.putuskanBanyak({}, [a, b, { ...a, id: 'x', dobel: 'Sudah' }, { ...a, id: 'man:1', manual: true }], { st: 'Diterima', alasan: '' }, O);
+  assert.deepEqual(Object.entries(N).map(([k, v]) => [k, v.st, v.kode, v.riwayat.length]), [[a.id, 'Diterima', 'FPO-05', 1], [b.id, 'Diterima', 'FPO-12', 1]]);
+  assert.throws(() => RF.putuskanBanyak({}, [a, b], { st: 'Ditolak', alasan: 'pendek' }, O), /10 huruf/);
+  assert.throws(() => RF.putuskanBanyak({}, [a], { st: 'Usulan' }, O), /belum punya keputusan/);
+  assert.throws(() => RF.putuskanBanyak({}, [a], { st: 'Diubah', nilai: 5 }, O), /Pilih keputusannya/);
+  const batal = RF.putuskanBanyak(N, [{ ...a, st: 'Diterima', putusan: N[a.id] }], { st: 'Usulan' }, O);
+  assert.deepEqual([batal[a.id].st, batal[a.id].riwayat.length], ['Usulan', 2]);
+  assert.throws(() => RF.putuskanBanyak({ [RF.SAH]: { st: RF.SAH } }, [a], { st: 'Diterima' }, O), /sudah disetujui/);
+});

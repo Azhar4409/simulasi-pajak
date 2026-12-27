@@ -9,7 +9,7 @@ const F=()=>SS().fiskal||{};
 const o=()=>({oleh:(CoreLS.akun&&CoreLS.akun.nama)||'',waktu:waktu()});
 const TAB=[['perlu','Perlu diputuskan'],['ikut','Dikoreksi'],['tolak','Tidak dikoreksi'],['semua','Semua']];
 const LAB=u=>u.dobel?['Sudah termasuk','p-mute']:u.basi?['Nilai berubah','p-warn']:u.info&&u.st==='Usulan'?['Isi bila ada','p-mute']:({Usulan:['Belum diputuskan','p-warn'],Diterima:[u.otomatis?'Otomatis':'Dikoreksi','p-ok'],Diubah:[u.manual?'Ditambah sendiri':'Dikoreksi sebagian','p-ok'],Ditolak:['Tidak dikoreksi','p-mute']})[u.st];
-let BK='',FM='',FL='',Q='',ALL=false;
+let BK='',FM='',FL='',Q='',ALL=false,TAMPIL=[];const SEL=new Set();
 const namaAkun=a=>COA[a]?COA[a][0]:a;
 /* koreksi dihitung sampai tanggal terakhir pembukuan, tidak mengikuti pilihan bulan di atas layar */
 function data(){const B=badan(POS),L=window.__usulanFiskal(B.E),r=RF.ringkas(L),A=RF.andai(L),BA=badan(POS,RF.koreksi(A)),sf=window.__susutFiskal(POS);
@@ -19,11 +19,19 @@ function data(){const B=badan(POS),L=window.__usulanFiskal(B.E),r=RF.ringkas(L),
 /* ---------- daftar ---------- */
 const saring=L=>{const f=FL||(RF.perlu(L).length?'perlu':'semua'),q=Q.trim().toLowerCase(),P=new Set(RF.perlu(L));return [f,L.filter(u=>(f==='semua'||(f==='perlu'?P.has(u):f==='ikut'?u.ikut:u.st==='Ditolak'))&&(!q||[u.a,u.n,u.kode,u.src].join(' ').toLowerCase().includes(q)))]};
 const X0={kunci:false};
-const baris=u=>{const [t,c]=LAB(u);return `<tr${u.id===BK?' style="background:var(--soft)"':''}><td>${u.a?`<b>${esc(u.a)}</b> `:''}${esc(u.n)}<br><small class="hint">${esc(u.dobel||u.src||'')}</small></td><td class="r">${u.manual?'–':rp(u.v)}</td><td class="r">${u.ikut?(u.arah>0?'+':'−')+rp(u.nilai):'–'}</td><td style="white-space:nowrap">${esc(u.kode||'–')}</td><td>${pill(t,c)}</td><td><button type="button" class="btn s o" data-rf="pilih" data-id="${esc(u.id)}">${u.id===BK?'Tutup':u.st==='Usulan'&&!u.info&&!u.dobel&&!X0.kunci&&ub()?'Putuskan':'Lihat'}</button></td></tr>`};
-function daftar(X){X0.kunci=X.kunci;const [f,L]=saring(X.L),n=k=>k==='perlu'?X.r.perlu:k==='ikut'?X.L.filter(u=>u.ikut).length:k==='tolak'?X.L.filter(u=>u.st==='Ditolak').length:X.L.length,lihat=ALL?L:L.slice(0,25);
+const bisaPilih=u=>!X0.kunci&&ub()&&RF.bisaSekaligus(u);
+const baris=u=>{const [t,c]=LAB(u);return `<tr${u.id===BK?' style="background:var(--soft)"':''}><td><div class="rfPil">${bisaPilih(u)?`<input type="checkbox" data-rfs="${esc(u.id)}"${SEL.has(u.id)?' checked':''} aria-label="Pilih ${esc(u.n)}">`:''}<div>${u.a?`<b>${esc(u.a)}</b> `:''}${esc(u.n)}<br><small class="hint">${esc(u.dobel||u.src||'')}${u.rawan&&!u.dobel?'. Akun ini sudah dikoreksi sebagian, cek supaya tidak dobel':''}</small></div></div></td><td class="r">${u.manual?'–':rp(u.v)}</td><td class="r">${u.ikut?(u.arah>0?'+':'−')+rp(u.nilai):'–'}</td><td style="white-space:nowrap">${esc(u.kode||'–')}</td><td>${pill(t,c)}</td><td><button type="button" class="btn s o" data-rf="pilih" data-id="${esc(u.id)}">${u.id===BK?'Tutup':u.st==='Usulan'&&!u.info&&!u.dobel&&!X0.kunci&&ub()?'Putuskan':'Lihat'}</button></td></tr>`};
+/* satu keputusan untuk semua baris yang dicentang */
+function barPilih(){const B=TAMPIL.filter(bisaPilih),P=B.filter(u=>SEL.has(u.id));if(B.length<2&&!P.length)return '<div id="rfBar"></div>';
+ const tot=P.reduce((s,u)=>s+u.v,0),rw=P.filter(u=>u.rawan&&u.st==='Usulan').length,ada=P.some(u=>u.st!=='Usulan');
+ return `<div id="rfBar" class="rfBar"><label class="rfCek"><input type="checkbox" data-rfs="*"${P.length&&P.length===B.length?' checked':''}> Pilih semua (${B.length})</label>${P.length?`<form class="rfForm" data-aksi="sekaligus" novalidate style="margin-top:12px"><p style="margin:0 0 10px"><b>${P.length} usulan dipilih, nilainya Rp${rp(tot)}</b></p>${rw?`<p class="note" style="margin:0 0 10px">${rw} usulan berasal dari akun yang sudah dikoreksi sebagian. Kalau nilainya sudah termasuk di situ, pilih Tidak dikoreksi supaya tidak dobel.</p>`:''}<div class="form"><label>Keputusan<select name="st"><option value="Diterima">Koreksi seluruhnya</option><option value="Ditolak">Tidak dikoreksi</option>${ada?'<option value="Usulan">Batalkan keputusan</option>':''}</select></label><label data-buat="Diterima Ditolak"><span data-buat="Ditolak">Alasan</span><span data-buat="Diterima">Catatan (boleh kosong)</span><input name="alasan" maxlength="300"></label></div><div class="acts" style="margin-top:12px;justify-content:flex-start"><button class="btn">Putuskan sekaligus</button><button type="button" class="btn o" data-rf="kosongkan">Kosongkan pilihan</button></div></form>`:'<span class="hint">Centang beberapa usulan untuk memutuskannya sekaligus.</span>'}</div>`}
+function segarPilih(){const b=document.getElementById('rfBar');if(!b)return;const f=b.querySelector('form'),v=f&&[f.elements.st.value,f.elements.alasan.value];b.outerHTML=barPilih();const g=document.querySelector('#rfBar form');
+ if(g&&v){if([...g.elements.st.options].some(x=>x.value===v[0]))g.elements.st.value=v[0];g.elements.alasan.value=v[1]}V.querySelectorAll('[data-rfs]').forEach(c=>{if(c.dataset.rfs!=='*')c.checked=SEL.has(c.dataset.rfs)});segar()}
+function daftar(X){X0.kunci=X.kunci;const [f,L]=saring(X.L);TAMPIL=L;const ada=new Set(L.filter(bisaPilih).map(u=>u.id));[...SEL].forEach(id=>{if(!ada.has(id))SEL.delete(id)});const n=k=>k==='perlu'?X.r.perlu:k==='ikut'?X.L.filter(u=>u.ikut).length:k==='tolak'?X.L.filter(u=>u.st==='Ditolak').length:X.L.length,lihat=ALL?L:L.slice(0,25);
  return `<div class="card" style="margin-top:16px"><div class="rfAtas"><h3 style="margin:0">Daftar koreksi</h3>${ub()&&!X.kunci?'<button type="button" class="btn s o" data-rf="tambah">Tambah koreksi</button>':''}</div>
  <div class="chips" style="margin:12px 0">${TAB.map(([k,t])=>`<button type="button" class="chip${k===f?' on':''}" data-rf="tab" data-v="${k}">${t} (${n(k)})</button>`).join('')}</div>
  <form class="rfCari form" style="margin-bottom:12px"><input name="q" value="${esc(Q)}" placeholder="Cari akun, nama, atau kode, lalu tekan Enter" aria-label="Cari koreksi"></form>
+ ${barPilih()}
  ${L.length?tbl(['Koreksi','>Nilai di buku','>Dikoreksi','Kode','Status',''],lihat.map(baris),'stack'):`<p class="note g" style="margin:0">${Q?'Tidak ada yang cocok dengan pencarian.':f==='perlu'&&X.L.length?'Semua usulan sudah diputuskan.':'Belum ada koreksi di bagian ini.'}</p>`}
  ${L.length>lihat.length?`<div class="acts" style="margin-top:10px;justify-content:center"><button type="button" class="btn s o" data-rf="semua">Tampilkan ${L.length-lihat.length} lagi</button></div>`:''}</div>`}
 
@@ -95,7 +103,8 @@ const lihat=id=>setTimeout(()=>{const e=document.getElementById(id);if(e)e.scrol
 function simpan(id,f,pesan,ket){let baru;try{CoreLS.harus('tax:update');if(id===RF.SAH)CoreLS.harus('transaction:approve');baru=f()}catch(e){toast(e.message);return}
  const S=SS();S.fiskal={...F(),[id]:baru};FM='';logAct(pesan+' (rekonsiliasi fiskal)',ket);SIM.commit();rerender();toast(pesan)}
 V.addEventListener('click',e=>{const b=e.target.closest('[data-rf]');if(!b)return;const a=b.dataset.rf;
- if(a==='tab'){FL=b.dataset.v;ALL=false;rerender();return}
+ if(a==='kosongkan'){SEL.clear();segarPilih();return}
+ if(a==='tab'){SEL.clear();FL=b.dataset.v;ALL=false;rerender();return}
  if(a==='semua'){ALL=true;rerender();return}
  if(a==='pilih'){BK=BK===b.dataset.id?'':b.dataset.id;FM='';rerender();segar();if(BK)lihat('rfRinci');return}
  if(a==='tambah'){BK='';FM='manual';rerender();segar();lihat('rfForm');return}
@@ -107,19 +116,22 @@ V.addEventListener('click',e=>{const b=e.target.closest('[data-rf]');if(!b)retur
 /* isian yang tidak dipakai keputusan terpilih disembunyikan */
 function segar(){document.querySelectorAll('.rfForm').forEach(f=>{const s=f.elements.st;if(s)f.querySelectorAll('[data-buat]').forEach(x=>{x.hidden=!x.dataset.buat.split(' ').includes(s.value)})})}
 new MutationObserver(segar).observe(V,{childList:true});
+V.addEventListener('change',e=>{const id=e.target.dataset&&e.target.dataset.rfs;if(!id)return;if(id==='*')TAMPIL.filter(bisaPilih).forEach(u=>e.target.checked?SEL.add(u.id):SEL.delete(u.id));else if(e.target.checked)SEL.add(id);else SEL.delete(id);segarPilih()});
 V.addEventListener('change',e=>{const f=e.target.closest('.rfForm');if(!f)return;const n=e.target.name;
  if(n==='arah')f.elements.kode.innerHTML=pilKode(+e.target.value,+e.target.value>0?'FPO-12':'FNE-04');
  if(n==='kode'||n==='arah'){const k=RF.kodeDari(f.elements.kode.value);if(k)f.elements.sifat.value=k.sifat}
  segar()});
 V.addEventListener('submit',e=>{const f=e.target;if(!f.classList||!(f.classList.contains('rfForm')||f.classList.contains('rfCari')))return;e.preventDefault();e.stopPropagation();
- if(f.classList.contains('rfCari')){Q=f.elements.q.value;ALL=false;rerender();return}
+ if(f.classList.contains('rfCari')){SEL.clear();Q=f.elements.q.value;ALL=false;rerender();return}
  const d=Object.fromEntries([...f.elements].filter(x=>x.name).map(x=>[x.name,x.type==='checkbox'?x.checked:x.value])),a=f.dataset.aksi,X=data();
  if(a==='putus'){const u=X.L.find(z=>z.id===f.dataset.id);if(u)simpan(u.id,()=>RF.putuskan(F(),u,d,o()),'Keputusan disimpan',[u.a,u.n,d.st].filter(Boolean).join(' · '));return}
+ if(a==='sekaligus'){let N;const P=X.L.filter(u=>SEL.has(u.id));try{CoreLS.harus('tax:update');N=RF.putuskanBanyak(F(),P,d,o())}catch(e){toast(e.message);return}
+  const n=Object.keys(N).length,S=SS(),t=({Diterima:'dikoreksi',Ditolak:'tidak dikoreksi',Usulan:'dibatalkan keputusannya'})[d.st];S.fiskal={...F(),...N};SEL.clear();BK='';FM='';logAct('Memutuskan '+n+' usulan sekaligus (rekonsiliasi fiskal)',t+' · Rp'+rp(P.filter(u=>N[u.id]).reduce((s,u)=>s+u.v,0)));SIM.commit();rerender();toast(n+' usulan '+t);return}
  if(a==='manual'){const id=RF.idManual(F());simpan(id,()=>RF.manual(F(),null,d,o()),'Koreksi ditambahkan',d.nama);return}
  if(a==='manual-ubah'){simpan(BK,()=>RF.manual(F(),F()[BK],d,o()),'Koreksi diubah',d.nama);return}
  if(a==='hapus'){simpan(BK,()=>RF.manual(F(),F()[BK],{batal:true,alasan:d.alasan},o()),'Koreksi dibatalkan',(F()[BK]||{}).nama);return}
  if(a==='setuju'){if(!d.ok){toast('Centang dulu bahwa koreksinya sudah diperiksa');return}simpan(RF.SAH,()=>RF.setujui(F(),X.L,X.B.L.laba,{...o(),sampai:POS}),'Rekonsiliasi disetujui','Laba fiskal Rp'+rpS(X.B.fiskal));return}
  if(a==='buka')simpan(RF.SAH,()=>RF.buka(F(),d.alasan,o()),'Rekonsiliasi dibuka kembali',d.alasan)},true);
 V.addEventListener('toggle',e=>{if(e.target.id==='rfKata')ST.rfKata=e.target.open},true);
-const css=document.createElement('style');css.textContent='.rfKpi b{font-size:clamp(16px,1.55vw,22px)!important;overflow-wrap:anywhere}.rfAtas{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.rfForm [hidden]{display:none!important}.rfCek{display:flex;gap:10px;align-items:center;font-weight:600}.rfCek input{width:20px;height:20px}.rfCari{grid-template-columns:minmax(0,420px)}#rfRinci .rows>div{flex-wrap:wrap}#rfRinci .rows b{overflow-wrap:anywhere;text-align:right}#rfKata>.card{margin-top:10px!important}';document.head.appendChild(css);
+const css=document.createElement('style');css.textContent='.rfPil{display:flex;gap:10px;align-items:flex-start;text-align:left}.rfPil input,.rfBar .rfCek input{width:18px;height:18px;flex:none;margin:2px 0 0}.rfBar{border:1px solid var(--line,#e2e8f0);border-radius:12px;padding:12px 14px;margin-bottom:12px}.rfKpi b{font-size:clamp(16px,1.55vw,22px)!important;overflow-wrap:anywhere}.rfAtas{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.rfForm [hidden]{display:none!important}.rfCek{display:flex;gap:10px;align-items:center;font-weight:600}.rfCek input{width:20px;height:20px}.rfCari{grid-template-columns:minmax(0,420px)}#rfRinci .rows>div{flex-wrap:wrap}#rfRinci .rows b{overflow-wrap:anywhere;text-align:right}#rfKata>.card{margin-top:10px!important}';document.head.appendChild(css);
 })();
