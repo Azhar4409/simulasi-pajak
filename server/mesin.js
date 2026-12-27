@@ -179,7 +179,7 @@ return {v:1,coaV:2,setup:{nama:'Toko Sinar Jaya',npwp:'0123456789012345',metode:
 function emptyTotal(){const s=emptyState();const now=new Date();const p=n=>String(n).padStart(2,'0');
  s.setup={nama:'Usaha baru',npwp:'',metode:'Periodik',auto:false,pph25:0,bentuk:'CV',saTgl:(now.getFullYear()-1)+'-12-31'};
  s.mitra=[];s.barang=[];s.sa={};s.saInv=[];s.saRinci=[];s.pegawai=[];s.ext={mitra:{},barang:{},aset:{}};
- s.rkRules=[];s.ulang=[];s.kwExtra=[];s.glMap={};s.glImp=[];s.rekon={};s.rkInit=1;s.tutup={};s.uploads=[];s.eqNote={};s.fiskal={};s.cocok={fm:[],bp:[],fmUp:{},bpUp:{}};s.bukti={};s.kursAkhir={};s.nid=0;
+ s.rkRules=[];s.ulang=[];s.kwExtra=[];s.petaPajak={};s.pajakTrx={};s.glMap={};s.glImp=[];s.rekon={};s.rkInit=1;s.tutup={};s.uploads=[];s.eqNote={};s.fiskal={};s.cocok={fm:[],bp:[],fmUp:{},bpUp:{}};s.bukti={};s.kursAkhir={};s.nid=0;
  s.log=[{t:now.getFullYear()+'-'+p(now.getMonth()+1)+'-'+p(now.getDate())+' '+p(now.getHours())+':'+p(now.getMinutes()),u:'Sistem',a:'Kosongkan total',d:'Semua data contoh dihapus; tinggal COA & pengaturan bawaan'}];return s}
 window.__emptyTotal=()=>emptyTotal();
 function emptyState(){const s=genSeed();s.docs=[];s.drafts=[];s.spt=[];s.opname=null;s.aset=[];s.log=[{t:'2026-12-14 08:00',u:'Sistem',a:'Kosongkan data',d:'Master & saldo awal tetap'}];

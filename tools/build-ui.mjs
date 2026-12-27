@@ -207,6 +207,8 @@ const due20=m=>D(m+1,20)`],
   ['cocok 12: isian usulan koreksi', "if(o)x={tgl:today(),ref:o.id,ket:'',jl:[['',0,0],['',0,0]]}}", "if(o)x={tgl:today(),ref:o.id,ket:'',jl:[['',0,0],['',0,0]],...(ST.jkIsi&&ST.jkIsi.ref===o.id?ST.jkIsi:{})}}"],
   ['cocok 13: tanda usulan koreksi', "novalidate>${editBar(ed,route)}<div class=\"form\"><label>Tanggal${dateIn('tgl',x.tgl)}</label>${jkF}", "novalidate>${editBar(ed,route)}${x.bvc?`<input type=\"hidden\" name=\"bvc\" value=\"${esc(x.bvc)}\"><p class=\"note i\" style=\"margin-top:0\">Usulan koreksi dari Buku vs Coretax. Periksa akun dan nilainya. Setelah disimpan, usulan ini menunggu persetujuan di Kotak verifikasi.</p>`:''}<div class=\"form\"><label>Tanggal${dateIn('tgl',x.tgl)}</label>${jkF}"],
   ['cocok 14: tanda usulan koreksi', "...(jk?{ref:rd?rd.id:null,", "...(jk&&f.elements.bvc?{bvc:f.elements.bvc.value,src:CocokCoretax.SUMBER,mitra:rd&&rd.mitra||'–'}:{}),...(jk?{ref:rd?rd.id:null,"],
+  ['hak wajib 1: jurnal susulan tetap terhubung sesudah diubah', "if(o&&o.kl&&!x.kl)x.kl=o.kl;", "if(o&&o.kl&&!x.kl)x.kl=o.kl;if(o&&o.hkw&&x.ref===o.ref)x.hkw=o.hkw;"],
+  ['hak wajib 2: buku baru tanpa peta pajak lama', "s.kwExtra=[];s.glMap={};", "s.kwExtra=[];s.petaPajak={};s.pajakTrx={};s.glMap={};"],
   ['cocok 15: isian dipakai sekali', "if(x.pre==='JK')ST.jkRef=null;", "if(x.pre==='JK'){ST.jkRef=null;ST.jkIsi=null}"],
   ['cocok 16: isian koreksi biasa', "ACT['jk-dari']=b=>{ST.jkRef=+b.dataset.id;", "ACT['jk-dari']=b=>{ST.jkIsi=null;ST.jkRef=+b.dataset.id;"],
   ['batas selisih 1', "Math.abs(d)<=1000?'OK':'TELUSURI'", "Math.abs(d)<=window.__ambang()?'OK':'TELUSURI'"],
@@ -442,6 +444,7 @@ fs.writeFileSync(path.join(ROOT, 'index.html'), `<!DOCTYPE html>
 <script src="web/per-nama.js"></script>
 <script src="web/laporan-pdf.js"></script>
 <script src="web/buku-klien.js"></script>
+<script src="web/hak-wajib.js"></script>
 <script type="module" src="web/bridge.mjs"></script>
 </body>
 </html>

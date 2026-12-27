@@ -132,7 +132,16 @@
     return h;
   }
   const bebas = x => !!x && x.jenis === 'Lain' && !x.auto && JURNAL_BEBAS.has(x.sub);
-  const bacaDokumen = x => bacaJurnal({ tgl: x.tgl, ket: x.ket, no: x.no, jl: x.jl, koreksi: x.src === 'Buku vs Coretax' });
+  /* jurnal pajak susulan membawa dasar pengenaan transaksi asalnya (x.hkw), karena bebannya sudah dijurnal di sana */
+  function bacaDokumen(x) {
+    const h = bacaJurnal({ tgl: x.tgl, ket: x.ket, no: x.no, jl: x.jl, koreksi: x.src === 'Buku vs Coretax' });
+    if (x.hkw) {
+      h.pph.forEach(p => { if (p.jenis === x.hkw.pj) p.dpp = +x.hkw.dpp || 0; });
+      if (x.hkw.pj === 'PPN keluaran' && h.ppnK.ppn) h.ppnK.dpp = +x.hkw.dpp || 0;
+      h.ragu = [];
+    }
+    return h;
+  }
 
   /* PPN atas jasa luar negeri yang disetor sendiri; berlaku juga untuk bukan PKP */
   const ppnJln = x => (x.sub === 'Jurnal universal'

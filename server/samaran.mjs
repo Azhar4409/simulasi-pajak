@@ -50,6 +50,7 @@ export function redactBook(book, can, key, viewer) {
   if (!can('employee:read')) {
     for (const person of book.pegawai || []) { people.add(text(person.n)); ids.add(text(person.nik)); if (text(person.pos)) whole.set(person, 'pos'); }
     for (const rows of Object.values(book.g21 || {})) for (const row of rows || []) people.add(text(row.n));
+    for (const row of Object.values(book.pajakTrx || {})) people.add(text(row && row.nama));
     for (const name of Object.keys(book.bupot || {})) if (name.includes('|PPh 21|')) people.add(text(name.split('|')[2]));
     for (const doc of payroll) people.add(text(doc.mitra));
     for (const row of ((book.cocok || {}).bpd || [])) if (/21|BPMP|BPA1/.test(`${row.jenis || ''}${row.kop || ''}`)) { people.add(text(row.nama)); ids.add(text(row.npwp)); }

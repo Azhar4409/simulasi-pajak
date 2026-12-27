@@ -6,11 +6,11 @@ const same = (left, right) => stable(left) === stable(right);
 const copy = value => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
 const isObject = value => !!value && typeof value === 'object' && !Array.isArray(value);
 /* data per transaksi, dikunci dengan ID transaksi */
-const BY_DOC = ['bukti', 'g21'];
+const BY_DOC = ['bukti', 'g21', 'pajakTrx'];
 const NAMES = {
   setup: 'Profil dan pengaturan', sa: 'Saldo awal', saInv: 'Saldo awal per nota', saRinci: 'Rincian saldo awal', saKlien: 'Saldo awal akun klien', mitra: 'Lawan transaksi', barang: 'Barang', pegawai: 'Pegawai', ext: 'Data master',
   aset: 'Aset tetap', opname: 'Stok opname', rekon: 'Rekonsiliasi bank', rkRules: 'Aturan rekonsiliasi', kursAkhir: 'Kurs akhir bulan', spt: 'SPT', sptAlur: 'Tahap SPT', fiskal: 'Koreksi fiskal', cocok: 'Pencocokan pajak',
-  eqNote: 'Ekualisasi', sp2dk: 'Surat SP2DK', uploads: 'Berkas pajak', bupot: 'Bukti potong', tutup: 'Tutup buku', glMap: 'Pemetaan akun klien', coaKlien: 'COA klien', jenisTrx: 'Akun per jenis transaksi', ulang: 'Jurnal berulang', tahunBuku: 'Tahun buku', bukti: 'Lampiran', g21: 'Rincian PPh 21'
+  eqNote: 'Ekualisasi', sp2dk: 'Surat SP2DK', uploads: 'Berkas pajak', bupot: 'Bukti potong', petaPajak: 'Peta akun ke jenis pajak', pajakTrx: 'Keputusan pajak per transaksi', tutup: 'Tutup buku', glMap: 'Pemetaan akun klien', coaKlien: 'COA klien', jenisTrx: 'Akun per jenis transaksi', ulang: 'Jurnal berulang', tahunBuku: 'Tahun buku', bukti: 'Lampiran', g21: 'Rincian PPh 21'
 };
 const label = doc => [doc.jenis === 'Lain' ? doc.sub : doc.jenis, doc.no, doc.mitra && doc.mitra !== '–' ? doc.mitra : doc.ket].filter(Boolean).join(' · ') || `Transaksi ${doc.id}`;
 

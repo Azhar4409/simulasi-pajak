@@ -16,7 +16,7 @@ const KEY_PERMISSIONS = Object.freeze({
   aset: 'fixed-asset:manage', opname: 'inventory:manage',
   rekon: 'bank:manage', rkRules: 'bank:manage', kursAkhir: 'bank:manage',
   spt: 'tax:update', sptAlur: 'tax:update', fiskal: 'tax:update', cocok: 'tax:update', eqNote: 'tax:update',
-  sp2dk: 'tax:update', uploads: 'tax:update', g21: 'tax:update', sewa: 'tax:update', kwExtra: 'tax:update', bupot: 'tax:update',
+  sp2dk: 'tax:update', uploads: 'tax:update', g21: 'tax:update', sewa: 'tax:update', petaPajak: 'tax:update', pajakTrx: 'tax:update', kwExtra: 'tax:update', bupot: 'tax:update',
   tutup: 'period:lock', ulang: 'transaction:create', bukti: 'transaction:update',
   revCfg: 'company:update', user: 'company:update', kons: 'company:update'
 });
