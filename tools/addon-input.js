@@ -6,10 +6,10 @@ const IZIN='input-method:manage',LAMA=['jual','terima-bayar','bayar-banyak','tra
 const tutup=()=>!((SS().caraInput||{}).form),user=()=>SIM.PRS.peran()==='user';
 window.__menuTutup=k=>LAMA.includes(k)&&tutup();
 /* baris pindah cara di atas halaman input; dipanggil __caraBar */
-window.__barMinta=k=>!tutup()?'':`<div class="card carabar"><div class="cbr"><span class="cbl">Data klien</span>${[['upload-gl','Jurnal atau buku besar'],['upload-transaksi','Rekening koran dan transaksi'],['jurnal-universal','Jurnal penyesuaian']].map(([h,t])=>`<a href="#${h}" class="cb${h===k||h==='jurnal-universal'&&k==='jurnal'?' on':''}">${t}</a>`).join('')}<a href="#tambah" class="cbx">Pilih jenis data</a></div></div>`;
+window.__barMinta=k=>!tutup()?'':`<div class="card carabar"><div class="cbr"><span class="cbl">Data klien</span>${[['upload-gl','Jurnal atau buku besar'],['upload-rekap','Rekap atau laporan'],['upload-transaksi','Rekening koran dan transaksi'],['jurnal-universal','Jurnal penyesuaian']].map(([h,t])=>`<a href="#${h}" class="cb${h===k||h==='jurnal-universal'&&k==='jurnal'?' on':''}">${t}</a>`).join('')}<a href="#tambah" class="cbx">Pilih jenis data</a></div></div>`;
 
 const JALAN={A:['Unggah daftar akun di COA Klien, lalu unggah jurnalnya.',[['upload-gl','Unggah jurnal'],['coa-klien','COA Klien',1]]],
- B:['Belum bisa diunggah langsung. Rekapnya disusun jadi jurnal dulu, lalu diunggah seperti pilihan A.',[['upload-gl','Unggah jurnal hasil susunan',1]]],
+ B:['Unggah rekapnya. Selisih yang ada ditampung dulu, lalu dibenahi di sistem.',[['upload-rekap','Unggah rekap']]],
  C:['Pindahkan datanya ke template Upload Excel, lalu unggah.',[['upload-transaksi','Unggah Excel']]]};
 const kartu=j=>{const [cara,T]=JALAN[j.k];return `<div class="card inKartu"><h3>${j.k}. ${esc(j.n)}</h3><p style="margin:0">${esc(j.untuk)}</p><p class="hint" style="margin:0">${esc(cara)}</p>
  <div class="acts" style="justify-content:flex-start;margin-top:auto">${T.map(([h,t,o])=>`<a class="btn${o?' o':''}" href="#${h}">${esc(t)}</a>`).join('')}<button type="button" class="btn o" data-in="minta" data-k="${j.k}">Unduh daftar permintaan</button></div></div>`};

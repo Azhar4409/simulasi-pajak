@@ -337,7 +337,7 @@ function kreditPph(cut){const D0=docs.filter(x=>x.tgl<=cut&&!(x.J||[]).some(j=>/
 }
 /* koleksi aturan pajak tetap satu sumber: pajak.js */
 const rules = between(fs.readFileSync(path.join(ROOT, 'pajak.js'), 'utf8'), 'const ATURAN = [', '\n];').text;
-const addon = ['addon.js', 'addon-pajak.js', 'addon-bupot.js', 'addon-spt.js', 'addon-cocok.js', 'addon-sp2dk.js', 'addon-fiskal.js', 'addon-badan.js', 'addon-coa.js', 'addon-bukuklien.js', 'addon-jenis.js', 'addon-bahan.js', 'addon-input.js'].map(name => fs.readFileSync(path.join(ROOT, 'tools', name), 'utf8')).join('\n');
+const addon = ['addon.js', 'addon-pajak.js', 'addon-bupot.js', 'addon-spt.js', 'addon-cocok.js', 'addon-sp2dk.js', 'addon-fiskal.js', 'addon-badan.js', 'addon-coa.js', 'addon-bukuklien.js', 'addon-jenis.js', 'addon-bahan.js', 'addon-input.js', 'addon-rekap.js'].map(name => fs.readFileSync(path.join(ROOT, 'tools', name), 'utf8')).join('\n');
 /* tahun yang ditulis di teks layar mengikuti tahun buku yang dibuka */
 app = yearText(app, [app.indexOf('function genSeed()'), app.indexOf('/* ====== pajak per masa dari buku')]);
 app = app.replace('/*ADDON*/', () => `window.ATURAN_PAJAK=[${rules}\n];\n${addon}`);
@@ -390,6 +390,7 @@ fs.writeFileSync(path.join(ROOT, 'index.html'), `<!DOCTYPE html>
 <script src="web/tahun-buku.js"></script>
 <script src="web/coa-klien.js"></script>
 <script src="web/minta-data.js"></script>
+<script src="web/rekap.js"></script>
 <script src="web/buku-klien.js"></script>
 <script type="module" src="web/bridge.mjs"></script>
 </body>

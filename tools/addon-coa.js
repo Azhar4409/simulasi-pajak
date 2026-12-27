@@ -63,6 +63,7 @@ function sarankan(r,pakai){if(CoaKlien.rekeningBank(r.kode,r.nama)){const [a,cek
  if(!ok)return {a:'',cek:false,why:s.a&&COA[s.a]?'Saran lemah: '+teksA(s.a):'Tidak ada saran'};
  const t=window.__mapSt(s.a).t,rinci=!sendiri(s.a)&&t===s.a&&window.__ciPost().some(z=>z[0].startsWith(t+'-'));
  return {a:s.a,cek:s.c<80||id!==r.nama||rinci||!!r.ragu,why:rinci?'Akun ini punya rincian. Pilih yang paling sesuai':r.ragu?'Mungkin judul kelompok. Klik Lewati kalau tidak dipakai mencatat':id!==r.nama?'Dari terjemahan: '+id:s.why}}
+window.__ckAkun={pilihan,teksA,cariAkun,sarankan};
 const terpakai=L=>new Set(L.filter(r=>!r.x&&r.a).map(r=>r.a));
 
 function muat(name,rows){const H=CoaKlien.baca(rows);if(!H.akun.length){toast('Kolom kode akun dan nama akun tidak ditemukan. Coba format CSV yang disediakan.');return}
