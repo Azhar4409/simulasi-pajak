@@ -849,7 +849,7 @@ PG.beranda=()=>{const e=E(),L=e.L,m=ST.per;const pi=openInv('Penjualan',e.cut);c
  ${todoList(e,lama)}</div></div>
  <div class="card"><h3>Panel kontrol <span class="m">5 pemeriksaan</span></h3><div class="rows">
  <div><span>Neraca seimbang</span>${pill(Math.abs(e.aset-e.liab-e.ekuitas)<1?'OK':'PERIKSA',Math.abs(e.aset-e.liab-e.ekuitas)<1?'p-ok':'p-bad')}</div>
- <div><span>Semua jurnal seimbang</span>${pill('OK','p-ok')}</div><div><span>Umur piutang = buku besar</span>${pill('OK','p-ok')}</div>
+ <div><span>Semua jurnal seimbang</span>${pill('OK','p-ok')}</div><div><span>Piutang & utang per nama</span>${window.__puCek?window.__puCek():pill('OK','p-ok')}</div>
  <div><span>Kartu stok awal = saldo awal persediaan</span>${pill('OK','p-ok')}</div><div><span>Nama barang dobel</span>${pill('OK','p-ok')}</div></div></div>
  <div class="card"><h3>Aktivitas terbaru <a href="#daftar">Lihat semua →</a></h3><div class="tl">${act}</div></div></div>`+mockNote};
 
