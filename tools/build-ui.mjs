@@ -130,7 +130,7 @@ window.__adaObjek=adaObjek;`],
 function tutupTahun(book,y){const lama=[S,Y,POS];let h;
  try{Y=y;POS=y+'-12-31';S=TahunBuku.sajikan(clone(book),y,tutupTahun);rebuild();
   const B=badan(POS),E=B.E,sa={};Object.entries(E.bal).forEach(([a,v])=>{if(/^[123]/.test(a)&&Math.abs(v)>=.5)sa[a]=v});
-  const ld=(sa['3200-01']||0)+Object.entries(E.bal).reduce((s,[a,v])=>/^[123]/.test(a)?s:s+v,0);if(Math.abs(ld)>=.5)sa['3200-01']=ld;else delete sa['3200-01'];
+  const ld=(sa['3200-01']||0)+(sa['3200-02']||0)+Object.entries(E.bal).reduce((s,[a,v])=>/^[123]/.test(a)?s:s+v,0);delete sa['3200-02'];if(Math.abs(ld)>=.5)sa['3200-01']=ld;else delete sa['3200-01'];
   const lunas={};docs.filter(p=>p.jenis==='Terima'||p.jenis==='Bayar').forEach(p=>{const k=p.jenis+'|'+p.ref;lunas[k]=(lunas[k]||0)+p.total});
   const saInv=[];(S.saInv||[]).slice().sort((a,b)=>String(a.tgl).localeCompare(String(b.tgl))).forEach(n=>{const j=n.j==='Piutang'?'Terima':'Bayar';let v=+n.v||0;[j+'|'+n.no,j+'|Saldo awal'].forEach(k=>{const p=Math.min(v,lunas[k]||0);if(p>0){v-=p;lunas[k]-=p}});if(v>.5)saInv.push({...n,v})});
   docs.filter(x=>x.cara==='Kredit'&&x.total-(x.lunas||0)>.5).forEach(x=>saInv.push({j:x.jenis==='Penjualan'?'Piutang':'Utang',mitra:x.mitra,no:x.no,tgl:x.tgl,v:x.total-(x.lunas||0)}));

@@ -73,7 +73,7 @@
   function tutup(opsi) {
     const H = susun(opsi), out = {};
     H.akun.forEach(o => {
-      if (!o.klien || o.app.length !== 1 || !/^[123]/.test(o.app[0]) || (H.kelompok[o.app[0]] || []).length < 2 || (opsi.map || {})[o.kode] !== o.app[0]) return;
+      if (!o.klien || o.app.length !== 1 || o.app[0] === '3200-02' /* dividen pindah ke laba ditahan */ || !/^[123]/.test(o.app[0]) || (H.kelompok[o.app[0]] || []).length < 2 || (opsi.map || {})[o.kode] !== o.app[0]) return;
       if (Math.abs(o.saldo) >= 0.5) out[o.kode] = o.saldo;
     });
     return out;

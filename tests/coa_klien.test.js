@@ -91,6 +91,9 @@ test('akumulasi dan beban penyusutan dipisah per kelompok aset', () => {
     '6501 Beban Penyusutan Peralatan Kantor': '5314-02', '6502 Biaya Depresiasi Kendaraan': '5314-03', '6503 Beban Penyusutan Mesin': '5314-04', '6504 Penyusutan Gedung': '5314-05', '6505 Beban Penyusutan': '5314-01' };
   for (const [k, a] of Object.entries(cek)) { const i = k.indexOf(' '); assert.equal(S.saran(k.slice(0, i), k.slice(i + 1)).a, a, k); }
 });
+test('dividen: yang dibagikan masuk ekuitas, yang belum dibayar tetap utang', () => {
+  for (const [k, n, a] of [['3300', 'Dividen', '3200-02'], ['3-400', 'Pembagian Laba', '3200-02'], ['2150', 'Hutang Dividen', '2192-01'], ['3200', 'Laba Ditahan', '3200-01']]) assert.equal(S.saran(k, n).a, a, n);
+});
 test('perjalanan dinas punya akun sendiri', () => {
   for (const [k, n] of [['717', 'Biaya Perjalanan Dinas'], ['6120', 'Beban Perjalanan Dinas'], ['5210', 'Perjalanan Dinas']]) assert.equal(S.saran(k, n).a, '5399-05', n);
   assert.equal(S.saran('1205', 'Uang Muka Perjalanan Dinas').a, '1422-02');

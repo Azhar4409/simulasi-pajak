@@ -111,6 +111,13 @@ test('Persediaan yang dicatat lewat jurnal tidak menjadi beban saat tahun bergan
   near(E.bal['1401-01'], 17475000, 'persediaan tetap');
 });
 
+test('Dividen mengurangi laba ditahan saat tahun berganti dan mulai lagi dari nol', () => {
+  const b = book(); b.docs.push(doc(9, 'Lain', '2026-12-20', { sub: 'Bagi dividen', pre: 'KK', jl: [['3200-02', 2000000, 0], ['1101-02', 0, 2000000]] }));
+  const E = open(b, { pilih: 2026, sekarang: '2027-02-10' }).SIM.engine('2026-12-31'), N = open(b, { pilih: 2027, sekarang: '2027-02-10' }).SIM;
+  near(E.bal['3200-02'], 2000000, 'dividen 2026'); near(E.aset, E.liab + E.ekuitas, '2026 seimbang');
+  assert.equal(N.SA['3200-02'] || 0, 0); near(-N.SA['3200-01'], E.L.laba - 2000000, 'laba ditahan awal 2027');
+  const e = N.engine('2027-01-31'); near(e.aset, e.liab + e.ekuitas, '2027 seimbang');
+});
 test('Tiga tahun berturut-turut tetap seimbang dan 2026 tidak dihitung dua kali', () => {
   const c = open(book(), { pilih: 2028, sekarang: '2028-03-05' });
   const E = c.SIM.engine('2028-03-05'), lama = open(book(), { pilih: 2027, sekarang: '2028-03-05' }).SIM.engine('2027-12-31');
