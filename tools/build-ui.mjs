@@ -364,6 +364,13 @@ const bungaSetor=(wajib,due,ss,hari=HARI)=>{let sisa=wajib,bayar=0,blnBayar=0;[.
   tukar('SPT Tahunan belum lapor', "lapor:'',st:'Belum lapor',cls:'p-bad',denda:0,bpe:''});", "lapor:'',st:bd<HARI?'Belum lapor':'Jatuh tempo '+fd(bd),cls:bd<HARI?'p-bad':'p-warn',denda:0,potensi:bd<HARI?1000000:0,bpe:''});");
   tukar('denda di layar', "<td class=\"r\">${r.denda?rp(r.denda):''}</td><td>${r.bpe||''}</td>", "<td class=\"r\">${r.denda?rp(r.denda):r.potensi?rp(r.potensi)+' <small class=\"hint\">perkiraan</small>':''}</td><td>${r.bpe||''}</td>");
   /* angka SPT yang kosong berarti belum diketahui, bukan nol; daftar bukti potong yang belum diunggah juga */
+  /* PPh per jenis: akun gabungan 2191-02 hanya tampil bila datanya masih memakainya (lihat addon-hakwajib) */
+  tukar('PPh gabungan: daftar akun', '["2191-02","Utang PPh Potput (21/22/23/4(2))","UDMXJ",', '["2191-02","Utang PPh gabungan (akun lama)","",');
+  tukar('PPh gabungan: COA Coretax', '["2191-02","Utang PPh Potput (21/22/23/4(2))",2,"Liabilitas Jangka Pendek","","UDMXJ",', '["2191-02","Utang PPh gabungan (akun lama)",2,"Liabilitas Jangka Pendek","","",');
+  tukar('PPh gabungan: buang bila kosong', ' setCoaJenis(S.setup.jenisUsaha,usedCodes(S));', " {const u=usedCodes(S);setCoaJenis(S.setup.jenisUsaha,u);if(!u.includes('2191-02')&&!((S.ext||{}).coa||{})['2191-02'])delete COA['2191-02']}");
+  tukar('PPh gabungan: saran', "[/(hutang|utang)\\s*pph|pph.*(jasa|maklon)/,'2191-02',85]", "[/pph.*(jasa|maklon)/,'2191-05',75]");
+  tukar('PPh tanpa jenis tidak ditebak', " const hit=KAMUS.filter(([re,a])=>bisa(a)&&inK(a)&&re.test(n));", " if(kl==='2'&&/pph|pajak/.test(n)&&!KAMUS.some(([re,a])=>/^2191/.test(a)&&re.test(n)))return {a:'',c:0,why:'Pilih jenis pajaknya: PPh 21, 22, 23, 26, 4(2), PPh Badan, atau PPN'};\n const hit=KAMUS.filter(([re,a])=>bisa(a)&&inK(a)&&re.test(n));");
+  app = app.replace(/\[\/pph\.\*\\b\(29\|badan\)\\b\/,'2191-03'/, () => "[/(pph|pajak).*\\b(29|badan)\\b/,'2191-03'");
   tukar('uji: angka SPT kosong', " return [\n  {k:'ppnK',g:'Kewajiban',n:'PPN keluaran'", " const isi=(s,k)=>!s||s.nilai[k]==null||s.nilai[k]===''?null:+s.nilai[k]||0,uAda=sU&&Object.keys(sU.nilai).some(k=>/^pph/.test(k)&&sU.nilai[k]!=null&&sU.nilai[k]!==''),fin=SIM.S.setup.skema==='final',setF=sum(SETOR.filter(s=>s.pajak==='PPh final 0,5%'&&s.masa===m),s=>s.nilai);\n return [\n  {k:'ppnK',g:'Kewajiban',n:'PPN keluaran'");
   tukar('uji: PPN keluaran', "c:sP?+sP.nilai.ppnK||0:null", "c:isi(sP,'ppnK')");
   tukar('uji: PPN masukan', "c:sP?+sP.nilai.ppnM||0:null", "c:isi(sP,'ppnM')");

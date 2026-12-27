@@ -50,13 +50,15 @@
 
   /* Hasil: ppnK/ppnM {dpp, ppn}, pph [{jenis, akun, dpp, pph}], hak [{akun, pph}], setor [{pajak, masa, nilai}],
      komp (PPN masukan yang sudah dipindahbukukan), pend, beli, ragu [catatan yang perlu diperiksa orang]. */
-  function bacaJurnal({ tgl, ket = '', jl, koreksi }) {
+  function bacaJurnal({ tgl, ket = '', no = '', jl, koreksi }) {
     const N = {};
     barisJurnal(jl).forEach(b => { N[b.a] = (N[b.a] || 0) + b.d - b.k; });
     const akun = Object.keys(N);
     const debit = re => akun.reduce((s, a) => s + (re.test(a) && N[a] > 0 ? N[a] : 0), 0);
     const kredit = re => akun.reduce((s, a) => s + (re.test(a) && N[a] < 0 ? -N[a] : 0), 0);
     const h = { ppnK: { dpp: 0, ppn: 0 }, ppnM: { dpp: 0, ppn: 0 }, pph: [], hak: [], setor: [], komp: 0, jln: 0, pend: 0, beli: 0, ragu: [] };
+    /* jurnal saldo awal 1 Januari berisi utang dan hak pajak tahun lalu, bukan pajak masa Januari */
+    if (/-01-01$/.test(String(tgl)) && /saldo[\s_-]*awal/i.test(no + ' ' + ket) && akun.every(a => /^[123]/.test(a))) return h;
     /* koreksi hasil Buku vs Coretax: pajak dan dasarnya dibaca apa adanya, termasuk pengurangan */
     if (koreksi) {
       const bersih = re => debit(re) - kredit(re);
@@ -130,7 +132,7 @@
     return h;
   }
   const bebas = x => !!x && x.jenis === 'Lain' && !x.auto && JURNAL_BEBAS.has(x.sub);
-  const bacaDokumen = x => bacaJurnal({ tgl: x.tgl, ket: x.ket, jl: x.jl, koreksi: x.src === 'Buku vs Coretax' });
+  const bacaDokumen = x => bacaJurnal({ tgl: x.tgl, ket: x.ket, no: x.no, jl: x.jl, koreksi: x.src === 'Buku vs Coretax' });
 
   /* PPN atas jasa luar negeri yang disetor sendiri; berlaku juga untuk bukan PKP */
   const ppnJln = x => (x.sub === 'Jurnal universal'

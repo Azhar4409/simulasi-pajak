@@ -245,3 +245,10 @@ test('sanksi: batas akhir pekan digeser, bunga per bulan kalender dan per setora
   /* 6 juta tepat waktu, 3 juta telat 1 bulan, 1 juta belum disetor 3 bulan */
   assert.deepEqual(b([{ tgl: '2026-05-10', nilai: 3000000 }, { tgl: '2026-04-15', nilai: 6000000 }]), { bayar: Math.round(3000000 * SIM.KMK), sisa: Math.round(1000000 * SIM.KMK * 3), kurang: 1000000, bln: 3, blnBayar: 1 });
 });
+
+test('utang pajak di jurnal saldo awal 1 Januari bukan pajak masa Januari', () => {
+  const jl = [['1101-02', 900000, 0], ['2191-04', 0, 500000], ['2191-01', 0, 400000]], { bacaJurnal } = open().PajakInti;
+  const awal = bacaJurnal({ tgl: '2026-01-01', ket: 'Saldo awal 1 Januari 2026', jl });
+  assert.deepEqual([awal.pph.length, awal.ppnK.ppn, awal.setor.length], [0, 0, 0]);
+  assert.equal(bacaJurnal({ tgl: '2026-01-31', ket: 'Gaji Januari', jl: [['5311-01', 900000, 0], ['2191-04', 0, 500000], ['1101-02', 0, 400000]] }).pph[0].pph, 500000);
+});

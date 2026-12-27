@@ -110,3 +110,8 @@ test('kode 7 sampai 9 mengikuti nama akun: beban atau pendapatan', () => {
   assert.ok(S.saran('723', 'Biaya PPN').c < 80, 'PPN harus dicek orang');
   assert.ok(S.saran('802', 'Bunga Bank').c < 80, 'bunga bank bisa pendapatan atau beban');
 });
+test('utang PPh tidak pernah masuk akun gabungan; tanpa jenis pajak harus dipilih orang', () => {
+  S.jenis('D');
+  const cek = { 'Hutang PPh 21': '2191-04', 'Utang PPh Pasal 22': '2191-07', 'Hutang PPh 23': '2191-05', 'Utang PPh 26': '2191-08', 'Hutang PPh Final': '2191-06', 'Hutang PPh Badan': '2191-03', 'Utang Pajak Pasal 29': '2191-03', 'Hutang PPN': '2191-01', 'Hutang PPh': '', 'Utang Pajak': '' };
+  for (const [n, a] of Object.entries(cek)) assert.equal(S.saran('2108', n).a, a, n);
+});
