@@ -157,3 +157,31 @@ test('SPT PPN: lampiran yang jumlahnya tidak pas tidak dipakai dan disebutkan', 
   assert.equal(h.lamp.A2, undefined);
   assert.match(h.catatan.join(' '), /Formulir A2 ada di PDF, tetapi jumlah barisnya tidak sama/);
 });
+
+const bp = (n, jenis, kop, dpp, tarif, pph, kjs, fas = 'Tanpa Fasilitas', status = 'NORMAL') => ['0021911488424000', `PT LAWAN ${n}`, `2600ABC${n}`, '15-10-2026', jenis, kop, 'Jasa', dpp, tarif, pph, fas, '', '0021911488424000000000', status, kjs];
+const UK = { '42:411128-403': [0, 1000000], '42:411128-402': [500000, 0], '23:411124-100': [0, 240000], '26:411127-110': [0, 2000000], '22:411122-900': [0, 30000] };
+const D1 = x => ['DAFTAR-I', { ...D, masa: '10' }, [{ judul: 'TABEL I. BPPU', awalan: 'A', rows: [bp(1, 'PPh Pasal 4 Ayat (2)', '28-403-02', 10000000, 10, 1000000, '411128-403'), bp(2, 'PPh Pasal 23', '24-104-01', 12000000, 2, 240000, '411124-100', 'Fasilitas PPh DTP'), bp(3, 'PPh Pasal 23', '24-104-01', 9999, 2, 200, '411124-100', '', 'BATAL'), bp(4, 'PPh Pasal 22', '22-900-01', 2000000, 1.5, 30000, '900')], akhir: [] },
+  { judul: 'TABEL II. BPNR', awalan: 'B', rows: [bp(5, 'PPh Pasal 26', '27-100-01', 10000000, 20, 2000000, '411127-110')], akhir: [['JUMLAH PAJAK PENGHASILAN DTP DENGAN PEMBAYARAN LANGSUNG', 'T.1', 0], ['JUMLAH PAJAK PENGHASILAN DITANGGUNG PEMERINTAH', 'T.2', 240000], ['JUMLAH PAJAK PENGHASILAN DIBAYAR LANGSUNG', 'T.3', 0], ['JUMLAH PAJAK PENGHASILAN YANG HARUS DIBAYAR', 'T.4', 3030000 + x]] }]];
+const D2 = ['DAFTAR-II', { ...D, masa: '10' }, [{ judul: 'TABEL I. DAFTAR PPh YANG DIBAYAR DAN/ATAU DISETOR SENDIRI', awalan: 'A', rows: [['PPh Pasal 4 Ayat (2)', '28-402-01', 'Tanah', 20000000, 2.5, 500000, 'Tanpa Fasilitas', '0021911488424000000000', 'NORMAL', '411128-402']], akhir: [['JUMLAH PPh YANG DITANGGUNG PEMERINTAH', 'T.1', 0], ['JUMLAH PPh YANG HARUS DIBAYAR', 'T.2', 500000]] }, { judul: 'TABEL II. DAFTAR PPh YANG DISETOR SECARA DIGUNGGUNG', awalan: 'B', rows: [], akhir: [['JUMLAH PPh YANG HARUS DIBAYAR', 'T.3', 0]] }]];
+test('SPT Unifikasi: Induk per KJS, DAFTAR-I (dua tabel), dan DAFTAR-II dibaca dan saling cocok', async () => {
+  const [h] = (await baca(C.indukUni({ ...D, masa: '10', status: 'Normal', k: UK, dtp: { 23: 240000 } }), C.daftarUni(...D1(0)), C.daftarUni(...D2))).hasil, U = global.FormSpt.uni;
+  assert.deepEqual(h.catatan.filter(t => /Rincian|susunan|jumlah barisnya/.test(t)), []);
+  assert.deepEqual(h.rinci.P42, [500000, 1000000, 0, 1500000, 0, 0]);
+  assert.deepEqual(h.rinci['K42:411128-402'], [500000, 0, null, 500000, 0, 0]);
+  assert.deepEqual(h.rinci.P23, [0, 240000, 240000, 0, 0, 0]);
+  assert.deepEqual(h.rinci.T, [500000, 3270000, 240000, 3530000, 0, null]);
+  assert.deepEqual(U.rumus(h.rinci), []);
+  assert.deepEqual(h.lamp.D1A.map(r => [r.no, r.jenis, r.kop, r.dpp, r.tarif, r.pph, r.kjs, r.tgl, r.nama]), [['2600ABC1', 'PPh 4(2)', '28-403-02', 10000000, 10, 1000000, '411128-403', '2026-10-15', 'PT LAWAN 1'], ['2600ABC2', 'PPh 23', '24-104-01', 12000000, 2, 240000, '411124-100', '2026-10-15', 'PT LAWAN 2'], ['2600ABC4', 'PPh 22', '22-900-01', 2000000, 1.5, 30000, '900', '2026-10-15', 'PT LAWAN 4']]);
+  assert.equal(h.lamp.D1B[0].jenis, 'PPh 26');
+  assert.deepEqual([h.lamp.D2A[0].dpp, h.lamp.D2A[0].pph, h.lamp.D2B], [20000000, 500000, undefined]);
+  assert.deepEqual(U.cocokkan(h.rinci, h.lamp).map(x => x.st), ['cocok', 'nihil', 'cocok', 'cocok', 'cocok']);
+});
+test('SPT Unifikasi: daftar yang jumlahnya tidak sama dengan baris T tidak dipakai', async () => {
+  const [h] = (await baca(C.indukUni({ ...D, masa: '10', status: 'Normal', k: UK }), C.daftarUni(...D1(777)))).hasil;
+  assert.deepEqual(Object.keys(h.lamp), []);
+  assert.match(h.catatan.join(' '), /Daftar-I BPPU ada di PDF, tetapi jumlah barisnya tidak sama/);
+});
+test('SPT Unifikasi: LAMPIRAN-I dokumen yang dipersamakan', async () => {
+  const [h] = (await baca(C.indukUni({ ...D, masa: '10', status: 'Normal', k: { '42:411128-100': [0, 200000] } }), C.daftarUni('LAMPIRAN-I', { ...D, masa: '10' }, [{ judul: 'TABEL I. ATC', awalan: 'A', rows: [['0021911488424000', 'BUDI', '1234567890', '0012345678901000', 'BANK X', '014', '28-404-01', 'DOC01', '31-10-2026', 1000000, 20, 200000, 'Tanpa Fasilitas', '0012345678901000000000', 'NORMAL', '411128-404']], akhir: [['JUMLAH PPh YANG HARUS DIBAYAR', 'T.1', 200000]] }]))).hasil;
+  assert.deepEqual([h.lamp.L1[0].nama, h.lamp.L1[0].akun, h.lamp.L1[0].namaB, h.lamp.L1[0].no, h.lamp.L1[0].pph], ['BUDI', '1234567890', 'BANK X', 'DOC01', 200000]);
+});

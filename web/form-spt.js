@@ -1,4 +1,4 @@
-/* Susunan formulir SPT Masa PPN menurut lampiran PER-11/PJ/2025. Kolom dan rumusnya tidak berubah di PER-12/PJ/2026; yang berubah hanya kepala Induk.
+/* Susunan formulir SPT Masa PPN dan SPT Masa PPh Unifikasi menurut lampiran PER-11/PJ/2025. Kolom dan rumusnya tidak berubah di PER-12/PJ/2026; yang berubah hanya kepala Induk PPN.
    Berisi susunan baris dan kolom, rumus jumlah, dan pemeriksaan Induk terhadap lampirannya. Tidak menyentuh layar dan tidak menyimpan apa pun.
    Isian Induk: {IA1: [harga, nilai lain, PPN, PPnBM], ...}. Sel yang tidak diisi bernilai null, bukan nol. */
 (root => {
@@ -83,6 +83,8 @@
     const r = {};
     BARIS.forEach(([k, , , kol, auto]) => { if (!auto) r[k] = [H, L, P, M].map(c => (kol.includes(c) ? ambil(rinci, k, c) : null)); });
     const g = (k, c) => ambil(r, k, c), semua = (K, c) => jumlah(K.map(k => g(k, c))), set = (k, o) => { r[k] = [H, L, P, M].map(c => (c in o ? o[c] : null)); };
+    /* baris karena pembetulan dikosongkan bila angka SPT sebelumnya semuanya kosong atau 0, seperti di SPT normal */
+    const betul = ['IIIF', 'VID', 'VIIB', 'VIIIB'].some(k => [H, L, P, M].some(c => g(k, c))), lama = (k, c) => (betul ? g(k, c) : null);
     const A = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => `IA${i}`), S = ['IA2', 'IA3', 'IA4', 'IA5'], B = ['IIA', 'IIB', 'IIC', 'IID'];
     set('IAJ', { [H]: semua(A, H), [P]: semua(A, P), [M]: semua(A, M) });
     set('IC', { [H]: jumlah([g('IAJ', H), g('IB', H)]) });
@@ -91,11 +93,11 @@
     set('IIIA', { [P]: semua(S, P) });
     set('IIIC', { [P]: g('IIG', P) });
     set('IIIE', { [P]: kurang(g('IIIA', P), g('IIIB', P), g('IIIC', P), g('IIID', P)) });
-    set('IIIG', { [P]: g('IIIF', P) == null ? null : kurang(g('IIIE', P), g('IIIF', P)) });
+    set('IIIG', { [P]: lama('IIIF', P) == null ? null : kurang(g('IIIE', P), g('IIIF', P)) });
     set('VIA', { [M]: semua(S, M) });
     set('VIC', { [M]: kurang(g('VIA', M), g('VIB', M)) });
-    set('VIE', { [M]: g('VID', M) == null ? null : kurang(g('VIC', M), g('VID', M)) });
-    ['VII', 'VIII'].forEach(b => set(`${b}C`, Object.fromEntries([H, L, P, M].map(c => [c, g(`${b}B`, c) == null ? null : kurang(g(`${b}A`, c), g(`${b}B`, c))]))));
+    set('VIE', { [M]: lama('VID', M) == null ? null : kurang(g('VIC', M), g('VID', M)) });
+    ['VII', 'VIII'].forEach(b => set(`${b}C`, Object.fromEntries([H, L, P, M].map(c => [c, lama(`${b}B`, c) == null ? null : kurang(g(`${b}A`, c), g(`${b}B`, c))]))));
     return r;
   }
 
@@ -139,13 +141,14 @@
   /* ---------- lampiran dari Excel: baris pertama yang judul kolomnya dikenali ---------- */
   const POLA = [['ganti', /diganti|diretur/], ['status', /^status/], ['nl', /nilai lain/], ['bm', /ppn ?bm|barang mewah/], ['tgl', /tanggal/], ['npwpB', /(npwp|identitas).*pembeli/, 'C'], ['npwp', /npwp|identitas|\bnik\b/], ['namaB', /^nama.*pembeli/, 'C'], ['tipe', /^tipe/], ['ppn', /^(jumlah )?ppn\b/], ['dpp', /harga jual|penggantian|nilai (impor|ekspor)|^dpp\b|dasar pengenaan/], ['nama', /^nama|^penjual|^pembeli/], ['no', /nomor|nsfp|no\.? ?(faktur|dokumen)/], ['ket', /^keterangan/]];
   const teks = v => String(v ?? '').replace(/\s+/g, ' ').trim();
-  function dariTabel(f, tabel) {
-    const F = LAMPIRAN[f], B = root.BacaSpt, kNo = F.kolom.some(k => k[0] === 'nfp') ? 'nfp' : 'no';
+  /* beres(baris) melengkapi satu baris dan mengembalikan nama isian yang masih kurang */
+  function bacaTabel(F, f, tabel, pola, beres) {
+    const B = root.BacaSpt, kNo = F.kolom.some(k => k[0] === 'nfp') ? 'nfp' : 'no', bertgl = F.kolom.some(k => k[0] === 'tgl'), nilaiK = F.kolom.filter(k => k[2] === 'rp').map(k => k[0]);
     let ix = null, awal = -1;
     for (let r = 0; r < Math.min(tabel.length, 20) && !ix; r++) {
       const h = (tabel[r] || []).map(c => teks(c).toLowerCase()), o = {};
-      POLA.forEach(([k, re, hanya]) => { if (hanya && hanya !== f) return; const i = h.findIndex((c, j) => c && re.test(c) && !Object.values(o).includes(j)); if (i >= 0) o[k] = i; });
-      if (o.tgl != null && (o.dpp != null || o.ppn != null) && Object.keys(o).length >= 3) { ix = o; awal = r; }
+      pola.forEach(([k, re, hanya]) => { if (hanya && hanya !== f) return; const i = h.findIndex((c, j) => c && re.test(c) && !Object.values(o).includes(j)); if (i >= 0) o[k] = i; });
+      if ((!bertgl || o.tgl != null) && nilaiK.some(k => o[k] != null) && Object.keys(o).length >= 3) { ix = o; awal = r; }
     }
     if (!ix) throw new Error('Judul kolomnya tidak dikenali. Pakai Unduh format sebagai contoh.');
     const g = (r, k) => (ix[k] == null ? '' : r[ix[k]]), tgl = v => (v instanceof Date ? `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}-${String(v.getDate()).padStart(2, '0')}` : typeof v === 'number' && v > 20000 && v < 80000 ? new Date(Date.UTC(1899, 11, 30) + v * 864e5).toISOString().slice(0, 10) : B.tanggal(v));
@@ -155,14 +158,93 @@
       const b = {}, rusak = [];
       F.kolom.forEach(([k, , j]) => {
         const v = g(r, k === kNo ? 'no' : k);
-        if (j === 'rp') { const n = typeof v === 'number' ? v : teks(v) === '' || teks(v) === '-' ? 0 : B.angka(v); if (n == null) rusak.push('angka'); b[k] = n || 0; } else if (j === 'tgl') b[k] = tgl(v); else if (j === 'npwp') b[k] = teks(v).replace(/[.\-\s]/g, ''); else if (j === 'nomor') b[k] = teks(v).replace(/\s/g, ''); else b[k] = teks(v);
+        if (j === 'rp' || j === 'pct') { const n = typeof v === 'number' ? v : ['', '-'].includes(teks(v).replace('%', '')) ? 0 : B.angka(teks(v).replace('%', '')); if (n == null) rusak.push('angka'); b[k] = n || 0; } else if (j === 'tgl') b[k] = tgl(v); else if (j === 'npwp') b[k] = teks(v).replace(/[.\-\s]/g, ''); else if (j === 'nomor') b[k] = teks(v).replace(/\s/g, ''); else b[k] = teks(v);
       });
-      if (!b.tgl && !b.dpp && !b.ppn) return;
-      if (!b.tgl) rusak.push('tanggal');
+      if (!b.tgl && !nilaiK.some(k => b[k])) return;
+      if (bertgl && !b.tgl) rusak.push('tanggal');
+      if (beres) rusak.push(...beres(b));
       if (rusak.length) salah.push(`baris ${awal + i + 2} (${[...new Set(rusak)].join(', ')})`); else rows.push(b);
     });
     return { rows, salah };
   }
+  const dariTabel = (f, tabel) => bacaTabel(LAMPIRAN[f], f, tabel, POLA);
 
-  root.FormSpt = Object.freeze({ INDUK, BARIS, LAMPIRAN, KET, hitung, nilai, dariLampiran, cocokkan, rumus, dariTabel, kode });
+  /* ================= SPT Masa PPh Unifikasi =================
+     Isian Induk: {'K23:411124-100': [setor sendiri, dipotong, DTP, harus disetor, telah disetor, kurang (lebih)], P23: [...], T: [...]} */
+  const UKOL = ['Setor sendiri', 'Pemotongan dan/atau pemungutan', 'PPh ditanggung pemerintah', 'Jumlah PPh yang harus disetor', 'Telah disetor pada SPT yang dibetulkan', 'Kurang (lebih) setor karena pembetulan'];
+  const PASAL = [['42', 'PPh Pasal 4 ayat 2', ['411128-100', '411128-402', '411128-403']], ['15', 'PPh Pasal 15', ['411128-600', '411129-600']], ['22', 'PPh Pasal 22', ['411122-100', '411122-900', '411122-910']], ['23', 'PPh Pasal 23', ['411124-100']], ['26', 'PPh Pasal 26', ['411127-110']]];
+  const NP = { 42: 'PPh 4(2)', 15: 'PPh 15', 22: 'PPh 22', 23: 'PPh 23', 26: 'PPh 26' };
+  /* kode objek pajak lebih pasti daripada tulisan jenis pajaknya. '' bila tidak dikenali */
+  const pasalDari = (kop, jenis) => { const k = String(kop || ''), j = String(jenis || ''); return /^28-41|^29-/.test(k) ? '15' : { 28: '42', 22: '22', 24: '23', 27: '26' }[/^\d{2}-/.test(k) ? k.slice(0, 2) : ''] || (/4\s*\(\s*2|4\s*ayat/i.test(j) ? '42' : (j.match(/(?:pph|pasal)\s*(15|22|23|26)\b/i) || [])[1] || ''); };
+  /* kode jenis setoran satu baris; tebak: true bila tidak tertulis dan diambil dari kode objeknya */
+  function setoran(b) {
+    const p = pasalDari(b.kop, b.jenis), t = String(b.kjs || '').replace(/\s/g, ''), a = PASAL.find(q => q[0] === p);
+    if (!p) return { p: '', kjs: '', tebak: true };
+    if (/^\d{6}-?\d{3}$/.test(t)) return { p, kjs: `${t.slice(0, 6)}-${t.slice(-3)}`, tebak: false };
+    if (/^\d{3}$/.test(t)) return { p, kjs: `${p === '15' && /^29-/.test(b.kop || '') ? '411129' : a[2][0].slice(0, 6)}-${t}`, tebak: false };
+    const m = (String(b.kop || '').match(/^28-(402|403)-/) || [])[1];
+    return { p, kjs: m ? `411128-${m}` : p === '15' && /^29-/.test(b.kop || '') ? '411129-600' : a[2][0], tebak: true };
+  }
+  const kunciK = (r, p) => { const a = PASAL.find(q => q[0] === p)[2].map(k => `K${p}:${k}`); return [...a, ...Object.keys(r || {}).filter(k => k.startsWith(`K${p}:`) && !a.includes(k)).sort()]; };
+  const uBagian = r => [{ no: 'B', judul: 'Pajak Penghasilan', baris: [...PASAL.flatMap(([p, n], i) => [[`P${p}`, `${i + 1}.`, n, [0, 1, 2, 3, 4, 5], [0, 1, 3, 4, 5], 1], ...kunciK(r, p).map(k => [k, '', `KJS: ${k.split(':')[1]}`, [0, 1, 3, 4, 5], [3, 5]])]), ['T', '6.', 'Total Pajak Penghasilan', [0, 1, 2, 3, 4], 1, 1]] }];
+  function uHitung(rinci) {
+    /* kolom karena pembetulan hanya dihitung bila ada yang sudah disetor sebelumnya; di SPT normal kolom itu kosong atau 0 */
+    const r = {}, P = PASAL.map(q => q[0]), betul = P.some(p => kunciK(rinci, p).some(k => ambil(rinci, k, 4))), selisih = (h, t) => (!betul || t == null || h == null ? null : h - t);
+    P.forEach(p => {
+      const K = kunciK(rinci, p), dtp = ambil(rinci, `P${p}`, 2), isiK = K.filter(k => ambil(rinci, k, 0) != null || ambil(rinci, k, 1) != null);
+      K.forEach(k => { const s = ambil(rinci, k, 0), q = ambil(rinci, k, 1), t = ambil(rinci, k, 4), h = jumlah([s, q]) == null ? null : !dtp ? jumlah([s, q]) : isiK.length === 1 ? jumlah([s, q]) - dtp : null; r[k] = [s, q, null, h, t, selisih(h, t)]; });
+      const S = c => jumlah(K.map(k => r[k][c])), t = S(4), h = kurang(jumlah([S(0), S(1)]), dtp);
+      r[`P${p}`] = [S(0), S(1), dtp, h, t, selisih(h, t)];
+    });
+    r.T = [0, 1, 2, 3, 4].map(c => jumlah(P.map(p => r[`P${p}`][c]))).concat(null);
+    return r;
+  }
+  const uNilai = r => Object.fromEntries(['23', '42', '22', '26'].map(p => [`pph${p}`, ambil(r, `P${p}`, 3) || 0]));
+  function uRumus(rinci) {
+    const h = uHitung(rinci), out = [];
+    uBagian(rinci)[0].baris.forEach(([k, , u, kol]) => kol.forEach(c => {
+      if (c === 5 && !ambil(rinci, k, 4)) return;
+      const a = ambil(rinci, k, c), b = h[k][c], p = k === 'T' ? '' : k.slice(1, 3);
+      if (a != null && b != null && Math.abs(a - b) > 2) out.push({ k, c, nama: `${p && k[0] === 'K' ? `${NP[p]} ` : ''}${u}, ${UKOL[c].toLowerCase()}`, tertulis: a, seharusnya: b });
+    }));
+    return out;
+  }
+  const bupot = (id, nama) => [['npwp', id, U.npwp], ['nama', nama, U.nama], ['no', 'Nomor Bukti Pemotongan/Pemungutan', U.no], ['tgl', 'Tanggal Bukti Pemotongan/Pemungutan', U.tgl], ['jenis', 'Jenis Pajak', U.nama], ['kop', 'Kode Objek Pajak', U.no], ['objek', 'Objek Pajak', U.nama], ['dpp', 'Dasar Pengenaan Pajak (Rp)', U.rp], ['tarif', 'Tarif (%)', 'pct'], ['pph', 'Pajak Penghasilan (Rp)', U.rp], ['fas', 'Fasilitas Perpajakan', U.nama],
+    ['up', 'Uang Persediaan/Pembayaran Langsung (untuk WP Instansi Pemerintah dengan Dana APBN)', U.nama], ['nitku', 'NITKU/Subunit Organisasi', U.npwp], ['status', 'Status', U.nama], ['kjs', 'Kode Jenis Setoran', U.no]];
+  const D1 = bupot('NIK/NPWP', 'Nama'), D2 = D1.filter(k => !['npwp', 'nama', 'no', 'tgl', 'up'].includes(k[0]));
+  const ULAMP = {
+    D1A: { label: 'Daftar-I BPPU', nama: 'Bukti potong dalam negeri', judul: 'Daftar Bukti Pemotongan dan/atau Pemungutan PPh Unifikasi Berformat Standar, Tabel I BPPU', kolom: D1 },
+    D1B: { label: 'Daftar-I BPNR', nama: 'Bukti potong luar negeri', judul: 'Daftar Bukti Pemotongan dan/atau Pemungutan PPh Unifikasi Berformat Standar, Tabel II BPNR (non residen)', kolom: D1 },
+    D2A: { label: 'Daftar-II setor sendiri', nama: 'Dibayar atau disetor sendiri', judul: 'Daftar PPh yang Dibayar dan/atau Disetor Sendiri', kolom: D2 },
+    D2B: { label: 'Daftar-II digunggung', nama: 'Disetor secara digunggung', judul: 'Daftar PPh yang Disetor secara Digunggung', kolom: D2 },
+    L1: { label: 'Lampiran-I', nama: 'Dokumen yang dipersamakan', judul: 'Daftar Dokumen yang Dipersamakan dengan Bukti Pemotongan dan/atau Pemungutan PPh Unifikasi Berformat Standar', kolom: [['npwp', 'NPWP Penerima Penghasilan', U.npwp], ['nama', 'Nama Penerima Penghasilan', U.nama], ['akun', 'Identitas Akun Penerima Penghasilan', U.nama], ['npwpB', 'NPWP Pemberi Penghasilan', U.npwp], ['namaB', 'Nama Pemberi Penghasilan', U.nama], ['akunB', 'Identitas Akun Pemberi Penghasilan', U.nama], ['kop', 'Kode Objek Pajak', U.no], ['no', 'Nomor Dokumen', U.no], ['tgl', 'Tanggal Dokumen', U.tgl], ...D2.slice(3)] } };
+  const lengkapi = b => { const p = pasalDari(b.kop, b.jenis); if (!p) return ['jenis pajak atau kode objek pajak']; b.jenis = NP[p]; return []; };
+  const UPOLA = [['status', /^status/], ['tgl', /tanggal/], ['npwpB', /npwp pemberi/, 'L1'], ['namaB', /nama pemberi/, 'L1'], ['akunB', /akun pemberi/, 'L1'], ['akun', /akun penerima/, 'L1'], ['npwp', /npwp|\bnik\b|\btin\b/], ['nama', /^nama/], ['kop', /kode objek/], ['kjs', /kode jenis setoran|\bkjs\b/], ['nitku', /nitku|subunit/], ['objek', /^objek/], ['dpp', /dasar pengenaan|^dpp|bruto/], ['tarif', /^tarif/], ['fas', /fasilitas/], ['up', /uang persediaan/], ['pph', /pajak penghasilan|^pph/], ['jenis', /jenis (pajak|pph)|pasal/], ['no', /nomor|no\.? ?bu/]];
+  const dtpKah = b => /ditanggung pemerintah|\bDTP\b/i.test(b.fas || '');
+  function uDariLampiran(lamp) {
+    const r = {}; let tebak = 0;
+    const dtp = {};
+    Object.keys(ULAMP).forEach(f => ((lamp || {})[f] || []).forEach(b => {
+      const { p, kjs, tebak: t } = setoran(b); if (!p) return;
+      if (t) tebak++;
+      const v = r[`K${p}:${kjs}`] = r[`K${p}:${kjs}`] || [null, null, null, null, null, null], c = /^D2/.test(f) ? 0 : 1;
+      v[c] = (v[c] || 0) + (+b.pph || 0);
+      if (dtpKah(b)) dtp[p] = (dtp[p] || 0) + (+b.pph || 0);
+    }));
+    Object.keys(dtp).forEach(p => { r[`P${p}`] = [null, null, dtp[p], null, null, null]; });
+    return { rinci: r, tebak };
+  }
+  /* per pasal: PPh di Induk (setor sendiri + dipotong) dibandingkan dengan semua daftar dan lampirannya */
+  function uCocokkan(rinci, lamp) {
+    return PASAL.map(([p, n]) => {
+      const per = f => ((lamp || {})[f] || []).filter(b => pasalDari(b.kop, b.jenis) === p), S = L_ => L_.reduce((s, b) => s + (+b.pph || 0), 0), F = Object.keys(ULAMP), semua = F.flatMap(per), i = jumlah([ambil(rinci, `P${p}`, 0), ambil(rinci, `P${p}`, 1)]), l = S(semua);
+      const st = i == null ? (semua.length ? 'induk' : 'kosong') : !semua.length ? (Math.abs(i) < 1 ? 'nihil' : 'lampiran') : Math.abs(i - l) <= 2 ? 'cocok' : 'beda';
+      return { p, nama: n, induk: i, d1: S([...per('D1A'), ...per('D1B')]), d2: S([...per('D2A'), ...per('D2B')]), l1: S(per('L1')), n: semua.length, lampiran: semua.length ? l : null, dpp: semua.reduce((s, b) => s + (+b.dpp || 0), 0), st };
+    });
+  }
+  const uni = Object.freeze({ kolom: UKOL, bagian: uBagian, LAMPIRAN: ULAMP, KET: {}, hitung: uHitung, nilai: uNilai, rumus: uRumus, dariLampiran: uDariLampiran, cocokkan: uCocokkan, dariTabel: (f, t) => bacaTabel(ULAMP[f], f, t, UPOLA, lengkapi), pasalDari, setoran, lengkapi, dtpKah });
+
+  Object.entries(LAMPIRAN).forEach(([k, l]) => { l.label = `Formulir ${k}`; });
+  const ppn = Object.freeze({ kolom: ['Harga jual / DPP', 'DPP Nilai Lain / DPP', 'PPN', 'PPnBM'], bagian: () => INDUK, LAMPIRAN, KET, hitung, nilai, rumus, dariLampiran, cocokkan, dariTabel });
+  root.FormSpt = Object.freeze({ INDUK, BARIS, LAMPIRAN, KET, hitung, nilai, dariLampiran, cocokkan, rumus, dariTabel, kode, ppn, uni });
 })(typeof window !== 'undefined' ? window : globalThis);

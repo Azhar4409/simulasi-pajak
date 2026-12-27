@@ -162,6 +162,94 @@
   }
 
   /* Formulir A1, A2, B1, B2, B3, C. Batas kolom diambil dari judul kolomnya; hanya dipakai bila jumlah barisnya sama dengan baris JUMLAH */
+  function bacaKolom(B, kol, batas, akhirY) {
+    const iNo = B.findIndex(b => b.i.some(i => /^No\.?$/i.test(i.s))), no = iNo >= 0 && B[iNo].i.find(i => /^No\.?$/i.test(i.s));
+    /* baris kode kolom A.1, A.2, ... di bawah judul (SPT Unifikasi) */
+    const kd = B.find(b => b.i.filter(i => /^[AB]\.\d{1,2}$/.test(i.s)).length >= Math.min(8, kol.length)), kode = kd && kd.i.filter(i => /^[AB]\.\d{1,2}$/.test(i.s));
+    const y0 = no ? B[iNo].y : kd ? kd.y : -1, kiriNo = no || (kode && kode[0]);
+    const tepi = kiriNo ? kiriNo.x + kiriNo.w + 6 : batas ? batas[0][1] + 6 : 0;
+    const J = B.filter(b => b.y > Math.max(y0, kd ? kd.y : -1) + 2 && /^\d{1,6}\.?$/.test(b.i[0].s) && b.i[0].x <= tepi);
+    /* batas judul dan baris pertama = jarak antarbaris terlebar di antara "No." dan nomor 1 */
+    let judulBawah = kd ? kd.y + 1 : 0;
+    if (no || kd) {
+      if (!kd) {
+        const akhir = J[0] ? J[0].y : akhirY || y0 + 40, Q = B.filter(b => b.y >= y0 && b.y <= akhir).map(b => b.y);
+        if (!J[0] && akhirY) Q.push(akhirY);
+        judulBawah = Q.slice(1).reduce((m, y, i) => (y - Q[i] >= m.d ? { d: y - Q[i], y: (y + Q[i]) / 2 } : m), { d: 0, y: akhir - 1 }).y;
+      }
+      const S = no ? B.filter(b => b.y > y0 - 26 && b.y < judulBawah && !/NAMA PKP|NPWP\s*:|MASA(?: PAJAK)?\s*:|NORMAL\s*\/\s*PEMBETULAN|FORMULIR|TABEL|^DAFTAR/i.test(b.t)).flatMap(b => b.i).map(i => [i.x, i.x + i.w]).sort((a, b) => a[0] - b[0]) : [], G = [];
+      S.forEach(s => { const g = G[G.length - 1]; if (g && s[0] <= g[1] + 0.5) g[1] = Math.max(g[1], s[1]); else G.push([...s]); });
+      batas = G.length === kol.length + 1 ? G : kode && kode.length === kol.length + 1 ? kode.map(i => [i.x, i.x + i.w]) : null;
+    }
+    if (!batas) return { batas: null, rows: [], gagal: true };
+    /* lebar kolom tidak tertulis di PDF: teks rata kiri mulai sesudah judul kolom sebelumnya, angka rata kanan berakhir sebelum judul kolom berikutnya */
+    const kolomDari = i => {
+      const kiri = batas.findIndex(b => i.x < b[1]), kanan = batas.reduce((n, b, k2) => (i.x + i.w > b[0] ? k2 : n), 0) - 1;
+      return angka(i.s.replace('%', '')) !== null && kanan >= 0 && /^(rp|pct)$/.test(kol[kanan][2]) ? kanan : (kiri < 0 ? batas.length : kiri) - 1;
+    };
+    const sel = J.map(() => kol.map(() => []));
+    let gagal = false;
+    if (J.length) B.filter(b => b.y > judulBawah).forEach(b => {
+      const n = J.reduce((m, q, i) => (Math.abs(q.y - b.y) < Math.abs(J[m].y - b.y) ? i : m), 0);
+      b.i.forEach(i => { const c = kolomDari(i); if (c >= 0) sel[n][c].push(i.s); });
+    });
+    const rows = sel.map(s => {
+      const o = {};
+      kol.forEach(([k2, , j], c) => { const v = s[c].join(' '), n = /^(rp|pct)$/.test(j); o[k2] = n ? (v.replace(/[-%\s]/g, '') ? angka(v.replace('%', '')) : 0) : j === 'tgl' ? tanggal(v) : j === 'npwp' ? v.replace(/[.\-\s]/g, '') : j === 'nomor' ? v.replace(/\s/g, '') : v; if (n && o[k2] === null) gagal = true; });
+      return o;
+    });
+    return { batas, rows, gagal, kolomDari };
+  }
+
+  /* DAFTAR-I (BPPU, BPNR), DAFTAR-II (setor sendiri, digunggung), dan LAMPIRAN-I SPT Unifikasi. Jumlahnya diperiksa dengan baris T.1 sampai T.4 di tiap daftar, atau dengan Induk bila baris itu tidak terbaca */
+  function bacaDaftarUni(h, L) {
+    const F = root.FormSpt && root.FormSpt.uni;
+    if (!F) return;
+    const T = {}, TT = {}; let d = '', f = '', batas = null;
+    const olah = B => {
+      if (!f || !B.length) return;
+      const t = T[f] = T[f] || { rows: [], gagal: false }, H = bacaKolom(B, F.LAMPIRAN[f].kolom, batas);
+      batas = H.batas; if (!batas) { t.gagal = true; return; }
+      t.gagal = t.gagal || H.gagal;
+      H.rows.filter(r => !/batal/i.test(r.status || '')).forEach(r => { if (F.lengkapi(r).length) t.gagal = true; t.rows.push(r); });
+    };
+    [...new Set(L.map(b => b.p))].slice(1).forEach(p => {
+      let B = [];
+      L.filter(b => b.p === p).forEach(b => {
+        const j = (b.t.match(/^(DAFTAR-II|DAFTAR-I|LAMPIRAN-I)$/i) || [])[1], tb = (b.t.match(/^TABEL (II|I)\b/i) || [])[1];
+        if (j) { olah(B); B = []; d = { 'DAFTAR-I': 'D1', 'DAFTAR-II': 'D2', 'LAMPIRAN-I': 'L1' }[j.toUpperCase()]; f = ''; batas = null; return; }
+        if (tb && d) { olah(B); B = []; f = d === 'L1' ? 'L1' : d + (tb.toUpperCase() === 'I' ? 'A' : 'B'); batas = null; return; }
+        if (/^JUMLAH\b/i.test(b.t)) { olah(B); B = []; const n = (b.t.match(/\bT\.(\d)/) || [])[1], a = angkaBaris(b); if (n && a.length) (TT[d] = TT[d] || {})[n] = a[a.length - 1].v; return; }
+        B.push(b);
+      });
+      olah(B);
+    });
+    h.lamp = {};
+    const S = (k, saring) => ((T[k] || {}).rows || []).filter(saring || (() => true)).reduce((s, r) => s + (r.pph || 0), 0), v = (q, n) => (TT[q] || {})[n], ada = (q, ...n) => n.every(x => v(q, x) != null);
+    const pas = { D1: ada('D1', 4) ? S('D1A') + S('D1B') - (v('D1', 2) || 0) - (v('D1', 3) || 0) + (v('D1', 1) || 0) - v('D1', 4) : null, D2A: ada('D2', 2) ? S('D2A') - (v('D2', 1) || 0) - v('D2', 2) : null, D2B: ada('D2', 3) ? S('D2B') - v('D2', 3) : null, L1: ada('L1', 1) ? S('L1', r => !F.dtpKah(r)) - v('L1', 1) : null };
+    const semua = Object.fromEntries(Object.entries(T).map(([k, t]) => [k, t.rows])), induk = h.rinci && F.cocokkan(h.rinci, semua).every(x => ['cocok', 'nihil'].includes(x.st));
+    Object.entries(T).forEach(([k, t]) => {
+      if (!t.gagal && !t.rows.length) return;
+      const q = pas[k.startsWith('D1') ? 'D1' : k];
+      if (!t.gagal && (q == null ? induk : Math.abs(q) <= 2)) h.lamp[k] = t.rows;
+      else h.catatan.push(`${F.LAMPIRAN[k].label} ada di PDF, tetapi ${t.gagal ? 'susunan kolomnya tidak terbaca' : 'jumlah barisnya tidak sama dengan jumlah di formulirnya'}. Isi lampiran ini lewat Excel.`);
+    });
+  }
+  /* seluruh sel Induk SPT Unifikasi: baris pasal diikuti baris KJS-nya, enam kolom B.3 sampai B.8 rata kanan */
+  function bacaRinciUni(h, satu) {
+    const F = root.FormSpt && root.FormSpt.uni;
+    if (!F) return;
+    const r = {}; let p = '', tepi = null;
+    const isi = (a, tanpa) => { const o = [null, null, null, null, null, null]; a.forEach(q => { const e = q.x + q.i.w, c = tepi.reduce((m, x, n) => (Math.abs(x - e) < Math.abs(tepi[m] - e) ? n : m), 0); if (c !== tanpa) o[c] = q.v; }); return o; };
+    satu.forEach(b => {
+      const j = PASAL.find(q => q[1].test(b.t)), k = b.t.match(/KJS\s*:?\s*(\d{6}-\d{3})/i), A = angkaBaris(b);
+      if (j) { const a = A.slice(-6); if (a.length < 6) return; p = j[0]; tepi = a.map(q => q.x + q.i.w); r[`P${p}`] = isi(a); } else if (k && p) { const x = b.i.find(i => /\d{6}-\d{3}/.test(i.s)); r[`K${p}:${k[1]}`] = isi(A.filter(q => q.x > x.x + x.w), 2); }
+    });
+    const t = satu.find(q => /Total Pajak/i.test(q.t));
+    if (t && tepi) r.T = isi(satu.filter(q => Math.abs(q.y - t.y) <= 8).flatMap(angkaBaris).filter(q => q.x > t.i[0].x + 40), 5);
+    const n = F.nilai(r), sama = Object.keys(n).every(k => h.nilai[k] == null || Math.abs(n[k] - h.nilai[k]) <= 2);
+    if (PASAL.every(q => r[`P${q[0]}`]) && Object.keys(r).some(k => k[0] === 'K') && sama) h.rinci = r; else h.catatan.push('Rincian per kode jenis setoran di Induk tidak terbaca utuh, jadi hanya angka utamanya yang diambil.');
+  }
   function bacaLampiran(h, L) {
     const F = root.FormSpt;
     if (!F) return;
@@ -171,34 +259,11 @@
       if (k) { if (k.toUpperCase() !== f) batas = null; f = k.toUpperCase(); } else if (/INDUK/.test(B.slice(0, 8).map(b => b.t).join(' '))) f = '';
       if (!f) return;
       const kol = F.LAMPIRAN[f].kolom, t = T[f] = T[f] || { rows: [], jumlah: null, gagal: false };
-      const iNo = B.findIndex(b => b.i.some(i => /^No\.?$/i.test(i.s))), no = iNo >= 0 && B[iNo].i.find(i => /^No\.?$/i.test(i.s)), y0 = iNo >= 0 ? B[iNo].y : -1;
-      const tepi = no ? no.x + no.w + 6 : batas ? batas[0][1] + 6 : 0, jml = B.find(b => b.y > y0 && /^JUMLAH\b/i.test(b.t)), habis = jml ? jml.y : 1e9;
-      const J = B.filter(b => b.y > y0 + 2 && b.y < habis - 2 && /^\d{1,6}\.?$/.test(b.i[0].s) && b.i[0].x <= tepi);
-      /* batas judul dan baris pertama = jarak antarbaris terlebar di antara "No." dan nomor 1 */
-      let judulBawah = 0;
-      if (no) {
-        const akhir = (J[0] || jml || { y: y0 + 40 }).y, Q = B.filter(b => b.y >= y0 && b.y <= akhir).map(b => b.y);
-        judulBawah = Q.slice(1).reduce((m, y, i) => (y - Q[i] >= m.d ? { d: y - Q[i], y: (y + Q[i]) / 2 } : m), { d: 0, y: akhir - 1 }).y;
-        const S = B.filter(b => b.y > y0 - 26 && b.y < judulBawah && !/NAMA PKP|NPWP\s*:|MASA\s*:|NORMAL\s*\/\s*PEMBETULAN|FORMULIR/i.test(b.t)).flatMap(b => b.i).map(i => [i.x, i.x + i.w]).sort((a, b) => a[0] - b[0]), G = [];
-        S.forEach(s => { const g = G[G.length - 1]; if (g && s[0] <= g[1] + 0.5) g[1] = Math.max(g[1], s[1]); else G.push([...s]); });
-        batas = G.length === kol.length + 1 ? G : null;
-      }
+      const jml = B.find(b => /^JUMLAH\b/i.test(b.t)), H = bacaKolom(jml ? B.filter(b => b.y < jml.y - 2) : B, kol, batas, jml && jml.y);
+      batas = H.batas;
       if (!batas) { t.gagal = true; return; }
-      /* lebar kolom tidak tertulis di PDF: teks rata kiri mulai sesudah judul kolom sebelumnya, angka rata kanan berakhir sebelum judul kolom berikutnya */
-      const kolomDari = i => {
-        const kiri = batas.findIndex(b => i.x < b[1]), kanan = batas.reduce((n, b, k2) => (i.x + i.w > b[0] ? k2 : n), 0) - 1;
-        return angka(i.s) !== null && kanan >= 0 && kol[kanan][2] === 'rp' ? kanan : (kiri < 0 ? batas.length : kiri) - 1;
-      };
-      const sel = J.map(() => kol.map(() => []));
-      B.filter(b => b.y > judulBawah && b.y < habis - 2 && J.length).forEach(b => {
-        const n = J.reduce((m, q, i) => (Math.abs(q.y - b.y) < Math.abs(J[m].y - b.y) ? i : m), 0);
-        b.i.forEach(i => { const c = kolomDari(i); if (c >= 0) sel[n][c].push(i.s); });
-      });
-      sel.forEach(s => {
-        const o = {};
-        kol.forEach(([k2, , j], c) => { const v = s[c].join(' '); o[k2] = j === 'rp' ? (v ? angka(v) : 0) : j === 'tgl' ? tanggal(v) : j === 'npwp' ? v.replace(/[.\-\s]/g, '') : j === 'nomor' ? v.replace(/\s/g, '') : v; if (j === 'rp' && o[k2] === null) t.gagal = true; });
-        t.rows.push(o);
-      });
+      t.rows.push(...H.rows); t.gagal = t.gagal || H.gagal;
+      const kolomDari = H.kolomDari;
       if (jml) { t.jumlah = {}; angkaBaris(jml).forEach(a => { const c = kolomDari(a.i); if (c >= 0 && kol[c][2] === 'rp') t.jumlah[kol[c][0]] = a.v; }); }
     });
     h.lamp = {};
@@ -227,6 +292,8 @@
     if (lengkap && ntb.length >= 4) cek(h, 'Total = jumlah semua pasal', jumlah, ntb[3].v);
     if (!lengkap) h.catatan.push('Sebagian baris pasal di induk SPT tidak terbaca.');
     h.kb = lengkap ? jumlah : null;
+    bacaRinciUni(h, satu);
+    bacaDaftarUni(h, L);
     /* DPP hanya ada di DAFTAR-I; dipakai bila PPh-nya persis sama dengan induk */
     const dpp = {}, pph = {};
     const hal = [...new Set(L.filter(b => /DAFTAR-I\b(?!I)|TABEL I{1,2}\. BP/i.test(b.t)).map(b => b.p))];

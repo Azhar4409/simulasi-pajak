@@ -47,3 +47,45 @@ test('Lampiran Excel dibaca dari judul kolom formulir dan unduhan Coretax', () =
   assert.match(r.salah[0], /baris 4 \(tanggal\)/);
   assert.throws(() => F.dariTabel('A2', [['a', 'b'], [1, 2]]), /tidak dikenali/);
 });
+
+const N = global.FormSpt.uni;
+test('Unifikasi: jumlah per pasal, total, DTP, dan pembetulan', () => {
+  const r = N.hitung({ 'K23:411124-100': [null, 100, null, null, 70], P23: [null, null, 30], 'K42:411128-100': [10, 0], 'K42:411128-404': [null, 5], 'K22:411122-100': [null, 8], 'K22:411122-900': [null, 2], P22: [null, null, 1] });
+  assert.deepEqual(r['K23:411124-100'], [null, 100, null, 70, 70, 0]);
+  assert.deepEqual(r.P23, [null, 100, 30, 70, 70, 0]);
+  assert.deepEqual(r.P42, [10, 5, null, 15, null, null], 'KJS di luar daftar formulir tetap dihitung');
+  assert.equal(r['K22:411122-100'][3], null, 'DTP di antara beberapa KJS tidak ditebak');
+  assert.equal(r.P22[3], 9);
+  assert.deepEqual(r.T, [10, 115, 31, 94, 70, null]);
+  assert.deepEqual(N.nilai(r), { pph23: 70, pph42: 15, pph22: 9, pph26: 0 });
+  assert.ok(Object.values(N.hitung({})).flat().every(v => v === null));
+});
+test('Unifikasi: bukti potong masuk ke pasal dan kode jenis setorannya', () => {
+  assert.deepEqual(['28-403-02', '28-410-01', '29-101-01', '22-100-01', '24-104-01', '27-100-01'].map(k => N.pasalDari(k, 'PPh 23')), ['42', '15', '15', '22', '23', '26']);
+  assert.deepEqual(['PPh Pasal 4 ayat (2)', 'PPh 4(2)', 'PPh Pasal 15', 'PPh Pasal 22', 'PPh 23', 'x'].map(j => N.pasalDari('', j)), ['42', '42', '15', '22', '23', '']);
+  const { rinci, tebak } = N.dariLampiran({ D1A: [{ jenis: 'PPh 23', pph: 100, kjs: '411124-100', fas: 'PPh Ditanggung Pemerintah' }, { kop: '28-403-02', pph: 50 }], D1B: [{ kop: '27-100-01', pph: 20, kjs: '110' }], D2A: [{ kop: '28-402-01', pph: 7, kjs: '411128402' }] });
+  assert.equal(tebak, 1);
+  assert.deepEqual([rinci['K23:411124-100'][1], rinci.P23[2], rinci['K42:411128-403'][1], rinci['K26:411127-110'][1], rinci['K42:411128-402'][0]], [100, 100, 50, 20, 7]);
+});
+test('Unifikasi: semua format Excel dibaca balik, dan baris tanpa jenis pajak ditolak', () => {
+  for (const f of Object.keys(N.LAMPIRAN)) {
+    const K = N.LAMPIRAN[f].kolom, isi = k => (k[2] === 'rp' ? 100 : k[2] === 'pct' ? 2 : k[2] === 'tgl' ? '05-10-2026' : { kop: '24-104-01', jenis: 'PPh Pasal 23', kjs: '411124-100', status: 'NORMAL' }[k[0]] || k[0]), r = N.dariTabel(f, [K.map(k => k[1]), K.map(isi)]);
+    assert.deepEqual(r.salah, []);
+    assert.deepEqual(r.rows, [{ ...(f === 'L1' ? { jenis: 'PPh 23' } : {}), ...Object.fromEntries(K.map(k => [k[0], k[2] === 'tgl' ? '2026-10-05' : k[0] === 'jenis' ? 'PPh 23' : isi(k)])) }], f);
+  }
+  const r = N.dariTabel('D1A', [['Nomor Bukti Potong', 'Tanggal', 'NPWP Pemotong', 'Nama Pemotong', 'Jenis PPh', 'DPP', 'PPh Dipotong'], ['A1', '2026-10-05', '1', 'PT', 'PPh 23', 1000, 20], ['A2', '2026-10-05', '1', 'PT', '', 1000, 20]]);
+  assert.deepEqual([r.rows.length, r.rows[0].pph, r.rows[0].no], [1, 20, 'A1']);
+  assert.match(r.salah[0], /baris 3 \(jenis pajak/);
+});
+test('Unifikasi: SPT normal tidak punya angka karena pembetulan, walau kolom telah disetor tertulis 0', () => {
+  const r = N.hitung({ 'K42:411128-100': [0, 0, null, 0, 0, 0], 'K42:411128-403': [null, 100, null, null, null, null] });
+  assert.equal(r.P42[5], null);
+  assert.equal(r['K42:411128-100'][5], null);
+  const b = N.hitung({ 'K42:411128-403': [null, 100, null, null, 0], 'K23:411124-100': [null, 50, null, null, 20] });
+  assert.deepEqual([b.P42[5], b.P23[5]], [100, 30], 'pembetulan: pasal yang dulu 0 tetap dihitung');
+});
+test('PPN: SPT normal tidak punya angka karena pembetulan, walau PPN sebelumnya tertulis 0', () => {
+  const F = global.FormSpt;
+  assert.equal(F.hitung({ IA4: [null, null, 700], IIIF: [null, null, 0] }).IIIG[2], null);
+  assert.equal(F.hitung({ IA4: [null, null, 700], IIIF: [null, null, 200] }).IIIG[2], 500);
+});

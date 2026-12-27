@@ -101,6 +101,37 @@ function unifikasi(d) {
   return H;
 }
 
+/* Induk Unifikasi dengan semua baris KJS seperti gambar PER-11. k: {'42:411128-402': [setor, potong, telah]}, dtp: {pasal: nilai} */
+const KJS = [[42, 'PPh Pasal 4 ayat 2', ['411128-100', '411128-402', '411128-403']], [15, 'PPh Pasal 15', ['411128-600', '411129-600']], [22, 'PPh Pasal 22', ['411122-100', '411122-900', '411122-910']], [23, 'PPh Pasal 23', ['411124-100']], [26, 'PPh Pasal 26', ['411127-110']]];
+function indukUni(d) {
+  const X = [490, 616, 741, 867, 992, 1126], t = [[533, 241, 'SURAT PEMBERITAHUAN MASA PPH UNIFIKASI', 8], [1041, 260, 'INDUK', 9, 'tengah'], [423, 320, 'MASA PAJAK', 6, 'tengah'], [898, 320, 'STATUS SPT', 6, 'tengah'], [423, 347, `${d.masa}-${d.tahun}`, 6, 'tengah'], [898, 347, d.status, 6, 'tengah'], [193, 403, 'A.1'], [242, 403, 'NPWP/NIK'], [393, 403, ':'], [402, 403, d.npwp], [189, 539, 'B. PAJAK PENGHASILAN']];
+  let y = 700; const T = [0, 0, 0, 0, 0];
+  KJS.forEach(([p, nama, L], i) => {
+    const isi = L.map(k => (d.k[`${p}:${k}`] || [0, 0, 0])), S = c => isi.reduce((a, r) => a + (r[c] || 0), 0), dtp = (d.dtp || {})[p] || 0, h = S(0) + S(1) - dtp, P = [S(0), S(1), dtp, h, S(2), S(2) ? h - S(2) : 0];
+    P.slice(0, 5).forEach((v, c) => { T[c] += v; });
+    t.push([208, y, String(i + 1), 6, 'tengah'], [232, y, nama], ...P.map((v, c) => [X[c], y, rp(v), 6, 'kanan'])); y += 28;
+    L.forEach((k, n) => { const [a, b, c = 0] = isi[n], hk = a + b - (dtp && a + b ? dtp : 0); t.push([232, y, `KJS : ${k}`], ...[a, b, null, hk, c, c ? hk - c : 0].map((v, q) => [X[q], y, rp(v), 6, 'kanan'])); y += 28.5; });
+  });
+  t.push([208, y, '6', 6, 'tengah'], [232, y, 'Total Pajak'], [232, y + 19, 'Penghasilan'], ...T.map((v, c) => [X[c], y, rp(v), 6, 'kanan']), [660, y + 62, 'PERNYATAAN DAN TANDA TANGAN', 6, 'tengah']);
+  return { w: 595, h: 842, t: peta(187, 1133, 210)(t) };
+}
+/* DAFTAR-I, DAFTAR-II, dan LAMPIRAN-I. tabel: [{judul, awalan, rows, akhir: [[teks, 'T.n', nilai]]}] */
+const X1 = [208, 230, 332, 439, 548, 658, 731, 805, 878, 973, 1032, 1135, 1254, 1448, 1547, 1675, 1786], X2 = [208, 231, 379, 554, 671, 790, 909, 1028, 1156, 1262, 1400, 1520], X3 = [203, 222, 347, 494, 593, 693, 793, 893, 994, 1067, 1138, 1265, 1318, 1404, 1512, 1601, 1718, 1819];
+const J1 = [['NIK/NPWP'], ['NAMA'], ['NOMOR BUKTI', 'PEMOTONGAN /', 'PEMUNGUTAN'], ['TANGGAL BUKTI', 'PEMOTONGAN /', 'PEMUNGUTAN'], ['JENIS', 'PAJAK'], ['KODE OBJEK', 'PAJAK'], ['OBJEK', 'PAJAK'], ['DASAR', 'PENGENAAN', 'PAJAK', '(Rp)'], ['TARIF', '(%)'], ['PAJAK', 'PENGHASILAN', '(Rp)'], ['FASILITAS', 'PERPAJAKAN'], ['UANG PERSEDIAAN / PEMBAYARAN', 'LANGSUNG'], ['NITKU / SUBUNIT', 'ORGANISASI'], ['STATUS'], ['KODE JENIS', 'SETORAN']];
+const JUDUL = { 'DAFTAR-I': [X1, J1], 'DAFTAR-II': [X2, [['JENIS PAJAK'], ['KODE OBJEK PAJAK'], ['OBJEK PAJAK'], ...J1.slice(7, 11), ...J1.slice(12)]], 'LAMPIRAN-I': [X3, [['NPWP PENERIMA', 'PENGHASILAN'], ['NAMA PENERIMA'], ['IDENTITAS AKUN', 'PENERIMA'], ['NPWP PEMBERI', 'PENGHASILAN'], ['NAMA PEMBERI', 'PENGHASILAN'], ['IDENTITAS AKUN', 'PEMBERI'], ['KODE OBJEK', 'PAJAK'], ['NOMOR', 'DOKUMEN'], ['TANGGAL', 'DOKUMEN'], ...J1.slice(7, 11), ...J1.slice(12)]] };
+function daftarUni(nama, d, tabel) {
+  const [x, J] = JUDUL[nama], t = [[203, 200, nama, 9], [210, 227, 'H.1', 3], [232, 225, 'MASA PAJAK'], [319, 225, ':'], [340, 225, `${d.masa}-${d.tahun}`], [210, 247, 'H.2', 3], [232, 246, 'NPWP'], [319, 246, ':'], [340, 246, d.npwp], [203, 285, 'DAFTAR PPh UNIFIKASI', 9]];
+  let y = 328;
+  tabel.forEach(({ judul, awalan, rows, akhir }) => {
+    t.push([203, y, judul, 8], [211, y + 53, 'No.', 3.5], ...J.flatMap((L, c) => L.map((s, k) => [(x[c + 1] + x[c + 2]) / 2, y + 53 + (k - (L.length - 1) / 2) * 13, s, 3.5, 'tengah'])), ...x.slice(0, -1).map((_, c) => [(x[c] + x[c + 1]) / 2, y + 96, `${awalan}.${c + 1}`, 3, 'tengah']));
+    y += 116;
+    rows.forEach((r, i) => { t.push([(x[0] + x[1]) / 2, y, String(i + 1), 4, 'tengah'], ...r.map((v, c) => (typeof v === 'number' ? [x[c + 2] - 3, y, rp(v), 4, 'kanan'] : [x[c + 1] + 3, y, v, 3.5]))); y += 29; });
+    akhir.forEach(([s, n, v]) => { t.push([1020, y, s, 4, 'kanan'], [1034, y, n, 3], [1130, y, rp(v), 4, 'kanan']); y += 18; });
+    y += 20;
+  });
+  return { w: 842, h: 595, t: peta(186, 1840, 174, 842)(t) };
+}
+
 /* d: {npwp, masa, tahun, status, pot, lebih, bruto} */
 function pph21(d) {
   const R = (y, L) => L.flatMap(([s, v], i) => [[180, y + i * 16, `${i + 1}.`], [203, y + i * 16, s], ...(v == null ? [] : [[607, y + i * 16, '411121-100', 5, 'tengah'], [790, y + i * 16, rp(v), 6, 'kanan']])]);
@@ -132,4 +163,4 @@ function bpe(d) {
     ...[['NPWP', d.npwp], ['Nama Wajib Pajak', 'PT CONTOH KARANGAN'], ['Jenis SPT', d.jenis], ['Tahun Pajak', String(d.tahun)], ['Masa Pajak', d.masa], ['Status SPT', d.status], ['Saluran', 'Portal Wajib Pajak'], ['Tanggal Terima SPT', d.terima]].flatMap(([a, v], i) => [[209, 498 + i * 36, a, 9], [408, 498 + i * 36, ':', 9], [420, 498 + i * 36, v, 9]])];
   return { w: 595, h: 842, t: peta(148, 862, 204)(t) };
 }
-module.exports = { ppn2, lampiran, pdf, ppn, unifikasi, pph21, badan, bpe };
+module.exports = { indukUni, daftarUni, ppn2, lampiran, pdf, ppn, unifikasi, pph21, badan, bpe };
