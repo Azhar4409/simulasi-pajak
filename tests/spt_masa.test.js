@@ -177,3 +177,22 @@ test('core: NTPN tidak dipakai dua setoran, tetapi satu setoran boleh memuat beb
   await c.salah(buku({ docs: [S(1), S(2, { pajak: 'PPh 4(2)' }), S(3)] }), /NTPN/);
   await c.salah(buku({ docs: [S(1), S(2, { pajak: 'PPh 4(2)' }), S(3, { masa: 7, tgl: '2026-10-10' })] }), /NTPN/);
 });
+
+test('kelengkapan dokumen: yang diminta hanya yang ada kewajibannya, berkas saja belum berarti lengkap', () => {
+  const st = d => global.SptMasa.statusDokumen({ mulai: '2026-06-30', due: '2026-07-20', hariIni: '2026-07-10', ...d }).st;
+  assert.equal(st({ perlu: false }), 'tidak');
+  assert.equal(st({ perlu: true }), 'belum');
+  assert.equal(st({ perlu: true, hariIni: '2026-07-21' }), 'lewat');
+  assert.equal(st({ perlu: true, hariIni: '2026-06-30' }), 'tunggu');
+  assert.equal(st({ perlu: true, berkas: true, hariIni: '2026-07-21' }), 'catat');
+  assert.equal(st({ perlu: true, kurang: 'Kurang BPE' }), 'kurang');
+  assert.equal(st({ perlu: true, ada: true, berkas: true }), 'lengkap');
+});
+
+test('lampiran Excel diterima hanya bila isinya memang buku kerja Excel', async () => {
+  const { readFile, XLSX } = await import('../server/lampiran.mjs');
+  const data = isi => `data:${XLSX};base64,${Buffer.from(isi, 'latin1').toString('base64')}`;
+  assert.equal(readFile(data('PK\x03\x04....xl/workbook.xml')).mime, XLSX);
+  assert.throws(() => readFile(data('PK\x03\x04....word/document.xml')), /tidak sesuai/);
+  assert.throws(() => readFile(data('<html>')), /tidak sesuai/);
+});

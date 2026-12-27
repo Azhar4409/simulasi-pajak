@@ -9,7 +9,7 @@ import { DATABASE_VERSION } from '../src/core/database.mjs';
 import { roleHasPermission } from '../src/core/permissions.mjs';
 import { DEMO_COMPANY_ID, WEB_BOOK_TYPE } from '../src/core/web-book.mjs';
 import { assertJournals } from './jurnal.mjs';
-import { loadFile, missingFiles, saveFile } from './lampiran.mjs';
+import { loadFile, missingFiles, saveFile, XLSX } from './lampiran.mjs';
 import { PgStore } from './pg-store.mjs';
 import { redactBook, restoreBook, seesAll } from './samaran.mjs';
 import {
@@ -380,7 +380,7 @@ export function createAppApi({ env = process.env, pool: givenPool, hosted = fals
         if (file) {
           res.writeHead(200, {
             'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Content-Type': file.mime, 'Content-Length': file.bytes.length, 'Cache-Control': 'private, no-store',
-            'Content-Security-Policy': "default-src 'none'; sandbox", 'Content-Disposition': file.mime === 'application/pdf' ? 'attachment; filename="lampiran.pdf"' : 'inline'
+            'Content-Security-Policy': "default-src 'none'; sandbox", 'Content-Disposition': file.mime === 'application/pdf' ? 'attachment; filename="lampiran.pdf"' : file.mime === XLSX ? 'attachment; filename="lampiran.xlsx"' : 'inline'
           });
           return res.end(file.bytes);
         }

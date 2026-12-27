@@ -4,11 +4,14 @@ import { createHash } from 'node:crypto';
 
 export const MAX_FILE = 3 * 1024 * 1024; /* sesudah dikirim sebagai base64 masih di bawah batas hosting 4,5 MB */
 const starts = (bytes, ...codes) => codes.every((code, index) => bytes[index] === code);
+export const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const SIGNATURES = {
   'image/jpeg': bytes => starts(bytes, 0xff, 0xd8, 0xff),
   'image/png': bytes => starts(bytes, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a),
   'image/webp': bytes => bytes.subarray(0, 4).toString('latin1') === 'RIFF' && bytes.subarray(8, 12).toString('latin1') === 'WEBP',
-  'application/pdf': bytes => bytes.subarray(0, 5).toString('latin1') === '%PDF-'
+  'application/pdf': bytes => bytes.subarray(0, 5).toString('latin1') === '%PDF-',
+  /* daftar faktur dan bukti potong dari Coretax; selalu dikirim balik sebagai unduhan */
+  [XLSX]: bytes => starts(bytes, 0x50, 0x4b, 0x03, 0x04) && bytes.includes('xl/workbook')
 };
 const problem = (status, code, message) => Object.assign(new Error(message), { status, code });
 export const attachmentUrl = (companyId, hash) => `api/app/lampiran?c=${encodeURIComponent(companyId)}&h=${hash}`;
@@ -16,7 +19,7 @@ export const attachmentUrl = (companyId, hash) => `api/app/lampiran?c=${encodeUR
 /* jenis berkas ditentukan dari isinya; nama atau jenis yang disebut browser saja tidak cukup */
 export function readFile(dataUrl) {
   const [, mime, base64] = /^data:([a-z]+\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/]+={0,2})$/.exec(typeof dataUrl === 'string' ? dataUrl : '') || [];
-  if (!mime || !Object.hasOwn(SIGNATURES, mime)) throw problem(415, 'ATTACHMENT_TYPE', 'Lampiran harus berupa foto JPG, PNG, WebP, atau PDF.');
+  if (!mime || !Object.hasOwn(SIGNATURES, mime)) throw problem(415, 'ATTACHMENT_TYPE', 'Lampiran harus berupa foto JPG, PNG, WebP, PDF, atau Excel (.xlsx).');
   if (base64.length > Math.ceil(MAX_FILE / 3) * 4) throw problem(413, 'ATTACHMENT_TOO_LARGE', 'Lampiran terlalu besar, maksimal 3 MB per berkas.');
   const bytes = Buffer.from(base64, 'base64');
   if (!SIGNATURES[mime](bytes)) throw problem(415, 'ATTACHMENT_TYPE', 'Isi lampiran tidak sesuai jenis berkasnya.');

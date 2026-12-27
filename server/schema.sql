@@ -74,6 +74,9 @@ CREATE TABLE IF NOT EXISTS akpajak.attachments (
   created_by uuid REFERENCES akpajak.users (id),
   PRIMARY KEY (company_id, sha256)
 );
+-- daftar jenis berkas dipasang ulang supaya database lama ikut menerima Excel
+ALTER TABLE akpajak.attachments DROP CONSTRAINT IF EXISTS attachments_mime_check;
+ALTER TABLE akpajak.attachments ADD CONSTRAINT attachments_mime_check CHECK (mime IN ('image/jpeg', 'image/png', 'image/webp', 'application/pdf', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'));
 
 CREATE TABLE IF NOT EXISTS akpajak.audit_log (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

@@ -119,6 +119,8 @@ V.addEventListener('submit',e=>{if(e.target.id!=='spForm')return;e.preventDefaul
 V.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.dataset.spf)return;const f=F();f[t.dataset.spf]=t.dataset.spf==='m'?+t.value:t.value;if(f.m)ST.km=f.m;BUKA=null;FORM='';rerender()});
 
 /* ---------- layar lama memakai aturan yang sama ---------- */
+/* dipakai juga oleh pembaca PDF: angka yang tidak ada di SPT dibiarkan kosong, bukan nol */
+window.__catatSpt=(j,m,d)=>{CoreLS.harus('tax:update');const nilai={...d.nilai};if(j==='SPT Masa PPh Unifikasi'){window.__uniTot(nilai);if(window.UNI.some(c=>nilai['dpp'+c]==null))delete nilai.dpp}const r=satu(j,m);terapkan(r,SM.ubah(r,'langsung',{...d,nilai,konfirmasi:true},bantu(r)),'langsung')};
 const tahunan=FORMS.spt;
 FORMS.spt=f=>{const g=n=>f.elements[n].value,j=g('jenis'),m=+g('masa');
  if(!m){if(SM.teksBpe(g('bpe')).length<6){toast('Isi nomor BPE dari bukti penerimaan elektronik');return}tahunan(f);return}

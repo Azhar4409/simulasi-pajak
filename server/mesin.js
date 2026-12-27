@@ -63,7 +63,7 @@ window.__uniAktif=()=>{const a=['23','42'];['22','26'].forEach(c=>{let on=false;
  if(!on)on=SPT.some(s=>s.jenis==='SPT Masa PPh Unifikasi'&&(+(s.nilai||{})['pph'+c]||0));if(on)a.push(c)});return a};
 window.__uniSpLines=m=>{const L=[];let t=0;window.__uniAktif().forEach(c=>{const d=(TX['dpp'+c]||[])[m]||0,p=(TX['pph'+c]||[])[m]||0;t+=p;L.push(['DPP '+UNIN[c],d],[UNIN[c]+' dipotong <small class="hint">KAP '+UNIK[c]+'</small>',p])});L.push(['<b>Jumlah PPh (satu SPT)</b>',t]);return L};
 window.__uniEq=()=>{const o=[];UNI.forEach(c=>{const J=UNIN[c],opt=c==='22'||c==='26'?()=>window.__uniAktif().includes(c):null,obj=c==='23'||c==='42';
- o.push({k:'jasa'+c,n:'Biaya objek '+J+' vs DPP '+J+' di SPT Unifikasi',b:m=>obj&&window.__eqJasaP?window.__eqJasaP(m,J):(TX['dpp'+c][m]||0),s:x=>window.__uniSpt(x)[c].dpp,j:'SPT Masa PPh Unifikasi',opt},
+ o.push({k:'jasa'+c,n:'Biaya objek '+J+' vs DPP '+J+' di SPT Unifikasi',b:m=>obj&&window.__eqJasaP?window.__eqJasaP(m,J):(TX['dpp'+c][m]||0),s:x=>{const n=x.nilai||{};return n['pph'+c]!=null&&n['dpp'+c]==null?null:window.__uniSpt(x)[c].dpp},j:'SPT Masa PPh Unifikasi',opt},
   {k:'pot'+c,n:J+' seharusnya dipotong vs '+J+' di SPT Unifikasi',b:m=>obj&&window.__eqPotP?window.__eqPotP(m,J):(TX['pph'+c][m]||0),s:x=>window.__uniSpt(x)[c].pph,j:'SPT Masa PPh Unifikasi',opt})});return o};
 window.__uniCardRows=(s,m)=>{const u=s?window.__uniSpt(s):null;return `<div><span><b>Isian induk per pasal</b><br><small class="hint">${window.__uniAktif().map(c=>`${UNIN[c]} (KAP ${UNIK[c]}): ${u?'DPP '+rp(u[c].dpp)+' · PPh '+rp(u[c].pph):'–'}`).join('<br>')}${u&&u.est?'<br><i>SPT lama belum dirinci per pasal: dibagi sebanding buku. Isi ulang per pasal di Isi SPT.</i>':''}</small></span><b>${u?rp(UNI.reduce((a,c)=>a+u[c].pph,0)):''}</b></div>`};
 
@@ -522,7 +522,7 @@ const POS_EQ=[
  {k:'pph21',n:'Utang PPh 21 vs PPh 21 dilaporkan',b:m=>TX.pph21[m],s:x=>x.nilai.pph,j:'SPT Masa PPh 21/26'},
  ...window.__uniEq()];
 function ekual(){return POS_EQ.filter(p=>!p.opt||p.opt()).map(p=>{const cells=[];for(let m=1;m<=12;m++){const s=SPT.find(x=>x.jenis===p.j&&x.masa===m);const b=p.b(m);
-  if(!s){cells.push({m,b,s:null,d:null,st:'BELUM'});continue}const sv=+p.s(s)||0;const d=b-sv;cells.push({m,b,s:sv,d,st:Math.abs(d)<=window.__ambang()?'OK':window.__eqJelas(p.k+'|'+m,d)?'DIJELASKAN':'TELUSURI'})}
+  if(!s||p.s(s)==null){cells.push({m,b,s:null,d:null,st:'BELUM'});continue}const sv=+p.s(s)||0;const d=b-sv;cells.push({m,b,s:sv,d,st:Math.abs(d)<=window.__ambang()?'OK':window.__eqJelas(p.k+'|'+m,d)?'DIJELASKAN':'TELUSURI'})}
   return {...p,cells,tot:cells.reduce((a,c)=>a+(c.d||0),0)}})}
 function badan(cut,korKhusus){const E=engine(cut);const L=E.L;const b=a=>E.bal[a]||0;
  let kor=[['Sumbangan (Pasal 9 ayat 1 huruf g)',b('5409-01')],['Beban PPh final atas bunga',b('5399-02')],['Pendapatan bunga bank sudah PPh final',b('4511-01')]];if(korKhusus)kor=korKhusus;else if(window.__korFiskal)kor=window.__korFiskal(E);

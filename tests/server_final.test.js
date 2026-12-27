@@ -218,6 +218,10 @@ uji('lampiran: satu per satu, isi diperiksa, hanya untuk yang berhak, dan tidak 
     const x = await staf.kirim('lampiran-simpan', { id, data });
     assert.equal(x.status, status, `${nama}: ${x.mentah.slice(0, 200)}`);
   }
+  /* daftar faktur dari Coretax berupa Excel: diterima, dan selalu dikirim balik sebagai unduhan */
+  const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', excel = await staf.kirim('lampiran-simpan', { id, data: dataUrl(Buffer.from('PK\x03\x04 xl/workbook.xml', 'latin1'), XLSX) });
+  const unduh = await staf.ambil(excel.url);
+  assert.deepEqual([unduh.status, unduh.headers.get('content-type'), unduh.headers.get('content-disposition')], [200, XLSX, 'attachment; filename="lampiran.xlsx"'], excel.mentah);
   const buka = await staf.ambil(r.url);
   assert.deepEqual([buka.status, buka.headers.get('content-type'), buka.headers.get('x-content-type-options')], [200, 'image/png', 'nosniff']);
   assert.match(buka.headers.get('content-security-policy'), /sandbox/);

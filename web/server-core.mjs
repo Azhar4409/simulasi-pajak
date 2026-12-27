@@ -41,7 +41,7 @@ class DemoAuth extends LocalAuthService {
 
 /* ---------- lampiran: di buku hanya alamatnya, berkasnya dikirim sendiri-sendiri ---------- */
 const hex = buffer => Array.from(new Uint8Array(buffer), byte => byte.toString(16).padStart(2, '0')).join('');
-const KINDS = [['/9j/', 'image/jpeg'], ['iVBORw0KGgo', 'image/png'], ['UklGR', 'image/webp'], ['JVBERi0', 'application/pdf']];
+const KINDS = [['/9j/', 'image/jpeg'], ['iVBORw0KGgo', 'image/png'], ['UklGR', 'image/webp'], ['JVBERi0', 'application/pdf'], ['UEsDB', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']];
 const isInline = url => typeof url === 'string' && url.startsWith('data:');
 const fileUrl = (id, hash) => `api/app/lampiran?c=${encodeURIComponent(id)}&h=${hash}`;
 const hashes = new Map(), sent = new Set();

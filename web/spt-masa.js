@@ -28,8 +28,18 @@
     if (status === 'unggah' && k.kb > 0 && kurang <= TOLERANSI) status = 'bayar';
     const lunas = k.kb <= 0 ? 'nihil' : kurang <= TOLERANSI ? 'lunas' : k.disetor > 0 ? 'sebagian' : 'belum';
     const acuan = status === 'lapor' || status === 'nobpe' ? k.spt && k.spt.nilai : rec.nilai;
-    const beda = acuan ? Object.keys(k.nilai).filter(q => Math.abs((+k.nilai[q] || 0) - (+acuan[q] || 0)) > (k.ambang ?? TOLERANSI)) : [];
+    const beda = acuan ? Object.keys(k.nilai).filter(q => acuan[q] != null && Math.abs((+k.nilai[q] || 0) - (+acuan[q] || 0)) > (k.ambang ?? TOLERANSI)) : [];
     return { ...k, pb, rec, status, palsu, kurang, lunas, beda, billing: rec.billing || [], riwayat: rec.riwayat || [] };
+  }
+
+  /* status satu dokumen di satu masa. ada = datanya sudah dicatat; berkas = berkasnya sudah diunggah; mulai = hari terakhir masa pajaknya */
+  function statusDokumen({ perlu, ada, kurang, berkas, mulai, due, hariIni }) {
+    if (ada) return { st: 'lengkap' };
+    if (!perlu) return { st: berkas ? 'catat' : 'tidak' };
+    if (berkas) return { st: 'catat' };
+    if (kurang) return { st: 'kurang', teks: kurang };
+    if (hariIni <= mulai) return { st: 'tunggu' };
+    return { st: hariIni > due ? 'lewat' : 'belum' };
   }
 
   /* k tambahan: {npwp, akhirMasa, hariIni, draf, dikunci, bupotDraft, belumDipotong, fakturKeluar, fakturMasuk} */
@@ -152,5 +162,5 @@
     return { isi, ragu };
   }
 
-  root.SptMasa = Object.freeze({ JENIS, STATUS, kode, terakhir, baca, periksa, ubah, kbSpt, nomorPasti, contohBpe, teksBpe });
+  root.SptMasa = Object.freeze({ JENIS, STATUS, statusDokumen, kode, terakhir, baca, periksa, ubah, kbSpt, nomorPasti, contohBpe, teksBpe });
 })(typeof window !== 'undefined' ? window : globalThis);
