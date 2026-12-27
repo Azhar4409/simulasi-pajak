@@ -3013,7 +3013,7 @@ ACT['go-jual']=()=>{ST.tl='Jual / hapus aset'};
 /* ---------- menu ---------- */
 const addMenu=(grp,after,item)=>{const g=MENU.find(x=>x[0]===grp);if(!g||g[1].some(i=>i[0]===item[0]))return;const i=g[1].findIndex(x=>x[0]===after);g[1].splice(i<0?g[1].length:i+1,0,item);
  const j=ALL.findIndex(x=>x.k===after);ALL.splice(j<0?ALL.length:j+1,0,{k:item[0],l:item[1],ic:item[2],tag:item[3],ak:item[4],g:grp})};
-addMenu('Laporan & review','lk',['arus-kas','Arus kas','chart','baru']);addMenu('Laporan & review','arus-kas',['lr-fiskal','Laba rugi fiskal','scale','baru']);PG['lr-fiskal']=()=>'';/* layarnya dipasang addon */
+addMenu('Laporan & review','lk',['arus-kas','Arus kas','chart','baru']);addMenu('Laporan & review','arus-kas',['lr-fiskal','Laba rugi fiskal','scale','baru']);addMenu('Laporan & review','lr-fiskal',['neraca-coretax','Neraca Coretax','scale','baru']);PG['lr-fiskal']=PG['neraca-coretax']=()=>'';/* layarnya dipasang addon */
 addMenu('Laporan & review','arus-kas',['neraca-lajur','Neraca lajur','gl','baru',1]);
 addMenu('Pembukuan','koreksi',['jurnal-berulang','Jurnal berulang & balik','jur','baru',1]);
 
@@ -3180,7 +3180,7 @@ ACT['lajur-xlsx']=async b=>{let X;try{X=await loadXLSX()}catch(err){toast(err.me
 const PINDAH=/(antar|antara)[ -]*(rekening|rek\b|bank|kas)|ayat silang|pindah[ -]*(dana|buku|rekening)|overbooking/i,LPINDAH='Selisih pindah dana antar rekening';
 const akunPindah=j=>{const K=SS().coaKlien||{},L=(j.src&&j.src.kl||[]).filter(z=>z[1]===j.a);return L.length?L.every(z=>PINDAH.test((K[z[0]]||{}).n||'')):PINDAH.test(nm(j.a))};
 const awalJurnal=e=>{const B=new Map();e.J.forEach(j=>{if(j.vch!=='SA'&&j.tgl===TAHUN.Y+'-01-01'&&j.src&&typeof j.src==='object')B.set(j.vch,[...(B.get(j.vch)||[]),j])});return new Set([...B].filter(([,L])=>/saldo[\s_-]*awal/i.test(L[0].src.no+' '+L[0].src.ket)&&L.every(j=>/^[123]/.test(j.a))).map(([v])=>v))};
-const saldoAwal=e=>{const o={...SA},W=awalJurnal(e);e.J.forEach(j=>{if(W.has(j.vch))o[j.a]=(o[j.a]||0)+j.d-j.k});return o};
+const saldoAwal=e=>{const o={...SA},W=awalJurnal(e);e.J.forEach(j=>{if(W.has(j.vch))o[j.a]=(o[j.a]||0)+j.d-j.k});return o};window.__saldoAwal=saldoAwal;
 function arusKas(e){const SA=saldoAwal(e),W=awalJurnal(e),by=new Map();e.J.forEach(j=>{if(j.vch==='SA'||W.has(j.vch))return;if(!by.has(j.vch))by.set(j.vch,[]);by.get(j.vch).push(j)});
  const cat={op:new Map(),inv:new Map(),fin:new Map()};const adj=new Map(),wc=new Map();let O=0,I=0,F=0,X=0;const p118=is118();
  const put=(m,k,v,j)=>{if(!m.has(k))m.set(k,{n:0,rows:[]});const o=m.get(k);o.n+=v;o.rows.push({v:j.vch,t:j.tgl,ket:j.ket,n:v})};
@@ -4710,7 +4710,7 @@ const FAM=[
  ['aset','Aset tetap','truck','Kas, aset & persediaan',null],
  ['persediaan','Persediaan','box','Kas, aset & persediaan',null],
  ['kurs-valas','Kurs & selisih valas','swap','Kas, aset & persediaan',null],
- ['lk','Laporan keuangan','chart','Laporan & review',[['lk','Laba rugi & neraca'],['arus-kas','Arus kas'],['lr-fiskal','Laba rugi fiskal']]],
+ ['lk','Laporan keuangan','chart','Laporan & review',[['lk','Laba rugi & neraca'],['arus-kas','Arus kas'],['lr-fiskal','Laba rugi fiskal'],['neraca-coretax','Neraca Coretax']]],
  ['jurnal-umum','Buku besar','gl','Laporan & review',[['jurnal-umum','Jurnal umum'],['buku-besar','Buku besar & neraca saldo',1],['neraca-lajur','Neraca lajur',1]]],
  ['umur','Umur piutang & utang','clock','Laporan & review',null],
  ['review','Review LK','shield','Laporan & review',null],
@@ -6567,6 +6567,7 @@ PG['rekon-fiskal']=()=>{const X=data(),{B,r}=X,s=F()[RF.SAH]||{};
 /* baris Lampiran 1 SPT Badan untuk satu akun, sesuai jenis usaha. Tanda * di daftar berarti nama barisnya belum dipastikan. */
 const LAMP={U:'L1-A',M:'L1-B',X:'L1-B',D:'L1-C',J:'L1-D'},jenis=()=>LAMP[SS().setup.jenisUsaha]?SS().setup.jenisUsaha:'D';
 const barisL1=a=>{const {c}=window.__mapSt(a),m=/^(\d{4}) (.+?)( \*)?$/.exec(c?c[6][{U:0,M:1,X:1,D:2,J:3}[jenis()]]||'':'');return m?{a:m[1],n:m[2],ragu:!!m[3]}:null};
+window.__barisL1=barisL1;window.__lampiranL1=()=>LAMP[jenis()];
 const coretax=()=>ST.lrfMode!=='buku';
 function lrFiskal(){const e=E(),B=badan(e.cut),L=window.__usulanFiskal(B.E),K=RF.kertasKerja(B.E.bal,L,namaAkun),P=window.__langkahPph(B),i=P.findIndex(x=>x[0]==='Laba fiskal'),akun=K.baris.filter(b=>b.a).map(b=>b.a);
  return {cut:e.cut,B,K,baris:RF.labaRugi(coretax()?RF.perLampiran(K,barisL1):K),lepas:coretax()?akun.filter(a=>!barisL1(a)):[],ragu:coretax()&&akun.some(a=>(barisL1(a)||{}).ragu),
@@ -6735,6 +6736,21 @@ V.addEventListener('submit',e=>{const f=e.target,c=f.classList;if(!c||!(c.contai
  if(t)s.wpTgl=t;else delete s.wpTgl;if(u)s.umumSejak=+u;else delete s.umumSejak;if(k!==(s.skema||'umum'))s.skema=k;
  logAct('Mengubah skema PPh',(k==='final'?'PPh final 0,5%':'Tarif umum')+' '+Y);SIM.commit();rerender();toast('Data skema pajak disimpan')},true);
 const css=document.createElement('style');css.textContent='.pbKpi b{font-size:clamp(16px,1.55vw,22px)!important;overflow-wrap:anywhere}.pbRows>div{gap:16px}.pbRows b{overflow-wrap:anywhere}.pbRows>div>b{text-align:right}';document.head.appendChild(css);
+})();
+
+/* ===== Neraca menurut baris Lampiran 1 SPT Badan di Coretax. Penjumlahannya di web/rekon-fiskal.js, pasangan akunnya sama dengan Laba rugi fiskal ===== */
+(()=>{
+const RF=window.RekonFiskal,namaAkun=a=>COA[a]?COA[a][0]:a;
+function susun(){const e=E(),baris=RF.neracaLampiran({kini:e.bal,lalu:window.__saldoAwal(e),laba:e.L.laba,nama:namaAkun,baris:window.__barisL1}),T=t=>baris.find(b=>b.t===t),A=T('Jumlah aset'),P=T('Jumlah liabilitas dan ekuitas');
+ return {cut:e.cut,laba:e.L.laba,baris,lampiran:window.__lampiranL1(),banding:Math.abs(A.lalu)>=1||Math.abs(P.lalu)>=1,lepas:baris.filter(b=>b.x),kosong:!baris.some(b=>!b.g),imbang:Math.abs(A.kini-P.kini)<1,cocok:Math.abs(A.kini-e.aset)<1}}
+PG['neraca-coretax']=()=>{const X=susun(),kepala=ph('Laporan & review','Neraca Coretax','Neraca per '+fd(X.cut)+' dengan nomor dan nama akun '+X.lampiran+'.');
+ if(X.kosong)return kepala+'<div class="card"><p class="note i" style="margin:0">Belum ada saldo di periode ini.</p></div>';
+ return kepala+(X.imbang&&X.cocok?'':'<p class="note" style="margin:0 0 16px"><b>Neraca belum seimbang.</b> Jangan dipakai untuk SPT dulu, periksa jurnal dan saldo awalnya.</p>')+
+ (X.lepas.length?`<p class="note" style="margin:0 0 16px"><b>${X.lepas.length} akun belum punya baris di ${X.lampiran}:</b> ${esc(X.lepas.map(b=>b.a+' '+b.t).join(', '))}. Cek jenis usaha di <a href="#profil">Profil usaha</a> atau pilih barisnya di <a href="#coa-peta">Pemetaan akun</a>.</p>`:'')+
+ `<div class="card">${tbl(['No. akun','Nama akun','>'+fd(X.cut),...(X.banding?['>31 Des '+TAHUN.lalu]:[])],X.baris.map(b=>b.g==='hd'?`<tr class="hd"><td colspan="${X.banding?4:3}">${esc(b.t)}</td></tr>`:`<tr class="${b.g||''}"><td>${b.g?'':'<b>'+esc(b.a)+'</b>'}${b.x?' '+pill('belum dipetakan','p-warn'):''}</td><td>${esc(b.t)}${b.laba?`<br><small class="hint">Termasuk laba (rugi) tahun berjalan ${rp(X.laba)}</small>`:b.dari&&b.dari.length>1?`<br><small class="hint">${esc(b.dari.map(namaAkun).join(', '))}</small>`:''}</td><td class="r">${rp(b.kini)}</td>${X.banding?`<td class="r">${rp(b.lalu)}</td>`:''}</tr>`))}
+ <p class="hint">Nomor dan nama akun mengikuti Lampiran 1 SPT Badan di Coretax. Beberapa akun pembukuan bisa dijumlahkan ke satu baris. Laba tahun berjalan digabung ke Laba Ditahan karena lampirannya tidak punya baris sendiri.</p></div>`};
+window.__neracaCoretax=()=>{const X=susun();return {nama:'Neraca Coretax',judul:'Neraca Menurut Akun Coretax',status:'Akun Coretax '+X.lampiran,kosong:X.kosong,kolom:[{t:'No. akun',p:1},{t:'Nama akun'},{t:fd(X.cut),r:1},...(X.banding?[{t:'31 Des '+TAHUN.lalu,r:1}]:[])],
+ baris:X.baris.map(b=>b.g==='hd'?{g:'hd',s:[b.t]}:{g:b.g||'',s:[b.g?'':b.a,b.t+(b.laba?' (termasuk laba tahun berjalan)':'')+(b.x?' (belum dipetakan)':''),b.kini,...(X.banding?[b.lalu]:[])]})}};
 })();
 
 /* ===== COA Klien: setiap akun klien dipasangkan langsung ke COA Coretax =====
@@ -7168,7 +7184,7 @@ V.addEventListener('click',e=>{const b=e.target.closest('[data-rkb]');if(!b||b.d
 
 /* laporan ditandai belum final, dan rekonsiliasi fiskal tidak bisa disetujui, selama selisih rekap belum nol */
 const PH=/(<div class="ph">[\s\S]*?<\/div>(?:<div class="acts">[\s\S]*?<\/div>)?<\/div>)/;
-['lk','lr-fiskal','rekon-fiskal','rekap-pph'].forEach(k=>{const f=PG[k];PG[k]=()=>{const h=f(),s=selisih();return s?h.replace(PH,m=>m+`<p class="note" style="margin-bottom:16px"><b>Belum final.</b> Masih ada selisih rekap Rp${rpS(s)}, jadi angka ini jangan dipakai untuk SPT. <a href="#upload-rekap">Lihat yang harus dibenahi</a></p>`):h}});
+['lk','lr-fiskal','neraca-coretax','rekon-fiskal','rekap-pph'].forEach(k=>{const f=PG[k];PG[k]=()=>{const h=f(),s=selisih();return s?h.replace(PH,m=>m+`<p class="note" style="margin-bottom:16px"><b>Belum final.</b> Masih ada selisih rekap Rp${rpS(s)}, jadi angka ini jangan dipakai untuk SPT. <a href="#upload-rekap">Lihat yang harus dibenahi</a></p>`):h}});
 V.addEventListener('submit',e=>{if(e.target.matches('.rfForm[data-aksi="setuju"]')&&selisih()){e.preventDefault();e.stopImmediatePropagation();toast('Selisih rekap belum nol. Benahi dulu sebelum menyetujui.')}},true);
 const css=document.createElement('style');css.textContent='#rkTabel input{min-width:min(360px,34vw);width:100%}.rkSheet{display:flex;gap:8px;align-items:flex-start;padding:6px 0}@media(max-width:700px){#rkTabel input{min-width:0}}';document.head.appendChild(css);
 })();
@@ -7268,7 +7284,7 @@ function lajur(){const L=window.__lajur(),DK=v=>[ada(v)&&v>0?R(v):'',ada(v)&&v<0
  return {nama:'Neraca lajur',judul:'Neraca Lajur',lebar:1,periode:sampai(),kolom:[{t:'Kode',p:1},{t:'Nama akun'},...['Neraca saldo','Penyesuaian','Disesuaikan','Laba rugi','Neraca'].flatMap(n=>[{t:n+' D',r:1},{t:n+' K',r:1}])],baris}}
 
 /* halaman: [laporan yang diunduh, nama berkas, tombol Excel bawaan sudah ada] */
-const HAL={lk:[()=>[lr(),nrc(),kas(metode())],'Laporan keuangan'],'arus-kas':[()=>[kas(metode())],'Arus kas'],'lr-fiskal':[()=>{const r=window.__lrFiskal();return [{...r,periode:sampai()+(r.status?'. '+r.status:''),ttd:ttd()}]},'Laba rugi fiskal'],'neraca-lajur':[()=>[lajur()],'Neraca lajur',1],'jurnal-umum':[()=>[jurnal()],'Jurnal umum',1],
+const HAL={lk:[()=>[lr(),nrc(),kas(metode())],'Laporan keuangan'],'arus-kas':[()=>[kas(metode())],'Arus kas'],'lr-fiskal':[()=>{const r=window.__lrFiskal();return [{...r,periode:sampai()+(r.status?'. '+r.status:''),ttd:ttd()}]},'Laba rugi fiskal'],'neraca-coretax':[()=>{const r=window.__neracaCoretax();return [{...r,periode:per()+'. '+r.status,ttd:ttd()}]},'Neraca Coretax'],'neraca-lajur':[()=>[lajur()],'Neraca lajur',1],'jurnal-umum':[()=>[jurnal()],'Jurnal umum',1],
  'buku-besar':[()=>[tabv('bb',['Neraca saldo','Buku besar'])==='Buku besar'?besar(!!ST.unSemua):nsaldo()]],umur:[()=>[window.__umUnduh()]]};
 const tombol=k=>(k==='buku-besar'&&tabv('bb',['Neraca saldo','Buku besar'])==='Buku besar'?`<label class="unSemua"><input type="checkbox" id="unSemua"${ST.unSemua?' checked':''}> Semua akun</label>`:'')+(HAL[k][2]?'':`<button type="button" class="btn o" data-un="xlsx" data-hal="${k}">Unduh Excel</button>`)+`<button type="button" class="btn o" data-un="pdf" data-hal="${k}">Unduh PDF</button>`;
 Object.keys(HAL).forEach(k=>{const lama=PG[k];PG[k]=()=>lama().replace(/^(<div class="ph"><div>[\s\S]*?<\/div>)(<div class="acts">)?/,(_,a,b)=>a+'<div class="acts">'+tombol(k)+(b?'':'</div>'))});

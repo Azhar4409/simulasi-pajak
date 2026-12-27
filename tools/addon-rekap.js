@@ -67,7 +67,7 @@ V.addEventListener('click',e=>{const b=e.target.closest('[data-rkb]');if(!b||b.d
 
 /* laporan ditandai belum final, dan rekonsiliasi fiskal tidak bisa disetujui, selama selisih rekap belum nol */
 const PH=/(<div class="ph">[\s\S]*?<\/div>(?:<div class="acts">[\s\S]*?<\/div>)?<\/div>)/;
-['lk','lr-fiskal','rekon-fiskal','rekap-pph'].forEach(k=>{const f=PG[k];PG[k]=()=>{const h=f(),s=selisih();return s?h.replace(PH,m=>m+`<p class="note" style="margin-bottom:16px"><b>Belum final.</b> Masih ada selisih rekap Rp${rpS(s)}, jadi angka ini jangan dipakai untuk SPT. <a href="#upload-rekap">Lihat yang harus dibenahi</a></p>`):h}});
+['lk','lr-fiskal','neraca-coretax','rekon-fiskal','rekap-pph'].forEach(k=>{const f=PG[k];PG[k]=()=>{const h=f(),s=selisih();return s?h.replace(PH,m=>m+`<p class="note" style="margin-bottom:16px"><b>Belum final.</b> Masih ada selisih rekap Rp${rpS(s)}, jadi angka ini jangan dipakai untuk SPT. <a href="#upload-rekap">Lihat yang harus dibenahi</a></p>`):h}});
 V.addEventListener('submit',e=>{if(e.target.matches('.rfForm[data-aksi="setuju"]')&&selisih()){e.preventDefault();e.stopImmediatePropagation();toast('Selisih rekap belum nol. Benahi dulu sebelum menyetujui.')}},true);
 const css=document.createElement('style');css.textContent='#rkTabel input{min-width:min(360px,34vw);width:100%}.rkSheet{display:flex;gap:8px;align-items:flex-start;padding:6px 0}@media(max-width:700px){#rkTabel input{min-width:0}}';document.head.appendChild(css);
 })();

@@ -110,6 +110,16 @@ test('laba rugi per baris lampiran: akun sebaris dijumlahkan, yang belum dipetak
   const akhir = B[B.length - 1]; assert.deepEqual([akhir.k, akhir.p, akhir.m, akhir.f], [K.laba, K.pos, K.neg, K.fiskal]);
 });
 
+test('neraca per baris lampiran: seimbang, laba berjalan masuk Laba Ditahan, akun tanpa baris tetap tampil', () => {
+  const kini = { '1101-01': 300, '1101-02': 200, '1523-02': 1000, '1524-01': -100, '1402-01': 50, '2102-01': -400, '2301-01': -500, '3102-01': -250, '3200-01': -100, '4002-01': -900, '5311-01': 700 };
+  const lalu = { '1101-01': 350, '3102-01': -250, '3200-01': -100 };
+  const B = RF.neracaLampiran({ kini, lalu, laba: 200, nama: a => 'Buku ' + a, baris: a => a === '1402-01' ? null : { a: a.slice(0, 4), n: 'L1 ' + a.slice(0, 4) } }), c = t => { const b = B.find(x => x.t === t); return [b.kini, b.lalu]; };
+  assert.deepEqual(c('L1 1101'), [500, 350]); assert.deepEqual(c('L1 1524'), [-100, 0]); assert.deepEqual(c('L1 3200'), [300, 100]);
+  assert.deepEqual([B.find(b => b.x).a, c('Buku 1402-01')], ['1402-01', [50, 0]]);
+  assert.deepEqual(c('Jumlah aset'), [1450, 350]); assert.deepEqual(c('Jumlah liabilitas dan ekuitas'), [1450, 350]);
+  assert.deepEqual(c('Jumlah aset lancar'), [550, 350]); assert.equal(B.filter(b => b.laba).length, 1);
+});
+
 /* ---------- keputusan ---------- */
 test('keputusan butuh alasan, nilai wajar, dan kode yang sesuai arah', () => {
   const p = d => () => RF.putuskan({}, usul(), { ...T, ...d }, O);

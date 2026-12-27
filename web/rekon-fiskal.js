@@ -124,6 +124,27 @@
     return { ...K, baris: [...M.values()].map(q => ({ ...q, kode: q.kode.join(', ') })).sort((p, q) => (p.a || '9') < (q.a || '9') ? -1 : 1) };
   }
 
+  /* Neraca per baris lampiran SPT. kini dan lalu: saldo per akun, debit positif. Lampiran tidak punya baris laba tahun berjalan, jadi masuk ke 3200 Laba Ditahan. */
+  function neracaLampiran({ kini, lalu, laba, nama, baris }) {
+    const M = new Map(), out = [], T = {};
+    const tambah = (akun, k, l, ikutLaba) => {
+      const t = baris(akun), sah = t && t.a[0] === akun[0], a = sah ? t.a : akun, s = akun[0] === '1' ? 1 : -1;
+      const q = M.get(a) || { a, t: sah ? t.n : nama(akun), kini: 0, lalu: 0, dari: [], ...(sah ? {} : { x: 1 }) };
+      q.kini += s * k; q.lalu += s * l; if (ikutLaba) q.laba = 1; if (!q.dari.includes(akun)) q.dari.push(akun); M.set(a, q);
+    };
+    [...new Set([...Object.keys(kini), ...Object.keys(lalu)])].filter(a => /^[123]/.test(a)).sort().forEach(a => { const k = kini[a] || 0, l = lalu[a] || 0; if (Math.abs(k) > 0.5 || Math.abs(l) > 0.5) tambah(a, k, l); });
+    if (Math.abs(laba) > 0.5) tambah('3200-01', -laba, 0, true);
+    const L = [...M.values()].map(q => ({ ...q, kini: R(q.kini), lalu: R(q.lalu) })).sort((p, q) => p.a < q.a ? -1 : 1);
+    const bagian = (judul, re, jumlah) => { const B = L.filter(b => re.test(b.a)), j = { g: 'sub', t: jumlah, kini: B.reduce((s, b) => s + b.kini, 0), lalu: B.reduce((s, b) => s + b.lalu, 0) }; T[jumlah] = j; if (B.length) out.push({ g: 'hd', t: judul }, ...B, j); };
+    const total = (t, g, ...n) => out.push(T[t] = { g, t, kini: n.reduce((s, x) => s + T[x].kini, 0), lalu: n.reduce((s, x) => s + T[x].lalu, 0) });
+    bagian('Aset lancar', /^1[0-4]/, 'Jumlah aset lancar'); bagian('Aset tidak lancar', /^1[5-9]/, 'Jumlah aset tidak lancar');
+    total('Jumlah aset', 'tot', 'Jumlah aset lancar', 'Jumlah aset tidak lancar');
+    bagian('Liabilitas jangka pendek', /^2[0-2]/, 'Jumlah liabilitas jangka pendek'); bagian('Liabilitas jangka panjang', /^2[3-9]/, 'Jumlah liabilitas jangka panjang');
+    bagian('Ekuitas', /^3/, 'Jumlah ekuitas');
+    total('Jumlah liabilitas dan ekuitas', 'tot', 'Jumlah liabilitas jangka pendek', 'Jumlah liabilitas jangka panjang', 'Jumlah ekuitas');
+    return out;
+  }
+
   /* Laba rugi komersial sampai fiskal dari hasil kertasKerja. Pos HPP dan beban ditulis positif, jadi koreksi positif menguranginya;
      di baris laba, penjualan, dan pos lain-lain koreksi positif menambah. k komersial, p positif, m negatif, f fiskal. */
   function labaRugi(K) {
@@ -209,5 +230,5 @@
     return ['laba', 'pos', 'neg'].some(k => Math.abs((dulu[k] || 0) - kini[k]) > batas) ? { dulu, kini } : null;
   }
 
-  root.RekonFiskal = Object.freeze({ KODE, SIFAT, STATUS, SAH, kodeDari, kodeArah, umurFiskal, susutBulan, susut, terapkan, perlu, ringkas, koreksi, andai, kertasKerja, perLampiran, labaRugi, putuskan, putuskanBanyak, bisaSekaligus, manual, daftarManual, idManual, setujui, buka, berubah, terkunci });
+  root.RekonFiskal = Object.freeze({ KODE, SIFAT, STATUS, SAH, kodeDari, kodeArah, umurFiskal, susutBulan, susut, terapkan, perlu, ringkas, koreksi, andai, kertasKerja, perLampiran, neracaLampiran, labaRugi, putuskan, putuskanBanyak, bisaSekaligus, manual, daftarManual, idManual, setujui, buka, berubah, terkunci });
 })(typeof window !== 'undefined' ? window : globalThis);

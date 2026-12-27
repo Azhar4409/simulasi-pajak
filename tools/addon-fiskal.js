@@ -93,6 +93,7 @@ PG['rekon-fiskal']=()=>{const X=data(),{B,r}=X,s=F()[RF.SAH]||{};
 /* baris Lampiran 1 SPT Badan untuk satu akun, sesuai jenis usaha. Tanda * di daftar berarti nama barisnya belum dipastikan. */
 const LAMP={U:'L1-A',M:'L1-B',X:'L1-B',D:'L1-C',J:'L1-D'},jenis=()=>LAMP[SS().setup.jenisUsaha]?SS().setup.jenisUsaha:'D';
 const barisL1=a=>{const {c}=window.__mapSt(a),m=/^(\d{4}) (.+?)( \*)?$/.exec(c?c[6][{U:0,M:1,X:1,D:2,J:3}[jenis()]]||'':'');return m?{a:m[1],n:m[2],ragu:!!m[3]}:null};
+window.__barisL1=barisL1;window.__lampiranL1=()=>LAMP[jenis()];
 const coretax=()=>ST.lrfMode!=='buku';
 function lrFiskal(){const e=E(),B=badan(e.cut),L=window.__usulanFiskal(B.E),K=RF.kertasKerja(B.E.bal,L,namaAkun),P=window.__langkahPph(B),i=P.findIndex(x=>x[0]==='Laba fiskal'),akun=K.baris.filter(b=>b.a).map(b=>b.a);
  return {cut:e.cut,B,K,baris:RF.labaRugi(coretax()?RF.perLampiran(K,barisL1):K),lepas:coretax()?akun.filter(a=>!barisL1(a)):[],ragu:coretax()&&akun.some(a=>(barisL1(a)||{}).ragu),
