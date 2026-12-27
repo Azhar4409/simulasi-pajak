@@ -112,12 +112,24 @@
     return { baris, laba: j(b => b.hasil, 'buku') - j(b => !b.hasil, 'buku'), pos: j(semua, 'pos'), neg: j(semua, 'neg'), fiskal: j(b => b.hasil, 'fiskal') - j(b => !b.hasil, 'fiskal') };
   }
 
+  /* Menjumlahkan kertas kerja per baris lampiran SPT. baris(a) memberi {a, n} atau kosong bila akun belum dipetakan; akun itu tetap tampil sendiri dan ditandai x. */
+  function perLampiran(K, baris) {
+    const M = new Map();
+    K.baris.forEach(b => {
+      const t = b.a ? baris(b.a) : null, a = t ? t.a : b.a, hasil = b.a ? /^4/.test(a) : b.hasil, s = hasil === b.hasil ? 1 : -1, key = a || 'luar ' + b.n;
+      const q = M.get(key) || { a, n: t ? t.n : b.n, hasil, buku: 0, pos: 0, neg: 0, fiskal: 0, kode: [], dari: [], ...(b.a && !t ? { x: 1 } : {}) };
+      q.buku += s * b.buku; q.fiskal += s * b.fiskal; q.pos += b.pos; q.neg += b.neg; if (b.a) q.dari.push(b.a);
+      String(b.kode || '').split(', ').forEach(k => { if (k && !q.kode.includes(k)) q.kode.push(k); }); M.set(key, q);
+    });
+    return { ...K, baris: [...M.values()].map(q => ({ ...q, kode: q.kode.join(', ') })).sort((p, q) => (p.a || '9') < (q.a || '9') ? -1 : 1) };
+  }
+
   /* Laba rugi komersial sampai fiskal dari hasil kertasKerja. Pos HPP dan beban ditulis positif, jadi koreksi positif menguranginya;
      di baris laba, penjualan, dan pos lain-lain koreksi positif menambah. k komersial, p positif, m negatif, f fiskal. */
   function labaRugi(K) {
     const out = [], T = { k: 0, p: 0, m: 0, f: 0 };
     const bagian = (L, judul, biaya, atas) => {
-      const B = L.map(b => { const s = !biaya && !b.hasil ? -1 : 1; return { t: b.n, a: b.a, k: s * b.buku || 0, p: b.pos, m: b.neg, f: s * b.fiskal || 0, kode: b.kode }; }), j = q => B.reduce((s, b) => s + b[q], 0);
+      const B = L.map(b => { const s = !biaya && !b.hasil ? -1 : 1; return { t: b.n, a: b.a, ...(b.dari ? { dari: b.dari } : {}), ...(b.x ? { x: 1 } : {}), k: s * b.buku || 0, p: b.pos, m: b.neg, f: s * b.fiskal || 0, kode: b.kode }; }), j = q => B.reduce((s, b) => s + b[q], 0);
       const J = { g: 'sub', t: judul, k: j('k'), p: j('p'), m: j('m'), f: j('f') }, s = biaya ? -1 : 1;
       T.k += s * J.k; T.p += J.p; T.m += J.m; T.f += s * J.f;
       if (B.length || atas) out.push(...(atas ? [J, ...B] : [...B, J]));
@@ -197,5 +209,5 @@
     return ['laba', 'pos', 'neg'].some(k => Math.abs((dulu[k] || 0) - kini[k]) > batas) ? { dulu, kini } : null;
   }
 
-  root.RekonFiskal = Object.freeze({ KODE, SIFAT, STATUS, SAH, kodeDari, kodeArah, umurFiskal, susutBulan, susut, terapkan, perlu, ringkas, koreksi, andai, kertasKerja, labaRugi, putuskan, putuskanBanyak, bisaSekaligus, manual, daftarManual, idManual, setujui, buka, berubah, terkunci });
+  root.RekonFiskal = Object.freeze({ KODE, SIFAT, STATUS, SAH, kodeDari, kodeArah, umurFiskal, susutBulan, susut, terapkan, perlu, ringkas, koreksi, andai, kertasKerja, perLampiran, labaRugi, putuskan, putuskanBanyak, bisaSekaligus, manual, daftarManual, idManual, setujui, buka, berubah, terkunci });
 })(typeof window !== 'undefined' ? window : globalThis);

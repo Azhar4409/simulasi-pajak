@@ -102,6 +102,14 @@ test('laba rugi komersial ke fiskal: tiap baris laba konsisten dengan koreksinya
   for (const t of ['Laba kotor', 'Laba usaha', 'Laba (rugi) sebelum pajak']) { const [k, p, m, f] = c(t); assert.equal(f, k + p - m); }
 });
 
+test('laba rugi per baris lampiran: akun sebaris dijumlahkan, yang belum dipetakan tidak hilang', () => {
+  const bal = { '4002-01': -9000, '4002-02': -1000, '5313-01': 700, '5313-02': 300, '5399-03': 50 };
+  const K = RF.kertasKerja(bal, RF.terapkan([usul({ id: 'kor:5313-01', a: '5313-01', v: 700, pasti: true })], {}), a => 'Buku ' + a);
+  const H = RF.perLampiran(K, a => a === '5399-03' ? null : { a: a.slice(0, 4), n: 'L1 ' + a.slice(0, 4) }), B = RF.labaRugi(H);
+  assert.deepEqual(H.baris.map(b => [b.a, b.n, b.buku, b.pos, b.fiskal, b.dari.length, !!b.x]), [['4002', 'L1 4002', 10000, 0, 10000, 2, false], ['5313', 'L1 5313', 1000, 700, 300, 2, false], ['5399-03', 'Buku 5399-03', 50, 0, 50, 1, true]]);
+  const akhir = B[B.length - 1]; assert.deepEqual([akhir.k, akhir.p, akhir.m, akhir.f], [K.laba, K.pos, K.neg, K.fiskal]);
+});
+
 /* ---------- keputusan ---------- */
 test('keputusan butuh alasan, nilai wajar, dan kode yang sesuai arah', () => {
   const p = d => () => RF.putuskan({}, usul(), { ...T, ...d }, O);
