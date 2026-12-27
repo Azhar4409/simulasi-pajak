@@ -9,7 +9,7 @@ const TOKEN = /(?:[Pp][Ee][Gg][Aa][Ww][Aa][Ii]|Keterangan|Identitas|Lampiran)-[0
 const PAYROLL = /^(5311|5312|5050|5051)-|^5101-01$/;
 /* isian yang berupa kode atau pilihan, bukan nama orang; `by` dan `u` adalah nama akun aplikasi */
 const KEEP = new Set(['id', 'jenis', 'sub', 'cara', 'rek', 'rekB', 'kat', 'jt', 'jtn', 'pphJ', 'pphPelJ', 'pajak', 'src', 'pre', 'st', 'sel', 'arah', 'cur', 'tgl', 'no', 'ref', 'by', 'u', 'user', 'kons', 'oleh', 'auto', 'side', 'kl', 'p', 'type', 'url', 'kop']);
-const SKIP = new Set(['setup', 'barang', 'glMap', 'coaKlien', 'jenisTrx', 'saKlien', 'glImp', 'revCfg', 'kursAkhir', 'rkRules', 'log', 'aset', 'sa', 'opname']);
+const SKIP = new Set(['setup', 'barang', 'glMap', 'coaKlien', 'jenisTrx', 'caraInput', 'saKlien', 'glImp', 'revCfg', 'kursAkhir', 'rkRules', 'log', 'aset', 'sa', 'opname']);
 const isObject = value => !!value && typeof value === 'object' && !Array.isArray(value);
 const text = value => (typeof value === 'string' && value.trim().length > 2 ? value : '');
 

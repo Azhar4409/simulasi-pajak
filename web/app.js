@@ -595,7 +595,7 @@ const CARA=[['1','Isi form','jual',['jual','terima-bayar','transaksi-lain']],['2
 const FORMS3=[['jual','Jual · Beli · Biaya'],['terima-bayar','Terima & bayar'],['transaksi-lain','Transaksi lain']];
 window.__caraBar=(k,html)=>{const c=CARA.find(x=>x[2]===k||(x[3]&&x[3].includes(k)));if(!c)return html;const ak=ST.mode==='akuntan';
  const chip=(on,h,t)=>`<a href="#${h}" class="cb${on?' on':''}">${t}</a>`;
- const bar=`<div class="card carabar"><div class="cbr"><span class="cbl">Cara input</span>${CARA.filter(x=>ak||!x[4]).map(x=>chip(x===c,x[2],`<b>${x[0]}</b> ${x[1]}`)).join('')}<a href="#tambah" class="cbx">Lihat semua cara</a></div>${c[3]?`<div class="cbr cb2"><span class="cbl">Jenis form</span>${FORMS3.map(([h,t])=>chip(h===k,h,t)).join('')}</div>`:''}</div>`;
+ const bar=window.__barMinta&&window.__barMinta(k)||`<div class="card carabar"><div class="cbr"><span class="cbl">Cara input</span>${CARA.filter(x=>ak||!x[4]).map(x=>chip(x===c,x[2],`<b>${x[0]}</b> ${x[1]}`)).join('')}<a href="#tambah" class="cbx">Lihat semua cara</a></div>${c[3]?`<div class="cbr cb2"><span class="cbl">Jenis form</span>${FORMS3.map(([h,t])=>chip(h===k,h,t)).join('')}</div>`:''}</div>`;
  return html.replace(/(<div class="ph">[\s\S]*?<\/div>(?:<div class="acts">[\s\S]*?<\/div>)?<\/div>)/,'$1'+bar.replace(/\$/g,'$$$$'))};
 const SUBP={'sa-neraca':'saldo-awal','sa-kas-bank':'saldo-awal','sa-piutang-utang':'saldo-awal','sa-persediaan':'saldo-awal','sa-aset-tetap':'saldo-awal','sa-rincian':'saldo-awal','sa-pajak':'saldo-awal','sa-cek':'saldo-awal',jual:'tambah','terima-bayar':'tambah','transaksi-lain':'tambah',scan:'tambah','upload-transaksi':'tambah',jurnal:'tambah','upload-gl':'tambah'};
 const ST={per:TAHUN.bulan,mode:'akuntan',tab:{},shut:{}};
@@ -627,7 +627,7 @@ document.getElementById('bell').onclick=()=>{location.hash='#kalender'};
 /* pencarian menu */
 const q=document.getElementById('q'),qres=document.getElementById('qres');
 q.addEventListener('input',()=>{const t=q.value.trim().toLowerCase();if(!t){qres.style.display='none';return}
- const hit=ALL.filter(a=>a.l.toLowerCase().includes(t)).slice(0,6).map(a=>`<a href="#${a.k}">${esc(a.l)} <small class="hint">· ${esc((a.g||'').trim()||'Menu')}</small></a>`);
+ const hit=ALL.filter(a=>!(window.__menuTutup&&window.__menuTutup(a.k))&&a.l.toLowerCase().includes(t)).slice(0,6).map(a=>`<a href="#${a.k}">${esc(a.l)} <small class="hint">· ${esc((a.g||'').trim()||'Menu')}</small></a>`);
  const dh=docs.filter(x=>(x.no+' '+x.vch+' '+x.mitra+' '+(x.po||'')+' '+(x.sj||'')+' '+(x.ket||'')+' '+(x.nfp||'')).toLowerCase().includes(t)).slice(0,5).map(x=>`<a href="#daftar" data-find="${esc(x.vch)}">${esc(x.vch)} · ${esc(x.mitra)} <small class="hint">${rp(x.total||0)}</small></a>`);
  qres.innerHTML=(hit.concat(dh).join(''))||'<div class="hint" style="padding:8px">Tidak ditemukan</div>';qres.style.display='block'});
 qres.addEventListener('click',e=>{const a=e.target.closest('a');if(a&&a.dataset.find)ST.find=a.dataset.find;qres.style.display='none';q.value=''});
@@ -1117,7 +1117,7 @@ PG.klien=()=>{const sorted=KL.slice().sort((a,b)=>+b[5]-+a[5]);const tc=s=>/Belu
 /* ===== CARA KERJA ===== */
 const ALUR=[
  ['Sekali di awal','c1',[['Profil usaha','Identitas usaha, jenis usaha, penanggung jawab','profil','Klien / konsultan'],['Cara pembukuan','Metode persediaan, persetujuan otomatis, nomor voucher','cara-pembukuan','Konsultan'],['Pelanggan & pemasok','Mitra usaha: NPWP/NIK, TKU, alamat, termin, afiliasi, status pemungut','identitas-lt','Klien / konsultan'],['Pihak lain','Pemerintah & lembaga, bank, pemilik, karyawan (PTKP)','pihak-lain','Klien / konsultan'],['Master data','Barang, rekening','master','Klien'],['COA Coretax','Bagan akun standar Coretax per jenis usaha','coa-induk','Konsultan'],['COA klien','Unggah akun klien, lalu pasangkan ke COA Coretax','coa-klien','Konsultan'],['Saldo awal neraca','Neraca 31 Des + rincian piutang/utang per nota','saldo-awal','Konsultan']]],
- ['Harian','c2',[['Cara input','Isi form, upload Excel mutasi bank, foto nota','tambah','Klien / staf'],['Kotak verifikasi','Cek kategori & lawan, lalu setujui','verifikasi','Konsultan'],['Jurnal otomatis','Voucher, PPN per tanggal, PPh; faktur & draft bupot disiapkan','daftar','Aplikasi'],['Terima & bayar','Pelunasan per nota, umur piutang/utang','terima-bayar','Klien / staf']]],
+ ['Harian','c2',[['Tambah transaksi','Unggah data yang dikirim klien','tambah','Klien / staf'],['Kotak verifikasi','Cek kategori & lawan, lalu setujui','verifikasi','Konsultan'],['Jurnal otomatis','Voucher, PPN per tanggal, PPh; faktur & draft bupot disiapkan','daftar','Aplikasi'],['Terima & bayar','Pelunasan per nota, umur piutang/utang','terima-bayar','Klien / staf']]],
  ['Awal bulan berikutnya','c4',[['Rekon bank & Review LK','Penyusutan otomatis, lalu kunci bulan','rekon','Konsultan'],['Cocokkan faktur masukan','Daftar faktur pemasok dari Coretax vs buku','faktur-masukan','Konsultan'],['Cek sebelum lapor','Perkiraan SPT + draft bupot, betulkan temuan','cek-lapor','Konsultan'],['Buat XML & impor ke Coretax','XML faktur & bupot, nomor resmi disimpan balik','buat-xml','Coretax'],['Bayar','Billing, setor, NTPN dicatat','bayar','Klien / konsultan'],['Lapor & unggah balik','SPT + BPE diunggah ke aplikasi','lapor','Coretax'],['Uji otomatis','Ekualisasi, ringkasan uji, potensi SP2DK','ekualisasi','Aplikasi']]],
  ['Akhir tahun','c3',[['Stok opname & penyesuaian','Persediaan fisik, jurnal penyesuaian','persediaan','Klien / konsultan'],['Laporan keuangan','LK dengan pembanding tahun lalu','lk','Aplikasi'],['PPh Badan','Koreksi fiskal, 31E, kredit PPh 25','rekap-pph','Konsultan'],['SPT Tahunan','Lapor di Coretax, unggah balik','upload-spt','Coretax']]]];
 const ROLC={'Klien':'p-info','Klien / staf':'p-info','Klien / konsultan':'p-info','Konsultan':'p-pur','Aplikasi':'p-ok','Coretax':'p-warn'};
@@ -7014,6 +7014,45 @@ if(window.__RULES)window.__RULES.push(['gol-brg','Jenis & golongan barang tidak 
 const _rj=window.__revJenis;window.__revJenis=(x,add,live)=>{if(x.jenis==='Pembelian'&&x.lines&&!/^(FIFO|Average)$/.test(SS().setup.metode)){const bhn=/^5022/.test(akBeli(x)),L=x.lines.filter(l=>BRG.some(b=>b.n===l.brg)&&isBahan(l.brg)!==bhn);
   if(L.length)add('gol-brg',[...new Set(L.map(l=>l.brg))].join(', ')+(bhn?': dibeli sebagai bahan, tetapi golongannya di Master data masih barang dagangan':': golongannya bahan, tetapi dicatat di '+an('5001-01')+'. Klik Ubah lalu pilih jenis bahan'))}
  return _rj?_rj(x,add,live):undefined};
+})();
+
+/* ===== Cara input mengikuti data yang dikirim klien =====
+   Isi form dan Scan tidak tampil di menu kecuali dinyalakan Direktur (buku.caraInput.form). Layarnya tetap ada: dipakai untuk
+   mengubah transaksi, bayar pajak, dan beli aset. Isi Excel permintaan data di web/minta-data.js. */
+(()=>{
+const IZIN='input-method:manage',LAMA=['jual','terima-bayar','bayar-banyak','transaksi-lain','scan'];
+const tutup=()=>!((SS().caraInput||{}).form),user=()=>SIM.PRS.peran()==='user';
+window.__menuTutup=k=>LAMA.includes(k)&&tutup();
+/* baris pindah cara di atas halaman input; dipanggil __caraBar */
+window.__barMinta=k=>!tutup()?'':`<div class="card carabar"><div class="cbr"><span class="cbl">Data klien</span>${[['upload-gl','Jurnal atau buku besar'],['upload-transaksi','Rekening koran dan transaksi'],['jurnal-universal','Jurnal penyesuaian']].map(([h,t])=>`<a href="#${h}" class="cb${h===k||h==='jurnal-universal'&&k==='jurnal'?' on':''}">${t}</a>`).join('')}<a href="#tambah" class="cbx">Pilih jenis data</a></div></div>`;
+
+const JALAN={A:['Unggah daftar akun di COA Klien, lalu unggah jurnalnya.',[['upload-gl','Unggah jurnal'],['coa-klien','COA Klien',1]]],
+ B:['Belum bisa diunggah langsung. Rekapnya disusun jadi jurnal dulu, lalu diunggah seperti pilihan A.',[['upload-gl','Unggah jurnal hasil susunan',1]]],
+ C:['Pindahkan datanya ke template Upload Excel, lalu unggah.',[['upload-transaksi','Unggah Excel']]]};
+const kartu=j=>{const [cara,T]=JALAN[j.k];return `<div class="card inKartu"><h3>${j.k}. ${esc(j.n)}</h3><p style="margin:0">${esc(j.untuk)}</p><p class="hint" style="margin:0">${esc(cara)}</p>
+ <div class="acts" style="justify-content:flex-start;margin-top:auto">${T.map(([h,t,o])=>`<a class="btn${o?' o':''}" href="#${h}">${esc(t)}</a>`).join('')}<button type="button" class="btn o" data-in="minta" data-k="${j.k}">Unduh daftar permintaan</button></div></div>`};
+const atur=()=>!CoreLS.boleh(IZIN)||user()?'':`<details class="card" style="margin-top:16px"${ST.inAtur?' open':''} id="inAtur"><summary><b>Pengaturan cara input</b></summary><p>Menu Isi form dan Scan nota sedang <b>${tutup()?'disembunyikan':'ditampilkan'}</b> untuk perusahaan ini. Data yang sudah masuk tidak berubah.</p><div class="acts" style="justify-content:flex-start"><button type="button" class="btn o" data-in="saklar">${tutup()?'Tampilkan Isi form dan Scan':'Sembunyikan Isi form dan Scan'}</button></div></details>`;
+const _tb=PG.tambah;PG.tambah=()=>{if(!tutup())return _tb()+atur();
+ const L=MintaData.JENIS.filter(j=>!user()||j.k==='C');
+ return ph('Pembukuan','Tambah transaksi',user()?'Unggah data usaha Anda, konsultan yang memeriksa.':'Pilih sesuai data yang dikirim klien. Semuanya masuk kotak verifikasi dulu sebelum jadi jurnal.')+
+ `<h3 style="margin:4px 0 10px">${user()?'Kirim data':'Data apa yang dikirim klien?'}</h3><div class="grid g3" style="align-items:stretch">${L.map(kartu).join('')}</div>`+
+ (user()?'':`<div class="card" style="margin-top:16px"><div class="inBaris"><div><b>Jurnal penyesuaian</b><br><span class="hint">Untuk penyusutan, koreksi, dan transaksi yang tidak ada di data klien.</span></div><a class="btn o" href="#jurnal-universal">Buat jurnal</a></div></div>`)+atur()};
+
+async function unduh(k){let X;try{X=await loadXLSX()}catch(e){toast('Excel gagal: '+e.message);return}
+ const nm=SS().setup.nama||'',wb=X.utils.book_new();
+ MintaData.susun(k,Y,nm).forEach(s=>{const ws=X.utils.aoa_to_sheet(s.baris);ws['!cols']=s.lebar.map(wch=>({wch}));Object.keys(ws).forEach(c=>{if(ws[c].t==='n'&&ws[c].v>999)ws[c].z='#,##0'});X.utils.book_append_sheet(wb,ws,s.nama)});
+ X.writeFile(wb,MintaData.namaFile(k,Y,nm))}
+V.addEventListener('click',e=>{const b=e.target.closest('[data-in]');if(!b)return;
+ if(b.dataset.in==='minta'){unduh(b.dataset.k);return}
+ if(b.dataset.in==='saklar'&&CoreLS.boleh(IZIN)){const on=tutup();if(on)SS().caraInput={form:true};else delete SS().caraInput;ST.inAtur=true;logAct(on?'Menampilkan Isi form dan Scan':'Menyembunyikan Isi form dan Scan','');SIM.commit();rerender();toast(on?'Isi form dan Scan ditampilkan lagi':'Isi form dan Scan disembunyikan')}});
+
+/* versi user: menu Catat, tombol di beranda, dan menu bawah */
+const buang=(el,s)=>el.querySelectorAll(s).forEach(a=>a.remove());
+const _sb=sidebar;sidebar=function(c){_sb(user()&&tutup()&&c==='tambah'?'upload-transaksi':c);if(user()&&tutup())buang(SB,LAMA.map(k=>`a.i[href="#${k}"]`).join())};
+const _rt=route;route=function(){_rt();if(!user()||!tutup())return;
+ buang(V,['Jual','Beli','Biaya','terima-bayar','scan'].map(k=>`.pu-aksi [data-pu="${k}"]`).join());
+ const b=document.querySelector('#bn a[href="#jual"]');if(b){b.setAttribute('href','#upload-transaksi');b.classList.toggle('on',['tambah','upload-transaksi'].includes(cur()))}};
+const css=document.createElement('style');css.textContent='.inKartu{display:flex;flex-direction:column;gap:10px}.inKartu h3{margin:0}.inBaris{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}';document.head.appendChild(css);
 })();
 
 SIM.segarTahun();route();
