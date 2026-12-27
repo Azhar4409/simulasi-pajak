@@ -102,3 +102,28 @@ test('angka, tanggal, dan NPWP lama 15 digit', () => {
   assert.deepEqual(['5 Agustus 2026', '05-08-2026', '2026-08-05 10:11', 'besok'].map(B.tanggal), ['2026-08-05', '2026-08-05', '2026-08-05', '']);
   assert.ok(B.samaNpwp('01.234.567.8-901.000', '0012345678901000') && !B.samaNpwp('01.234.567.8-901.000', '0012345678902000'));
 });
+
+test('SPT PPN formulir PER-12/PJ/2026: masa dan status dibaca di samping labelnya', async () => {
+  const nilai = { dppK: 165000000, ppnK: 16440000, dppM: 62000000, ppnM: 6840000 };
+  const [h] = (await baca(C.ppn({ ...D, baru: true, masa: '092026', status: 'Normal', a: A, m: M }))).hasil;
+  assert.deepEqual([h.masa, h.tahun, h.pb, h.pbKira, h.npwp, h.nilai], [9, 2026, 0, false, NPWP, nilai]);
+  const [p] = (await baca(C.ppn({ ...D, baru: true, masa: '102026', status: 'Pembetulan', a: A, m: M }))).hasil;
+  assert.deepEqual([p.masa, p.pb, p.pbKira], [10, 1, true]);
+});
+
+test('pembetulan tanpa nomor: ikut nomor di BPE, dan tidak ditebak bila ada beberapa', async () => {
+  const b = { npwp: NPWP, tahun: 2026, jenis: 'SPT Masa PPN', masa: 'Oktober', terima: '20 Desember 2026' };
+  const spt = { ...(await baca(C.ppn({ ...D, baru: true, masa: '102026', status: 'Pembetulan', a: A, m: M }))).hasil[0], file: 0 };
+  const bp = async (nomor, status, file) => ({ ...(await baca(C.bpe({ ...b, nomor, status }))).hasil[0], file });
+  const normal = await bp('BPE-1/CT/2026', 'Normal', 1), dua = await bp('BPE-2/CT/2026', 'Pembetulan ke-2', 2), lain = await bp('BPE-3/CT/2026', 'Pembetulan ke-1', 3);
+  const s = B.pasangkan([spt, normal, dua]).find(q => q.dok === 'spt');
+  assert.deepEqual([s.bpe, s.pb, s.pbKira], ['BPE-2/CT/2026', 2, false]);
+  const r = B.pasangkan([spt, dua, lain]).find(q => q.dok === 'spt');
+  assert.deepEqual([r.bpe, r.pbKira], ['', true]);
+  assert.match(r.catatan.join(' '), /tidak dipasangkan otomatis/);
+});
+
+test('SPT Tahunan Badan: nomor urut yang menempel di label NPWP tidak mengganggu', async () => {
+  const [h] = (await baca(C.badan({ npwp: NPWP, label: '1. . NPWP', tahun: 2025, neto: 1000, pph: 0 }))).hasil;
+  assert.equal(h.npwp, NPWP);
+});

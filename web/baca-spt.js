@@ -1,4 +1,4 @@
-/* Membaca PDF SPT dan BPE dari Coretax menurut susunan formulir resmi (lampiran PER-11/PJ/2025).
+/* Membaca PDF SPT dan BPE dari Coretax menurut susunan formulir resmi (lampiran PER-11/PJ/2025 dan perubahannya, PER-12/PJ/2026).
    Masukan: potongan teks PDF [{p: halaman, x, y (turun), w, s}]. Tidak menyentuh layar dan tidak menyimpan apa pun.
    Angka yang tidak ditemukan dibiarkan kosong, bukan nol, dan tiap SPT diperiksa dengan rumus di formulirnya sendiri. */
 (root => {
@@ -74,18 +74,25 @@
   const npwpDari = t => { const a = (String(t).replace(/(\d)[.\-\s](?=\d)/g, '$1').match(/\d{15,16}/) || [''])[0]; return a.length === 15 ? `0${a}` : a; };
   const statusDari = t => { const m = String(t).match(/pembetulan(?:\s*ke)?[\s\-–:]*(\d+)?/i); return m ? +m[1] || 1 : /normal/i.test(t) ? 0 : null; };
 
+  /* sejak PER-12/PJ/2026 status di induk cukup ditulis "Pembetulan", nomornya tidak ada */
+  const tanpaNomor = t => /pembetulan/i.test(t) && !/pembetulan(?:\s*ke)?[\s\-–:]*\d/i.test(t);
+
   function bacaBpe(L) {
     const teks = L.map(b => b.t).join('\n'), jenis = kenal(isian(L, /^Jenis (?:SPT|Pajak|Surat Pemberitahuan)/i) || '');
     const nomor = (teks.match(/BPE-[A-Z0-9][A-Z0-9./-]+/i) || [''])[0] || rapi(isian(L, /^Nomor(?: BPE)?\s*:?/i)).split(' ')[0] || '';
     const th = isian(L, /^Tahun Pajak/i), ms = masaDari(isian(L, /^Masa(?:\/Tahun)? Pajak/i));
     return { dok: 'bpe', jenis, npwp: npwpDari(isian(L, /^(?:NPWP|NIK|NPWP\s*\/\s*NIK)\b(?!\s*\/)/i)), masa: jenis.includes('Tahunan') ? 0 : ms.masa, tahun: +((th.match(/20\d{2}/) || [''])[0]) || ms.tahun,
-      pb: statusDari(isian(L, /^Status(?: SPT)?/i)), bpe: nomor.toUpperCase(), lapor: tanggal(isian(L, /^Tanggal (?:Terima|Penerimaan|Penyampaian|Lapor)(?: SPT)?/i)) || tanggal(isian(L, /^Tanggal\s*:?/i)) };
+      pb: statusDari(isian(L, /^Status(?: SPT)?/i)), pbKira: tanpaNomor(isian(L, /^Status(?: SPT)?/i)), bpe: nomor.toUpperCase(), lapor: tanggal(isian(L, /^Tanggal (?:Terima|Penerimaan|Penyampaian|Lapor)(?: SPT)?/i)) || tanggal(isian(L, /^Tanggal\s*:?/i)) };
   }
 
   function kepala(L, jenis) {
-    const satu = L.filter(b => b.p === L[0].p), ms = masaDari(isian(satu, /^Masa Pajak/i, true)), th = (isian(satu, /^Tahun (?:Pajak|Buku)/i, true).match(/20\d{2}/) || [''])[0];
-    return { dok: 'spt', jenis, npwp: npwpDari(isian(satu, /^NPWP(?:\s*\/\s*NIK)?/i)), masa: ms.masa, tahun: ms.tahun || +th || 0,
-      pb: statusDari(isian(satu, /^(?:Status(?: SPT)?|Normal\s*\/\s*Pembetulan)/i, true)), nilai: {}, cek: [], catatan: [] };
+    const satu = L.filter(b => b.p === L[0].p);
+    /* formulir lama: isian di bawah judul kolom. SPT PPN sejak PER-12/PJ/2026: "Masa Pajak : 092026  Periode Pembukuan : 01-12" */
+    const samping = pola => { for (const b of satu) { const k = b.i.findIndex((i, n) => pola.test(b.i.slice(n).map(q => q.s).join(' ')) && pola.test(i.s + ' ' + ((b.i[n + 1] || {}).s || ''))), t = k < 0 ? '' : b.i.slice(k).map(i => i.s).join(' ').replace(pola, ''); if (/^\s*:/.test(t)) return t.replace(/^[\s:]+/, '').replace(/\s*Periode Pembukuan.*$/i, ''); } return null; };
+    const isi = pola => samping(pola) ?? isian(satu, pola, true), status = isi(/^(?:Status(?: SPT)?|Normal\s*\/\s*Pembetulan)/i);
+    const ms = masaDari(isi(/^Masa Pajak/i)), th = (isian(satu, /^Tahun (?:Pajak|Buku)/i, true).match(/20\d{2}/) || [''])[0];
+    return { dok: 'spt', jenis, npwp: npwpDari(isian(satu, /^(?:\d+[.\s]+)?NPWP(?:\s*\/\s*NIK)?(?!\s*Kantor)/i)), masa: ms.masa, tahun: ms.tahun || +th || 0,
+      pb: statusDari(status), pbKira: tanpaNomor(status), nilai: {}, cek: [], catatan: [] };
   }
   const cek = (h, nama, kiri, kanan) => { if (kiri == null || kanan == null) return; h.cek.push({ nama, ok: Math.abs(kiri - kanan) <= 2, kiri, kanan }); };
 
@@ -196,7 +203,7 @@
   function bacaBadan(L) {
     const h = kepala(L, 'SPT Tahunan PPh Badan'), satu = L.filter(b => b.p === L[0].p);
     h.masa = 0;
-    h.pb = null; /* kotak centang tidak terbaca sebagai teks; status diambil dari BPE */
+    h.pb = null; h.pbKira = false; /* kotak centang tidak terbaca sebagai teks; status diambil dari BPE */
     if (!h.tahun) { const k = satu.find(b => /BULAN MULAI|BAGIAN TAHUN PAJAK/i.test(b.t)); const t = k && satu.filter(b => b.y >= k.y && b.y - k.y < 55).map(b => b.t.replace(/\s/g, '')).join(' ').match(/20\d{2}/); h.tahun = t ? +t[0] : 0; }
     /* angka rumus seperti ( 7 - 8 ) bukan isian: yang dipakai hanya angka di kanan kurung tutup terakhir */
     const nilai = pola => { const b = satu.find(q => pola.test(q.t)); if (!b) return null; const tutup = b.i.reduce((m, i) => (/\)$/.test(i.s) && angka(i.s) === null ? i.x + i.w : m), 0), huruf = b.i.reduce((m, i) => (/[a-z]{3}/i.test(i.s) ? i.x + i.w : m), 0), a = angkaBaris(b).filter(q => q.x >= Math.max(tutup, huruf) - 1); return a.length ? a[a.length - 1].v : null; };
@@ -226,12 +233,14 @@
 
   /* menyatukan induk SPT dengan BPE-nya. daftar: [{file, ...hasil}] */
   function pasangkan(daftar) {
-    const sama = (a, b) => a.jenis === b.jenis && a.masa === b.masa && (!a.tahun || !b.tahun || a.tahun === b.tahun) && (!a.npwp || !b.npwp || a.npwp === b.npwp) && (a.pb == null || b.pb == null || a.pb === b.pb);
+    const sama = (a, b) => a.jenis === b.jenis && a.masa === b.masa && (!a.tahun || !b.tahun || a.tahun === b.tahun) && (!a.npwp || !b.npwp || a.npwp === b.npwp) && (a.pb == null || b.pb == null || a.pb === b.pb || (a.pb > 0 && b.pb > 0 && !!(a.pbKira || b.pbKira)));
     const bpe = daftar.filter(d => d.dok === 'bpe'), pakai = new Set(), out = [];
     daftar.filter(d => d.dok === 'spt').forEach(s => {
-      const b = bpe.find(q => !pakai.has(q) && sama(s, q));
+      const calon = bpe.filter(q => !pakai.has(q) && sama(s, q));
+      /* nomor pembetulan tidak tertulis: hanya dipasangkan bila tidak ada kemungkinan lain */
+      const ragu = calon.some(q => s.pbKira || q.pbKira) && (calon.length > 1 || daftar.some(d => d !== s && d.dok === 'spt' && sama(d, calon[0]))), b = ragu ? undefined : calon[0];
       if (b) pakai.add(b);
-      out.push({ ...s, pb: s.pb ?? (b ? b.pb : null) ?? 0, tahun: s.tahun || (b ? b.tahun : 0), npwp: s.npwp || (b ? b.npwp : ''), bpe: b ? b.bpe : '', lapor: b ? b.lapor : '', files: [...new Set([s.file, b && b.file].filter(f => f != null))] });
+      out.push({ ...s, pb: (s.pbKira && b && b.pb) || (s.pb ?? (b ? b.pb : null) ?? 0), pbKira: !!s.pbKira && !(b && b.pb && !b.pbKira), catatan: ragu ? [...s.catatan, 'Ada beberapa pembetulan di masa ini dan nomornya tidak tertulis, jadi BPE-nya tidak dipasangkan otomatis. Isi nomor BPE dan tanggal lapornya sendiri.'] : s.catatan, tahun: s.tahun || (b ? b.tahun : 0), npwp: s.npwp || (b ? b.npwp : ''), bpe: b ? b.bpe : '', lapor: b ? b.lapor : '', files: [...new Set([s.file, b && b.file].filter(f => f != null))] });
     });
     bpe.filter(b => !pakai.has(b)).forEach(b => out.push({ ...b, pb: b.pb ?? 0, nilai: {}, cek: [], catatan: ['Baru BPE-nya yang terbaca. Unggah juga PDF SPT-nya, atau isi angkanya sendiri.'], files: b.file == null ? [] : [b.file] }));
     return out.sort((a, b) => a.masa - b.masa || a.jenis.localeCompare(b.jenis) || a.pb - b.pb);

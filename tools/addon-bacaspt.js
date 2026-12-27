@@ -32,6 +32,7 @@ function periksa(p){const stop=[],cek=[],S=SS(),npwp=S.setup.npwp,thn=p.jenis===
   if(!asing&&ada&&no&&String(ada.bpe||'').toUpperCase()===no)return {stop:[],cek:[],sudah:true};
   const sama=!asing&&ada&&!no&&(ada.pb||0)===(p.pb||0)&&SPTJ[J].every(([k])=>p.nilai[k]==null||Math.abs(p.nilai[k]-(+(ada.nilai||{})[k]||0))<=1);if(sama&&SPTJ[J].some(([k])=>p.nilai[k]!=null))return {stop:[],cek:[],sudah:true};
   const pb=ada?+ada.pb||0:-1,sah=ada&&String(ada.bpe||'').trim();
+  if(!thn&&p.pbKira){p.pb=sah?pb+1:1;cek.push('Di PDF hanya tertulis "Pembetulan" tanpa nomor. Dicatat sebagai pembetulan '+p.pb+'.')}
   if(!thn){if(sah&&p.pb<=pb)stop.push('Masa ini sudah punya catatan '+(pb?'pembetulan '+pb:'SPT normal')+' dengan BPE '+ada.bpe+'. Kalau catatan itu salah, hapus dulu di daftar SPT tercatat.');
    else if(p.pb>0&&!(sah&&p.pb===pb+1))stop.push('Ini pembetulan '+p.pb+'. Catat dulu '+(p.pb===1?'SPT normalnya':'pembetulan '+(p.pb-1))+'.')}
   else if(ada)cek.push('SPT Tahunan ini sudah tercatat dengan BPE '+(ada.bpe||'–')+'. Kalau disimpan, catatan lamanya diganti.')}

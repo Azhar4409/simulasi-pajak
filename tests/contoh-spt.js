@@ -35,6 +35,11 @@ function ppn(d) {
     [199, 488, 'NAMA PKP'], [257, 488, ':'], [265, 488, 'PT CONTOH KARANGAN'], [702, 488, 'NPWP'], [742, 488, ':'], [750, 488, d.npwp], [199, 508, 'ALAMAT'], [257, 508, ':'], [265, 508, 'Jl Contoh 1'], [702, 508, 'KLU'], [742, 508, ':'], [750, 508, '46900'],
     [199, 564, 'I.'], [221, 564, 'PENYERAHAN BARANG DAN JASA'], [600, 550, 'Harga', 5, 'tengah'], [600, 559, 'Jual/Penggantian/', 5, 'tengah'], [600, 568, 'Nilai Ekspor/DPP', 5, 'tengah'], [600, 577, '(Rupiah)', 5, 'tengah'], [676, 554, 'DPP Nilai Lain/', 5, 'tengah'], [676, 563, 'DPP', 5, 'tengah'], [676, 572, '(Rupiah)', 5, 'tengah'], [753, 559, 'PPN', 5, 'tengah'], [753, 568, '(Rupiah)', 5, 'tengah'], [833, 559, 'PPnBM', 5, 'tengah'], [833, 568, '(Rupiah)', 5, 'tengah'],
     [221, 598, 'A.'], [238, 598, 'Penyerahan BKP/JKP yang terutang PPN:']];
+  if (d.baru) { /* kepala formulir PER-12/PJ/2026: isian di samping labelnya, status tanpa nomor */
+    for (let i = t.length - 1; i >= 0; i--) if (t[i][1] >= 430 && t[i][1] <= 510) t.splice(i, 1);
+    t.push([199, 440, 'Nama Pengusaha Kena Pajak'], [330, 440, ':'], [338, 440, 'PT CONTOH KARANGAN'], [600, 440, 'NPWP'], [720, 440, ':'], [728, 440, d.npwp], [199, 463, 'Alamat'], [330, 463, ':'], [600, 463, 'Klasifikasi Lapangan Usaha'], [720, 463, ':'], [728, 463, '46900'],
+      [199, 486, 'Nomor Telepon'], [330, 486, ':'], [600, 486, 'Masa Pajak'], [720, 486, ':'], [728, 486, d.masa], [775, 486, 'Periode Pembukuan'], [845, 486, ':'], [850, 486, '01-12'], [199, 509, 'Telepon Seluler'], [330, 509, ':'], [600, 509, 'Normal/Pembetulan'], [720, 509, ':'], [728, 509, d.status]);
+  }
   d.a.forEach((r, i) => {
     const y = [618, 641, 668, 695, 719, 743, 763, 784, 806][i], L = PPN_A[i];
     t.push([238, y, `${i + 1}.`], ...L.map((s, k) => [264, y + (L.length > 1 ? (k ? 3 : -6) : 0), s, 5]));
@@ -87,7 +92,7 @@ function pph21(d) {
 /* d: {npwp, tahun, neto, rugi, pph} */
 function badan(d) {
   const t = [[461, 349, 'SPT TAHUNAN', 9], [461, 361, 'PAJAK PENGHASILAN (PPh)', 7], [461, 373, 'WAJIB PAJAK BADAN', 7], [785, 357, 'INDUK', 8, 'tengah'], [785, 371, 'HALAMAN 1', 5, 'tengah'], [162, 401, 'TAHUN PAJAK/BAGIAN TAHUN PAJAK', 5], [382, 401, 'PERIODE PEMBUKUAN', 5], [589, 401, 'STATUS', 5], [189, 433, 'BAGIAN TAHUN PAJAK', 5], [347, 433, 'BULAN MULAI', 5], [585, 433, 'NORMAL', 5], [585, 450, 'PEMBETULAN', 5],
-    ...[...String(d.tahun)].map((c, i) => [182 + i * 35, 458, c, 7, 'tengah']), [184, 500, 'NPWP', 6], [565, 500, d.npwp, 6], [150, 813, 'D.  PENGHITUNGAN PPh', 6],
+    ...[...String(d.tahun)].map((c, i) => [182 + i * 35, 458, c, 7, 'tengah']), [174, 500, d.label || 'NPWP', 6], [565, 500, d.npwp, 6], [150, 813, 'D.  PENGHITUNGAN PPh', 6],
     [174, 939, '7', 6, 'tengah'], [184, 939, 'Penghasilan Neto Fiskal Setelah Fasilitas Pajak'], [592, 939, '('], [605, 939, '4', 6, 'tengah'], [622, 939, '-'], [639, 939, '5', 6, 'tengah'], [656, 939, '-'], [673, 939, '6', 6, 'tengah'], [685, 939, ')'], [835, 939, rp(d.neto), 6, 'kanan'],
     [174, 956, '8', 6, 'tengah'], [184, 956, 'Apakah terdapat kerugian fiskal yang dapat dikompensasikan?'], [620, 956, 'TIDAK', 5], [668, 956, 'YA', 5], [835, 956, rp(d.rugi || 0), 6, 'kanan'],
     [174, 982, '9', 6, 'tengah'], [184, 982, 'Penghasilan Kena Pajak'], [626, 982, '('], [639, 982, '7', 6, 'tengah'], [656, 982, '-'], [673, 982, '8', 6, 'tengah'], [685, 982, ')'], [835, 982, rp(d.neto - (d.rugi || 0)), 6, 'kanan'],
