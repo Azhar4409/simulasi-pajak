@@ -122,10 +122,13 @@ PG['atur-pajak']=()=>{muatRiwayat();const s=SS().setup,T=['Kesiapan data','Profi
  return ph('Pajak','Pengaturan pajak','Data yang menentukan hitungan pajak '+esc(s.nama)+'.')+tabs('pjs',T)+b};
 
 /* ---------- menu ---------- */
-{const g=MENU.find(x=>x[0]==='Pajak'),a=MENU.find(x=>x[0]==='A. Menurut buku');
- const pasang=(G,i,after)=>{if(!G||G[1].some(z=>z[0]===i[0]))return;const n=after?G[1].findIndex(z=>z[0]===after)+1:G[1].length;G[1].splice(n,0,i)};
- pasang(g,['pajak-saya','Pajak saya','pct']);pasang(g,['atur-pajak','Pengaturan pajak','gear']);pasang(g,['bukti-potong','Pemotongan & bukti potong','dok']);pasang(g,['spt-masa','SPT Masa','send']);pasang(a,['rincian-pajak','Rincian per transaksi','list'],'kewajiban');
- [['atur-pajak','Pengaturan pajak','gear','Pajak'],['bukti-potong','Pemotongan & bukti potong','dok','Pajak'],['spt-masa','SPT Masa','send','Pajak'],['rincian-pajak','Rincian pajak per transaksi','list','A. Menurut buku']].forEach(([k,l,ic,G])=>{if(!ALL.some(z=>z.k===k))ALL.push({k,l,ic,g:G})})}
+/* semua halaman pajak di sidebar jadi tujuh menu (window.__menuPajak); halaman lain jadi tab di dalamnya, dashboard dan Pajak saya lewat pencarian */
+{const G=['Pajak','A. Menurut buku','B. Menurut Coretax','C. Buku vs Coretax','Akhir tahun'],P=window.__menuPajak,ik={},at=MENU.findIndex(g=>G.includes(g[0]));
+ MENU.forEach(g=>g[1].forEach(m=>{ik[m[0]]=m[2]}));
+ for(let n=MENU.length-1;n>=0;n--)if(G.includes(MENU[n][0]))MENU.splice(n,1);
+ MENU.splice(at,0,['Pajak',P.map(([k,l,ic])=>[k,l,ic||ik[k]||'dok'])]);
+ [['atur-pajak','Pengaturan pajak','gear','Pengaturan › Profil & pengaturan'],['bukti-potong','Pemotongan & bukti potong','dok'],['spt-masa','SPT Masa','send'],['rincian-pajak','Rincian pajak per transaksi','list']].forEach(([k,l,ic,g])=>{if(!ALL.some(z=>z.k===k))ALL.push({k,l,ic,g:g||'Pajak'})});
+ ALL.forEach(z=>{const m=P.find(p=>p[0]===z.k||p[3].some(t=>t[0]===z.k));if(m)z.g=m[3].length?'Pajak › '+m[1]:'Pajak'})}
 
 /* ---------- tindakan ---------- */
 const segar=()=>{const t=document.getElementById('pjTabel');if(t)t.innerHTML=tabelRinci();const d=document.getElementById('pjSatu');if(d)d.innerHTML=''};

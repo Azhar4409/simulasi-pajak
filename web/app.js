@@ -1978,7 +1978,7 @@ function route(){const k=cur();sidebar(k);ro.disconnect();for(const id in CH)del
  const STATIC={'portal-klien':1,pengingat:1,coa:0};
  if(STATIC[k])html=`<p class="note" style="margin-bottom:14px"><b>Contoh tampilan.</b> Layar ini belum terhubung ke data input; angkanya contoh tetap. Alur yang sudah bisa dicoba: Cara input → Kotak verifikasi → laporan & pajak.</p>`+html;
  V.innerHTML=html;V.querySelectorAll('svg.chart').forEach(s=>{draw(s);ro.observe(s)});
- const BN=[['beranda','Beranda','home'],['tambah','Input','plus'],['lk','Laporan','chart'],['pajak','Pajak','pct']];document.getElementById('bn').innerHTML=BN.map(([h,l,ic])=>`<a href="#${h}" class="${h===k?'on':''}">${I(ic)}${l}</a>`).join('')+`<button id="bnMenu">${I('list')}Menu</button>`;document.getElementById('bnMenu').onclick=()=>APP.classList.add('open');
+ const BN=[['beranda','Beranda','home'],['tambah','Input','plus'],['lk','Laporan','chart'],['kewajiban','Pajak','pct']];document.getElementById('bn').innerHTML=BN.map(([h,l,ic])=>`<a href="#${h}" class="${h===k?'on':''}">${I(ic)}${l}</a>`).join('')+`<button id="bnMenu">${I('list')}Menu</button>`;document.getElementById('bnMenu').onclick=()=>APP.classList.add('open');
  const a=ALL.find(x=>x.k===k);document.title=(a?a.l+' · ':'')+'Simulasi web akuntansi dan pajak';}
 function rerender(){const y=window.scrollY;route();window.scrollTo(0,y)}
 window.addEventListener('hashchange',()=>{if(cur()!=='daftar')ST.find='';route();window.scrollTo(0,0)});
@@ -4700,7 +4700,7 @@ setTimeout(()=>{try{SIM.rebuild();if(typeof rerender==='function')rerender()}cat
 const AK=()=>ST.mode==='akuntan';
 /* keluarga layar: [kunci sidebar, label sidebar, ikon, grup, anggota [route,label tab,hanya mode lengkap]] */
 const FAM=[
- ['profil','Profil & pengaturan','gear','Pengaturan',[['profil','Profil usaha'],['cara-pembukuan','Cara pembukuan'],['pengaturan','Pengguna & klien']]],
+ ['profil','Profil & pengaturan','gear','Pengaturan',[['profil','Profil usaha'],['cara-pembukuan','Cara pembukuan'],['atur-pajak','Pengaturan pajak'],['pengaturan','Pengguna & klien']]],
  ['coa-klien','Akun (COA)','tree','Pengaturan',[['coa-klien','COA Klien'],['coa-induk','COA Coretax'],['jenis-transaksi','Akun per Jenis Transaksi',0,'transaction-type:manage']],['coa','coa-peta']],
  ['master','Master data','users','Pengaturan',null],
  ['saldo-awal','Saldo awal','flag','Pengaturan',[['sa-neraca','1 Neraca'],['sa-kas-bank','2 Kas & bank'],['sa-piutang-utang','3 Piutang & utang'],['sa-persediaan','4 Persediaan'],['sa-aset-tetap','5 Aset tetap'],['sa-rincian','6 Rincian akun lain'],['sa-pajak','7 Saldo awal pajak'],['sa-cek','8 Cek & kunci']]],
@@ -4719,6 +4719,16 @@ const FAM=[
  ['tutup','Tutup buku & audit','lock','Laporan & review',[['tutup','Checklist & kunci bulan'],['audit','Jejak audit']]]];
 /* tab kecil tanpa menu sendiri */
 const MINI={'terima-bayar':[['terima-bayar','Satu nota'],['bayar-banyak','Banyak nota sekaligus']]};MINI['bayar-banyak']=MINI['terima-bayar'];
+/* menu pajak: [halaman utama, nama menu, ikon, tab di dalamnya] */
+const PJK=window.__menuPajak=[
+ ['kewajiban','Potensi pajak','pct',[['kewajiban','Potensi pajak'],['rincian-pajak','Rincian per transaksi'],['bukti-potong','Pemotongan & bukti potong'],['spt-masa','SPT Masa']]],
+ ['cetakan-djp','Excel untuk converter XML','',[]],
+ ['spt-coretax','SPT & lampiran','',[['spt-coretax','Yang dilaporkan'],['upload-spt','Unggah SPT induk'],['bayar','Bukti setor (NTPN)'],['lapor','Status lapor & denda'],['unggah-dok','Unggah berkas lain'],['data-spt','Data SPT & bupot'],['simpan-balik','Simpan balik']]],
+ ['buku-vs-coretax','Buku vs Coretax','',[['buku-vs-coretax','Kewajiban & hak'],['faktur-masukan','Faktur masukan'],['bupot-pelanggan','Bupot pelanggan'],['pemenuhan','Status setor & lapor']]],
+ ['ekual-coa','Ekualisasi & SP2DK','',[['ekual-coa','Ekualisasi per akun'],['ekualisasi','KK ekualisasi'],['uji-ppn','Uji PPN & PPh potput'],['peredaran','Uji peredaran'],['uji','Ringkasan uji'],['sp2dk','Potensi SP2DK'],['tanggapan-sp2dk','Tanggapan SP2DK']]],
+ ['rekap-pph','PPh Badan','',[['rekon-fiskal','Rekonsiliasi fiskal'],['rekap-pph','PPh Badan'],['simulasi','Simulasi pajak']]],
+ ['kalender','Kalender & parameter','',[]]];
+PJK.forEach(f=>f[3].forEach(t=>{MINI[t[0]]=f[3]}));
 const it={};MENU.forEach(([g,L])=>L.forEach(i=>it[i[0]]=i));
 const OF={};FAM.forEach(f=>{OF[f[0]]=f;(f[4]||[]).forEach(m=>OF[m[0]]=f);(f[5]||[]).forEach(k=>OF[k]=f)});
 /* susun ulang grup Akuntansi */
@@ -4732,6 +4742,7 @@ if(iS>=0&&iE>iS){
 /* sorot menu induknya */
 delete HL['saldo-awal'];FAM.forEach(f=>delete SUBP[f[0]]);
 Object.keys(OF).forEach(k=>{if(k!==OF[k][0])HL[k]=OF[k][0];else delete HL[k]});
+['pajak','pajak-saya'].forEach(k=>{HL[k]='kewajiban'});PJK.forEach(f=>f[3].forEach(t=>{if(t[0]!==f[0])HL[t[0]]=f[0]}));
 /* pencarian tetap menemukan semua layar lama */
 ALL.forEach(a=>{const f=OF[a.k];if(f){a.g=f[3]+' › '+f[1]}});
 /* kurs valas baru tampil kalau ada transaksi valas */
@@ -4752,7 +4763,7 @@ const _cb=window.__caraBar;window.__caraBar=(k,html)=>{
  if(k==='bayar-banyak')html=html.replace(/(<a href="#terima-bayar" class="cb)(">)/,'$1 on$2');
  const f=OF[k];let add='';
  if(f&&f[4])add=bar(k==='jurnal'?'jurnal-universal':k==='saldo-awal'?'sa-neraca':k,f[4],f[1]);
- if(MINI[k])add+=bar(k,MINI[k],'Terima & bayar');
+ if(MINI[k])add+=bar(k,MINI[k],((PJK.find(f=>f[3]===MINI[k])||[])[1])||MINI[k][0][1]);
  if(f)html=html.replace(/(<div class="ph"><div><small>)[^<]*(<\/small>)/,(a,b,c)=>b+esc(f[3]+' › '+f[1])+c);
  return add?html.replace(PH,m=>m+add):html};
 })();
@@ -5867,10 +5878,13 @@ PG['atur-pajak']=()=>{muatRiwayat();const s=SS().setup,T=['Kesiapan data','Profi
  return ph('Pajak','Pengaturan pajak','Data yang menentukan hitungan pajak '+esc(s.nama)+'.')+tabs('pjs',T)+b};
 
 /* ---------- menu ---------- */
-{const g=MENU.find(x=>x[0]==='Pajak'),a=MENU.find(x=>x[0]==='A. Menurut buku');
- const pasang=(G,i,after)=>{if(!G||G[1].some(z=>z[0]===i[0]))return;const n=after?G[1].findIndex(z=>z[0]===after)+1:G[1].length;G[1].splice(n,0,i)};
- pasang(g,['pajak-saya','Pajak saya','pct']);pasang(g,['atur-pajak','Pengaturan pajak','gear']);pasang(g,['bukti-potong','Pemotongan & bukti potong','dok']);pasang(g,['spt-masa','SPT Masa','send']);pasang(a,['rincian-pajak','Rincian per transaksi','list'],'kewajiban');
- [['atur-pajak','Pengaturan pajak','gear','Pajak'],['bukti-potong','Pemotongan & bukti potong','dok','Pajak'],['spt-masa','SPT Masa','send','Pajak'],['rincian-pajak','Rincian pajak per transaksi','list','A. Menurut buku']].forEach(([k,l,ic,G])=>{if(!ALL.some(z=>z.k===k))ALL.push({k,l,ic,g:G})})}
+/* semua halaman pajak di sidebar jadi tujuh menu (window.__menuPajak); halaman lain jadi tab di dalamnya, dashboard dan Pajak saya lewat pencarian */
+{const G=['Pajak','A. Menurut buku','B. Menurut Coretax','C. Buku vs Coretax','Akhir tahun'],P=window.__menuPajak,ik={},at=MENU.findIndex(g=>G.includes(g[0]));
+ MENU.forEach(g=>g[1].forEach(m=>{ik[m[0]]=m[2]}));
+ for(let n=MENU.length-1;n>=0;n--)if(G.includes(MENU[n][0]))MENU.splice(n,1);
+ MENU.splice(at,0,['Pajak',P.map(([k,l,ic])=>[k,l,ic||ik[k]||'dok'])]);
+ [['atur-pajak','Pengaturan pajak','gear','Pengaturan › Profil & pengaturan'],['bukti-potong','Pemotongan & bukti potong','dok'],['spt-masa','SPT Masa','send'],['rincian-pajak','Rincian pajak per transaksi','list']].forEach(([k,l,ic,g])=>{if(!ALL.some(z=>z.k===k))ALL.push({k,l,ic,g:g||'Pajak'})});
+ ALL.forEach(z=>{const m=P.find(p=>p[0]===z.k||p[3].some(t=>t[0]===z.k));if(m)z.g=m[3].length?'Pajak › '+m[1]:'Pajak'})}
 
 /* ---------- tindakan ---------- */
 const segar=()=>{const t=document.getElementById('pjTabel');if(t)t.innerHTML=tabelRinci();const d=document.getElementById('pjSatu');if(d)d.innerHTML=''};
