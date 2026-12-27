@@ -251,6 +251,26 @@
     return [...G.values()].sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
   }
 
+  /* per jenis pajak dan masa: berapa yang belum dijurnal. Jurnal pajak yang belum dipasangkan (lepas) sudah ada di buku,
+     jadi mengurangi kekurangannya supaya tidak dihitung dua kali */
+  function perMasa(rows, lepas, masa) {
+    const H = {}, isi = (pj, m) => { const A = H[pj] = H[pj] || []; return A[m] = A[m] || { n: 0, seh: 0, dij: 0, belum: 0, kosong: 0 }; };
+    rows.filter(r => r.st === 'pasti').forEach(r => {
+      const o = isi(r.pj, masa(r));
+      o.n += 1; o.seh += r.seh || 0; o.dij += r.dij; o.belum += r.belum || 0;
+      if (r.seh === null) o.kosong += 1;
+    });
+    (lepas || []).forEach(z => { const o = (H[z.pj] || [])[masa(z)]; if (o) o.belum = Math.max(0, o.belum - z.v); });
+    return H;
+  }
+  /* PPN kurang bayar tiap masa sesudah kompensasi; K dan M berindeks 1 s.d. 12 */
+  function kurangBayar(K, M, awal) {
+    let komp = +awal || 0;
+    const out = [0];
+    for (let m = 1; m <= 12; m++) { const kb = (+K[m] || 0) - (+M[m] || 0); out.push(Math.max(0, kb - komp)); komp = Math.max(0, komp - kb); }
+    return out;
+  }
+
   const UTANG = /^(2102|2103|2111|2192|2195|2228)-/, PIUTANG = /^112[23]-/, AKUN = { 'PPh 21': '2191-04', 'PPh 23': '2191-05', 'PPh 4(2)': '2191-06', 'PPh 26': '2191-08', 'PPN keluaran': '2191-01' };
   /* jurnal usulan untuk satu baris yang belum dijurnal. Yang masih utang mengurangi utangnya;
      yang sudah dibayar penuh ditagih ke lawan transaksinya atau ditanggung perusahaan, sesuai pilihan orang */
@@ -262,6 +282,6 @@
     return { jl: [[lawan ? lawan[0] : lunas === 'beban' ? '5399-03' : '1124-01', v, 0], [a, 0, v]], utang: !!lawan };
   }
 
-  root.HakWajib = Object.freeze({ JENIS, J, pilihan, bawaan, bawaanJual, bawaanHak, tarif, susun, ringkas, tanya, usulan, AKUN });
+  root.HakWajib = Object.freeze({ JENIS, J, pilihan, bawaan, bawaanJual, bawaanHak, tarif, susun, ringkas, tanya, perMasa, kurangBayar, usulan, AKUN });
   if (typeof module !== 'undefined') module.exports = root.HakWajib;
 })(typeof window !== 'undefined' ? window : globalThis);

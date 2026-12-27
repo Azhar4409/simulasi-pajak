@@ -10,7 +10,7 @@ ctx.window = ctx;
 for (const f of ['tax.js', 'web/pajak-inti.js', 'web/hak-wajib.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f });
 /* hasil dari konteks lain disalin supaya bisa dibandingkan dengan deepEqual */
 const salin = v => (v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v);
-const HW = Object.fromEntries(['susun', 'ringkas', 'tanya', 'bawaan', 'usulan'].map(k => [k, (...a) => salin(ctx.HakWajib[k](...a))]));
+const HW = Object.fromEntries(['susun', 'ringkas', 'tanya', 'bawaan', 'usulan', 'perMasa', 'kurangBayar'].map(k => [k, (...a) => salin(ctx.HakWajib[k](...a))]));
 
 const CI = { '5315-02': { a: '5315-02', pph: 'PPh 4(2) sewa tanah/bangunan 10% – BPPU', kop: '28-403-02' }, '5317-01': { a: '5317-01', pph: 'PPh 23 jasa 2% – BPPU; PPh 21 bila tenaga ahli orang pribadi', kop: '' }, '5317-01-02': { a: '5317-01-02', pph: 'PPh 23', kop: '24-104-07' } };
 const l = (app, v, nm = app, kode = app) => ({ key: kode, kode, nm, app, v, ci: CI[app] || { a: app } });
@@ -150,4 +150,16 @@ test('keputusan pajak dari dua orang digabung per transaksi', async () => {
   const dasar = { docs: [], drafts: [], pajakTrx: {}, petaPajak: {} };
   const { book, failed } = applyAgain(dasar, { ...dasar, pajakTrx: { 1: { nama: 'A' } }, petaPajak: { X: '23j' } }, { ...dasar, pajakTrx: { 2: { nama: 'B' } }, petaPajak: { Y: '42s' } });
   assert.deepEqual([book.pajakTrx, book.petaPajak, failed], [{ 1: { nama: 'A' }, 2: { nama: 'B' } }, { X: '23j', Y: '42s' }, []]);
+});
+
+test('kekurangan per masa: hanya yang pasti, dan jurnal yang belum dipasangkan tidak dihitung dua kali', () => {
+  const H = satu([doc('2026-01-05', 'Sewa', [l('5315-02', 50e6)]), doc('2026-02-05', 'Sewa', [l('5315-02', 20e6)]), doc('2026-02-06', 'Campur', [l('5317-01', 9e6, 'Jasa Profesional')]), doc('2026-01-31', 'PPh sewa', [l('1124-01', 3e6), l('2191-06', -3e6)], { T: { 42: 3e6 } }), doc('2026-02-25', 'Gaji', [l('5311-01', 5e6)])]);
+  const P = HW.perMasa(H.rows, H.lepas, r => +r.tgl.slice(5, 7));
+  assert.deepEqual([P['PPh 4(2)'][1].belum, P['PPh 4(2)'][2].belum], [2e6, 2e6]);
+  assert.equal(P['PPh 23'], undefined);
+  assert.deepEqual([P['PPh 21'][2].kosong, P['PPh 21'][2].belum], [1, 0]);
+});
+
+test('PPN kurang bayar memakai kompensasi masa sebelumnya', () => {
+  assert.deepEqual(HW.kurangBayar([0, 10, 50, 30], [0, 30, 0, 0], 5).slice(0, 4), [0, 0, 25, 30]);
 });

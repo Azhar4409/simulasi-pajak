@@ -10,21 +10,6 @@ function buku(p){const e=EM[p.sampai],W=window.__awalJurnal(e),npkp=SS().setup.p
  const L=PajakInti.mutasiPajak({J:e.J.filter(j=>j.vch!=='SA'&&!W.has(j.vch)),awal:window.__saldoAwal(e),dari:p.dari,sampai:p.sampai,masa:j=>mon(j.tgl),tampil:UTAMA.filter(a=>COA[a]&&!(npkp&&PPN.includes(a)))});
  return {wajib:L.filter(r=>r.g==='wajib'),hak:L.filter(r=>r.g==='hak')}}
 
-/* C. transaksi di buku yang biasanya kena pajak tetapi pajaknya belum dicatat */
-function cek(p){const G=new Map(),put=(pj,a,v,x,ket)=>{const k=pj+'|'+a;let r=G.get(k);if(!r)G.set(k,r={pj,a,v:0,D:new Map()});r.v+=v;const d=r.D.get(x.vch);if(d)d.n+=v;else r.D.set(x.vch,{t:x.tgl,v:x.vch,ket:ket||[x.mitra&&x.mitra!=='–'?x.mitra:'',x.ket].filter(Boolean).join(' · '),n:v})};
- const ada=x=>x.tgl&&+x.tgl.slice(0,4)===Y&&mon(x.tgl)>=p.dari&&mon(x.tgl)<=p.sampai,potong=new Set();
- for(let m=p.dari;m<=p.sampai;m++){
-  window.__g21(m).forEach(r=>{if(r.cara!=='buku')put('PPh 21',r.a,r.v,r.x)});
-  window.__rinciPajak(m).filter(r=>r.tp&&/^PPh (23|4\(2\))$/.test(r.pj)).forEach(r=>r.D.forEach(d=>{const x=docs.find(z=>z.id===d.id);if(x&&!x.pph){potong.add(x.id);put(r.pj,r.a,d.dpp,x)}}));
- }
- window.__deskDocs(p.dari,p.sampai).filter(h=>h.arah===0&&!potong.has(h.x.id)&&!h.x.pph).forEach(h=>{potong.add(h.x.id);put('PPh 23 atau 4(2), kalau ini jasa atau sewa',h.a,h.v,h.x)});
- if(SS().setup.pkp!==false)docs.filter(ada).forEach(x=>{const J=x.J||[];if(J.some(j=>j.a==='2191-01'))return;
-  J.filter(j=>/^400[1-4]-/.test(j.a)).forEach(j=>put(/^4003-|^4004-04/.test(j.a)?'PPN 0% ekspor, tetap dilaporkan kalau PKP':j.a==='4002-05'?'PPN tidak dipungut, tetap dilaporkan kalau PKP':'PPN keluaran, kalau PKP',j.a,j.k-j.d,x))});
- const L=[...G.values()].filter(r=>Math.abs(r.v)>=.5).map(r=>({...r,D:[...r.D.values()]}));
- const p25=SS().setup.skema==='final'?0:+SS().setup.pph25||0;if(p25){const b=[];for(let m=p.dari;m<=p.sampai;m++)if(!SETOR.some(s=>s.pajak==='PPh 25'&&s.masa===m))b.push(m);if(b.length)L.push({pj:'PPh 25: setoran '+b.length+' masa belum dicatat',a:'1423-03',v:p25*b.length,D:[]})}
- const U=['PPh 21','PPh 23','PPh 4','PPh 25','PPN'],u=r=>U.findIndex(z=>r.pj.startsWith(z));return L.sort((a,b)=>u(a)-u(b)||(a.a<b.a?-1:1))}
-
-window.__hkCek=(dari,sampai)=>cek({dari,sampai});
 /* ---------- akun lama 2191-02 (semua PPh jadi satu) dipisah per jenis ----------
    Akunnya tidak bisa dipilih lagi. Isi yang terlanjur ada dipindah per transaksi, karena satu akun klien bisa memuat beberapa jenis pajak. */
 const GB='2191-02',TUJ=[['2191-03','PPh Badan (25/29)'],['2191-04','PPh 21'],['2191-05','PPh 23'],['2191-06','PPh 4 ayat (2)'],['2191-07','PPh 22'],['2191-08','PPh 26'],['2191-01','PPN'],['2191-10','Denda/sanksi pajak']];
@@ -226,4 +211,12 @@ window.__hakWajib=()=>{const p=masa(),R=hitung(p),D0=saldoPajak(p),v=x=>x==null?
   baris:[...bagian('A. Kewajiban',R.wajib,'Jumlah kewajiban'),...bagian('B. Hak',R.hak,'Jumlah hak'),...(R.tanya.length?[{g:'hd',s:['C. Perlu dipastikan (belum dihitung)']},...R.tanya.flatMap(o=>o.rows.map(brs))]:[]),...(KC.length?[{g:'hd',s:['Dikecualikan']},...KC.map(r=>({s:[fds(r.tgl),r.kode+' '+r.nm,r.nama||'(belum ada)',(r.ket||'')+(r.al?' (alasan: '+r.al+')':''),v(r.dasar),'','','','','']}))]:[])]},
   {nama:'Sisa utang pajak',judul:'Sisa Utang Pajak di Pembukuan',periode:(p.sampai>1?'Januari s.d. ':'')+BLNL[p.sampai-1]+' '+Y,kolom:[{t:'Kode',p:1},{t:'Nama akun'},...kolom.map(k=>({t:k[1],r:1}))],baris:[['Utang pajak',D0.wajib],['Pajak dibayar di muka',D0.hak]].filter(b=>b[1].length).flatMap(([t,L])=>[{g:'hd',s:[t]},...L.map(r=>({s:[r.a,nm(r.a),...kolom.map(k=>v(r[k[0]]))]})),{g:'sub',s:['','Jumlah',...kolom.map(k=>v(tot(L,k[0])))]}]),kosong:!D0.wajib.length&&!D0.hak.length}]};
 window.__hkSusun=()=>{hitung(masa());return HK};
+/* dipakai Monitoring dan Uji kewajiban: pajak yang seharusnya ada tetapi belum dijurnal, per jenis dan masa.
+   PPh 25 dan PPh final tidak ikut karena kedua layar itu sudah menghitungnya sendiri per masa */
+window.__hkMasa=(dari,sampai)=>{const H=semua(),bl=r=>r.bln||mon(r.tgl),di=r=>bl(r)>=dari&&bl(r)<=sampai,P=HW.perMasa(H.rows.filter(r=>!r.masa),H.lepas,bl);
+ const K=[0],a=(SS().setup.saPajak||{}).ppnLb;for(let m=1;m<=12;m++)K[m]=TX.ppnK[m]+((P['PPN keluaran']||[])[m]||{belum:0}).belum;const B=HW.kurangBayar(K,TX.ppnM,a),B0=HW.kurangBayar(TX.ppnK,TX.ppnM,a);
+ return {ambil:(pj,m)=>(P[pj]||[])[m]||{n:0,seh:0,dij:0,belum:0,kosong:0},jenis:Object.keys(P),ppnSetor:m=>B[m]-B0[m],tanya:H.rows.filter(r=>r.st==='tanya'&&di(r)).length}};
+window.__hkCatatan=n=>n?`<p class="note" style="margin:12px 0 0">${n} transaksi masih perlu dipastikan jenis pajaknya, jadi belum ikut dihitung di sini. <a href="#kewajiban" data-hkb="|">Buka bagian C di Hak & kewajiban</a></p>`:'';
+/* tautan dari layar lain: membuka masa dan jenis pajak yang dimaksud */
+V.addEventListener('click',e=>{const b=e.target.closest('[data-hkb]');if(!b)return;const [pj,m]=b.dataset.hkb.split('|');if(+m){ST.hkT=0;ST.km=+m}else ST.hkT=1;ST.hkF=/dipotong|dipungut|masukan/.test(pj)?{hak:pj}:{wajib:pj};if(b.tagName!=='A')location.hash='kewajiban'},true);
 })();
