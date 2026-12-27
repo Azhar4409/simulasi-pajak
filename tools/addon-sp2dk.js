@@ -19,6 +19,8 @@ function transaksi(k,m){const p=POS_BC(k),c=k.slice(-2);
  const L=window.__dokPajak('pph'+c).filter(x=>mon(x.tgl)===m).map(x=>({x,dpp:x.dpp,v:x.pph,no:x.nbp||''})),id=new Set(L.map(q=>q.x.id));
  return [...L,...(c==='23'||c==='42'?window.__belumPotong(m,NPS[c]).filter(x=>!id.has(x.id)).map(x=>({x,dpp:x.dpp,v:x.pph,no:'',belum:true})):[])]}
 
+window.__trPos=transaksi;
+
 /* ---------- rincian satu sel KK ekualisasi ---------- */
 const barisTr=(q,ket)=>`<tr><td>${esc(ket)}</td><td><b>${esc(q.x.mitra&&q.x.mitra!=='–'?q.x.mitra:'Tanpa nama')}</b><br><small class="hint">${esc(q.x.no||q.x.vch||'')} · ${fds(q.x.tgl)}</small></td><td class="r">${rp(q.dpp)}</td><td class="r">${rp(q.v)}</td></tr>`;
 function penyebab(p,c){const k=p.k,m=c.m,bc=POS_BC(k),unif=/^unif/.test(bc);

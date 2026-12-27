@@ -4207,14 +4207,16 @@ const selMC=()=>`<label class="hint" style="display:inline-flex;gap:8px;align-it
 function posBC(m){const sP=sptOf('SPT Masa PPN',m),sU=sptOf('SPT Masa PPh Unifikasi',m),s21=sptOf('SPT Masa PPh 21/26',m);const C=CK();
  const p25=SIM.S.setup.skema==='final'?0:+SIM.S.setup.pph25||0,set25=sum(SETOR.filter(s=>s.pajak==='PPh 25'&&s.masa===m),s=>s.nilai);
  const bpB=sum(bpDocs().filter(x=>mon(x.tgl)===m),x=>x.pphPel),bpC=sum(C.bp.filter(r=>!r.ign&&(r.m||mon(r.tgl))===m),r=>r.pph);
+ const isi=(s,k)=>!s||s.nilai[k]==null||s.nilai[k]===''?null:+s.nilai[k]||0,uAda=sU&&Object.keys(sU.nilai).some(k=>/^pph/.test(k)&&sU.nilai[k]!=null&&sU.nilai[k]!==''),fin=SIM.S.setup.skema==='final',setF=sum(SETOR.filter(s=>s.pajak==='PPh final 0,5%'&&s.masa===m),s=>s.nilai);
  return [
-  {k:'ppnK',g:'Kewajiban',n:'PPN keluaran',b:TX.ppnK[m],c:sP?+sP.nilai.ppnK||0:null,src:'SPT Masa PPN'},
-  {k:'pph21',g:'Kewajiban',n:'PPh 21',b:TX.pph21[m],c:s21?+s21.nilai.pph||0:null,src:'SPT Masa PPh 21/26'},
-  ...window.__uniAktif().map(c=>{const u=sU?window.__uniSpt(sU):null;return {k:'unif'+c,g:'Kewajiban',n:UNIN[c]+' dipotong',b:TX['pph'+c][m]||0,c:u?u[c].pph:null,src:'SPT Masa PPh Unifikasi · '+UNIN[c]+(u&&u.est?' (dibagi sebanding buku)':'')}}),
+  {k:'ppnK',g:'Kewajiban',n:'PPN keluaran',b:TX.ppnK[m],c:isi(sP,'ppnK'),src:'SPT Masa PPN'},
+  {k:'pph21',g:'Kewajiban',n:'PPh 21',b:TX.pph21[m],c:isi(s21,'pph'),src:'SPT Masa PPh 21/26'},
+  ...window.__uniAktif().map(c=>{const u=uAda?window.__uniSpt(sU):null;return {k:'unif'+c,g:'Kewajiban',n:UNIN[c]+' dipotong',b:TX['pph'+c][m]||0,c:u?u[c].pph:null,src:'SPT Masa PPh Unifikasi · '+UNIN[c]+(u&&u.est?' (dibagi sebanding buku)':'')}}),
   {k:'pph25',g:'Kewajiban',n:'PPh 25 (angsuran)',b:p25,c:set25||(sU?0:null),src:'Setoran (NTPN)'},
-  {k:'ppnM',g:'Hak',n:'PPN masukan dikreditkan',b:TX.ppnM[m],c:sP?+sP.nilai.ppnM||0:null,src:'SPT Masa PPN'},
-  {k:'bp',g:'Hak',n:'Bupot dari pelanggan (kredit pajak)',b:bpB,c:bpB||bpC?bpC:null,src:'Daftar bupot diterima'},
-  {k:'net',g:'Hasil',n:'PPN kurang (lebih) bayar sebelum kompensasi',b:TX.ppnK[m]-TX.ppnM[m],c:sP?(+sP.nilai.ppnK||0)-(+sP.nilai.ppnM||0):null,src:'SPT Masa PPN'}].map(r=>{const d=r.c==null?null:r.b-r.c;const q=CocokCoretax.status(r,(C.jelas||{})[m+'|'+r.k]||(C.note||{})[m+'|'+r.k],window.__ambang());
+  ...(fin?[{k:'final',g:'Kewajiban',n:'PPh final 0,5%',b:SIM.finalBln()[m]||0,c:setF||null,src:'Setoran (NTPN)'}]:[]),
+  {k:'ppnM',g:'Hak',n:'PPN masukan dikreditkan',b:TX.ppnM[m],c:isi(sP,'ppnM'),src:'SPT Masa PPN'},
+  {k:'bp',g:'Hak',n:'Bupot dari pelanggan (kredit pajak)',b:bpB,c:(bpB||bpC)&&C.bp.length?bpC:null,src:'Daftar bupot diterima'},
+  {k:'net',g:'Hasil',n:'PPN kurang (lebih) bayar sebelum kompensasi',b:TX.ppnK[m]-TX.ppnM[m],c:isi(sP,'ppnK')==null||isi(sP,'ppnM')==null?null:isi(sP,'ppnK')-isi(sP,'ppnM'),src:'SPT Masa PPN'}].map(r=>{const d=r.c==null?null:r.b-r.c;const q=CocokCoretax.status(r,(C.jelas||{})[m+'|'+r.k]||(C.note||{})[m+'|'+r.k],window.__ambang());
   r.d=d;r.st=q.st;r.note=q.teks;r.basi=q.basi;return r})}
 window.__bvc={samePartner,matchFM,selMC,mitraNo:n=>dig(mitraOf(n).id),CK,posBC,mSelC,rowsM,cocokRows,fkDocs,bpdDocs,fmView,bpRows:m=>CK().bp.filter(r=>!r.ign&&(r.m||mon(r.tgl))===m),get BCC(){return BCC}};
 const BCC={'Sama':'p-ok','Beda':'p-bad','Dijelaskan':'p-info','Belum lapor':'p-warn','Tidak ada':'p-mute'};
@@ -6230,11 +6232,11 @@ function isiSebab(s){const d=s.d,r=s.r,B_=n=>`<b>${esc(n&&n!=='–'?n:'Tanpa nam
  return baris.join('<br>')}
 const unggah=(up,t)=>boleh('tax:update')?`<label class="btn s o" style="cursor:pointer">${t}<input type="file" data-ck-up="${up}" accept=".xlsx,.xls,.csv" style="display:none"></label><button class="btn s o" type="button" data-sim="ck-tpl" data-k="${up==='fk'||up==='fm'?'fm':'bp'}">Unduh format</button>`:'';
 const NDAF={fk:'daftar faktur keluaran',fm:'daftar faktur masukan',bpd:'daftar bukti potong',bp:'daftar bukti potong yang diterima'};
-function kalimat(r){const d=r.d,hak=r.g==='Hak',a='Rp'+rp(Math.abs(d));if(r.k==='pph25')return d>0?`Angsuran yang disetor kurang ${a}.`:`Angsuran yang disetor lebih ${a}.`;
+function kalimat(r){const d=r.d,hak=r.g==='Hak',a='Rp'+rp(Math.abs(d));if(r.k==='pph25'||r.k==='final')return `${r.k==='final'?'PPh final':'Angsuran'} yang disetor ${d>0?'kurang':'lebih'} ${a}.`;
  if(r.k==='net')return `PPN kurang bayar menurut buku ${d>0?'lebih besar':'lebih kecil'} ${a} dari SPT.`;
  return hak?(d>0?`Buku mengakui ${a} lebih banyak dari Coretax. Kelebihannya belum tentu bisa dikreditkan.`:`Ada ${a} di Coretax yang belum diakui di buku.`):(d>0?`Pajak di buku lebih besar ${a} dari yang dilaporkan. Ada kemungkinan kurang lapor.`:`Pajak yang dilaporkan lebih besar ${a} dari buku.`)}
 function bagianSebab(r,m){KASUS=[];const A=analisa(r,m);
- if(!A){const t={net:'Selisih ini gabungan PPN keluaran dan PPN masukan. Telusuri dua pos itu.',pph21:'Baru bisa dibandingkan per total. Periksa penghasilan pegawai di <a href="#bukti-potong">Pemotongan & bukti potong</a>.',pph25:'Buku memakai angsuran di profil, Coretax memakai setoran masa ini. Catat setoran di <a href="#bayar">Bayar pajak</a>.'}[r.k];return `<p class="hint">${t||''}</p>`}
+ if(!A){const t={net:'Selisih ini gabungan PPN keluaran dan PPN masukan. Telusuri dua pos itu.',pph21:'Baru bisa dibandingkan per total. Periksa penghasilan pegawai di <a href="#bukti-potong">Pemotongan & bukti potong</a>.',pph25:'Buku memakai angsuran di profil, Coretax memakai setoran masa ini. Catat setoran di <a href="#bayar">Bayar pajak</a>.'}[r.k]||(r.k==='final'?'Buku menghitung 0,5% dari omzet, Coretax memakai setoran masa ini. Catat setoran di <a href="#bayar">Bayar pajak</a>.':'');return `<p class="hint">${t}</p>`}
  KASUS=A.sebab;
  if(!A.adaDaftar)return `${A.mungkin.length?`<p class="note i">Selisihnya tepat sama dengan ${A.mungkin.map(d=>`<b>${esc(d.mitra&&d.mitra!=='–'?d.mitra:d.x.no||d.x.vch||'')}</b> ${fds(d.tgl)} Rp${rp(d.v)}`).join(' + ')}. Kemungkinan itu yang belum dilaporkan. Unggah daftarnya untuk memastikan.</p>`:`<p class="note" style="margin-top:0">${NDAF[A.up][0].toUpperCase()+NDAF[A.up].slice(1)} masa ini belum diunggah, jadi transaksi penyebabnya belum bisa ditunjukkan.</p>`}<div class="acts" style="justify-content:flex-start">${unggah(A.up,'Unggah '+NDAF[A.up])}</div>`;
  const pos=posDok(r.k),besar=A.sebab.filter(s=>s.jenis!=='nomor'),nol=A.sebab.filter(s=>s.jenis==='nomor');
@@ -6248,26 +6250,51 @@ function bagianJelas(r,m){if(r.k==='net'||r.c==null)return '';const q=recJelas(m
  ${H.length>1||(H.length&&!o.teks)?`<details style="margin-top:10px"><summary style="cursor:pointer;font-weight:600">Riwayat penjelasan (${H.length})</summary>${tbl(['Waktu','Oleh','Penjelasan','>Selisih'],H.slice().reverse().map(h=>`<tr><td>${esc(h.waktu||'–')}</td><td>${esc(h.oleh||'–')}</td><td>${h.cabut?'Penjelasan dicabut':esc([h.kat,h.teks].filter(Boolean).join('. '))}</td><td class="r">${Number.isFinite(h.selisih)?rpS(h.selisih):'–'}</td></tr>`),'stack')}</details>`:''}`}
 const PILIH=()=>{const m=B.mSelC(),P=B.posBC(m),r=P.find(z=>z.k===ST.bvc)||P.find(z=>z.st==='Beda'&&z.k!=='net')||null;return {m,P,r}};
 const palsu=s=>SS().pid!=='contoh'&&s&&(!window.SptMasa.teksBpe(s.bpe)||window.SptMasa.contohBpe(s.bpe));
-function kartuTelusur(r,m){const j=sptPos(r.k),s=j&&SPT.find(z=>z.jenis===j&&z.masa===m);
+/* transaksi di buku yang membentuk angka satu pajak di satu masa */
+const trBuku=(k,m)=>k==='bp'?window.__dokPajak('hak').filter(x=>blnTgl(x)===m).map(x=>({t:x.tgl,v:x.vch||x.no||'',ket:[x.mitra&&x.mitra!=='–'?x.mitra:'',x.ket].filter(Boolean).join(' · '),n:x.pphPel})):/^(ppn[KM]|pph21|unif\d\d)$/.test(k)?window.__trPos(k.replace('unif','pot').toLowerCase(),m).filter(q=>!q.belum&&Math.abs(q.v)>=.5).map(q=>({t:q.x.tgl,v:q.x.vch||q.x.no||'',ket:[q.x.mitra&&q.x.mitra!=='–'?q.x.mitra:'',q.x.ket].filter(Boolean).join(' · '),n:q.v})):[];
+function kartuTelusur(r,m){const nT=trBuku(r.k,m).length;const j=sptPos(r.k),s=j&&SPT.find(z=>z.jenis===j&&z.masa===m);
  const beda=r.c!=null&&Math.abs(r.d)>batas();
- return `<div class="card" id="ccTelusur" style="margin-top:16px"><h3>${esc(r.n)} · ${BLNL[m-1]} ${Y} ${pill(r.st,CLS[r.st])}</h3>
- ${r.c==null?`<p class="hint">${r.b?'Belum ada angka dari Coretax untuk masa ini. Catat pelaporannya di SPT Masa dulu.':'Tidak ada di masa ini.'}</p>`:`<p style="margin-top:0">${beda?kalimat(r):`Buku dan Coretax sama${Math.abs(r.d)>=1?`, selisih Rp${rp(Math.abs(r.d))} masih dalam batas`:''}.`}</p>${bagianSebab(r,m)}${bagianJelas(r,m)}`}
- ${j?`<div class="acts" style="justify-content:flex-start;margin-top:14px"><button type="button" class="btn s o" data-cc="spt" data-j="${j}">${s?'Buka SPT atau buat pembetulan':'Buka SPT Masa'}</button></div>`:''}</div>`}
-const WR={'Sama':'#16a34a','Beda':'#dc2626','Dijelaskan':'#2563eb','Belum lapor':'#f59e0b','Tidak ada':'#cbd5e1'};
-PG['buku-vs-coretax']=()=>{const {m,P,r}=PILIH(),N=P.filter(z=>z.k!=='net'),n=s=>N.filter(z=>z.st===s).length,U=SS().drafts.filter(d=>d.src===CC.SUMBER);
- const TH=Array.from({length:ST.per},(_,i)=>B.posBC(i+1)),bed=TH.flatMap(L=>L.filter(z=>z.k!=='net'&&z.st==='Beda')).length;
- const nobpe=SPT.filter(s=>s.masa===m&&palsu(s)).map(s=>s.jenis);
- return ph('Pajak','Buku vs Coretax',`Pajak menurut buku dibandingkan dengan yang dilaporkan di Coretax, masa ${BLNL[m-1]} ${Y}. Yang berbeda ditelusuri sampai transaksinya.`,B.selMC())+
- `<div class="grid g4">${kpi('check','c2','Sama',n('Sama'),'jenis pajak')}${kpi('warn','c3','Beda',n('Beda'),bed?bed+' sepanjang tahun':'tidak ada sepanjang tahun')}${kpi('chat','c1','Dijelaskan',n('Dijelaskan'),'selisih yang sudah dijelaskan')}${kpi('clock','c4','Belum lapor',n('Belum lapor'),'belum ada angka Coretax')}</div>
+ return `<div class="card" id="ccTelusur" style="margin-top:16px"><h3>${esc(r.n)} · ${BLNL[m-1]} ${Y} ${r.h?pillU(r):pill(r.st,CLS[r.st])}</h3>
+ ${r.c==null?r.sebab?`<p style="margin-top:0">${esc(r.sebab)}. Di buku ada Rp${rpS(r.b)}.</p>${tombolDok(r)}`:`<p class="hint">${r.b?'Belum ada angka dari Coretax untuk masa ini.':'Tidak ada di masa ini.'}</p>`:`<p style="margin-top:0">${beda?kalimat(r):`Buku dan Coretax sama${Math.abs(r.d)>=1?`, selisih Rp${rp(Math.abs(r.d))} masih dalam batas`:''}.`}</p>${bagianSebab(r,m)}${bagianJelas(r,m)}`}
+ ${j||nT?`<div class="acts" style="justify-content:flex-start;margin-top:14px">${nT?`<button type="button" class="btn s o" data-cc="isi">Lihat ${nT} transaksi di buku</button>`:''}${j?`<button type="button" class="btn s o" data-cc="spt" data-j="${j}">${s?'Buka SPT atau buat pembetulan':'Buka SPT Masa'}</button>`:''}</div>`:''}</div>`}
+/* empat hasil uji: cocok, beda, belum bisa diuji (dokumennya belum ada), dijelaskan. Dihitung dari posBC, jadi sama dengan kartu telusur */
+const HU={cocok:['Cocok','p-ok'],beda:['Beda','p-bad'],belum:['Belum bisa diuji','p-warn'],jelas:['Sudah dijelaskan','p-info'],nanti:['Belum waktunya','p-mute'],tidak:['–','']};
+const PENDEK={cocok:'Cocok',beda:'Beda',belum:'Belum',jelas:'Dijelaskan',nanti:'Nanti'};
+const pillU=z=>z.h==='tidak'?'<span class="hint">–</span>':pill(...HU[z.h]);
+const DASAR=k=>({ppnK:'pered',ppnM:'dppm',pph21:'gaji'})[k]||(/^unif/.test(k)?'jasa'+pasalDari(k):'');
+const NDS={pered:'DPP penyerahan',dppm:'DPP masukan',gaji:'Penghasilan bruto'};
+function ujiMasa(m,EQ=SIM.ekual()){return B.posBC(m).map(z=>{const j=sptPos(z.k),s=j&&SPT.find(q=>q.jenis===j&&q.masa===m),h=CC.hasilUji({b:z.b,c:z.c,st:z.st,perlu:!!s||(!!j&&!/^unif/.test(z.k)&&window.__adaObjek(j,m)),berakhir:SIM.HARI>SIM.D(m,SIM.lastDay(m))}),due=j==='SPT Masa PPN'?dueEnd(m):due20(m);
+ const sebab=h!=='belum'?'':z.k==='bp'?'Daftar bukti potong yang diterima belum diunggah':!j?'Setoran '+(z.k==='final'?'PPh final':'PPh 25')+' belum dicatat':s?'Angkanya belum diisi di '+j:j+' belum diunggah'+(SIM.HARI<=due?', batas lapor '+fd(due):'');
+ const q=z.c==null?null:EQ.find(p=>p.k===DASAR(z.k)),c=q&&q.cells[m-1];return {...z,m,j,h,sebab,dasar:c&&c.st==='TELUSURI'?{k:q.k,d:c.d}:null}})}
+const mulaiU=()=>Math.min(SIM.masaPertama(),ST.per);
+const ujiTahun=()=>{const EQ=SIM.ekual(),L=[];for(let m=mulaiU();m<=ST.per;m++)L.push(...ujiMasa(m,EQ));return L};
+const tombolDok=z=>z.k==='bp'?'<a class="btn s o" href="#bupot-pelanggan">Unggah daftar</a>':z.j?`<button type="button" class="btn s o" data-mna="lapor" data-n="${z.j}" data-m="${z.m}">Unggah SPT</button>`:`<button type="button" class="btn s o" data-mna="setor" data-n="${z.k==='final'?'PPh final 0,5%':'PPh 25'}" data-m="${z.m}" data-v="${R(z.b)}">Catat setoran</button>`;
+const ketDasar=z=>z.dasar?`<br><small class="hint">${NDS[z.dasar.k]||'DPP'} beda Rp${rpS(z.dasar.d)}. <button type="button" class="tlk" data-cc="dasar" data-id="${z.dasar.k}|${z.m}" style="border:0;background:none;padding:0;font:inherit;cursor:pointer">Lihat</button></small>`:'';
+function tabelUji(L,m0){const grup=(g,t)=>{const K=[...new Map(L.filter(z=>z.g===g).map(z=>[z.k,z.n]))];return `<tr class="mnG"><th colspan="14" scope="colgroup">${t}</th></tr>`+K.map(([k,n])=>{const Z=L.filter(z=>z.k===k),d=Z.filter(z=>z.h==='beda');return `<tr><th scope="row">${esc(NPD[k]||n)}</th>${BLNL.map((b,i)=>{const z=Z.find(q=>q.m===i+1);return `<td${i+1===m0?' class="kini"':''}>${z&&z.h!=='tidak'?`<button type="button" class="pill ${HU[z.h][1]}" data-bv="${i+1}|${k}" aria-label="${esc(z.n+' '+b+': '+HU[z.h][0]+(z.h==='beda'?', selisih '+rpS(z.d):''))}">${PENDEK[z.h]}</button>`:'<span class="hint">–</span>'}</td>`}).join('')}<td class="r"><b>${d.length?rpS(jml(d,z=>z.d)):'–'}</b></td></tr>`}).join('')};
+ return `<div class="scroll"><table class="mnT"><thead><tr><th>Pajak</th>${BLN.map((b,i)=>`<th${i+1===m0?' class="kini"':''}>${b}</th>`).join('')}<th class="r">Selisih</th></tr></thead><tbody>${grup('Kewajiban','Kewajiban: pajak yang harus dibayar')}${grup('Hak','Hak: pajak yang bisa dikreditkan')}</tbody></table></div>`}
+const NPD={ppnM:'PPN masukan',pph25:'PPh 25',bp:'Dipotong pihak lain'};
+/* satu dokumen yang belum ada cukup satu baris, walaupun menahan beberapa pajak */
+function beres(L){const T=L.filter(z=>z.h==='beda').map(z=>({m:z.m,t:z.n,z,st:pillU(z),v:rpS(z.d),ket:kalimat(z),btn:`<button type="button" class="btn s" data-bv="${z.m}|${z.k}">Telusuri</button>`})),G=new Map();
+ L.filter(z=>z.h==='belum').forEach(z=>{const k=z.m+'|'+z.sebab,g=G.get(k);if(g)g.N.push(z);else G.set(k,{N:[z]})});
+ G.forEach(({N})=>T.push({m:N[0].m,t:N.map(z=>NPD[z.k]||z.n).join(', '),st:pillU(N[0]),v:'–',ket:N[0].sebab+'.',btn:tombolDok(N[0]),belum:1}));
+ L.filter(z=>z.dasar&&z.h==='cocok').forEach(z=>T.push({m:z.m,t:z.n,st:pill('Dasarnya beda','p-warn'),v:rpS(z.dasar.d),ket:`Pajaknya sama, tetapi ${(NDS[z.dasar.k]||'DPP').replace(/^P/,'p')} di buku dan SPT berbeda.`,btn:`<button type="button" class="btn s o" data-cc="dasar" data-id="${z.dasar.k}|${z.m}">Lihat</button>`}));
+ return T.sort((a,b)=>(a.belum||0)-(b.belum||0)||a.m-b.m)}
+PG['buku-vs-coretax']=()=>{if(B.mSelC()<mulaiU())ST.kmc=mulaiU();const {m,r}=PILIH(),TH=ujiTahun(),L=TH.filter(z=>z.k!=='net'),n=h=>L.filter(z=>z.h===h).length,P=TH.some(z=>z.m===m)?TH.filter(z=>z.m===m):ujiMasa(m),U=SS().drafts.filter(d=>d.src===CC.SUMBER),T=beres(L),C=window.__hkCek(mulaiU(),ST.per);
+ const nobpe=SPT.filter(s=>s.masa===m&&palsu(s)).map(s=>s.jenis),pr=r&&P.find(z=>z.k===r.k);
+ return ph('Pajak','Uji kewajiban perpajakan',`Pajak menurut pembukuan dibandingkan dengan SPT dan dokumen dari Coretax, tahun ${Y} s.d. ${BLNL[ST.per-1]}. Yang berbeda ditelusuri sampai transaksinya.`,B.selMC())+
+ `<div class="grid g4">${kpi('check','c2','Cocok',n('cocok'),'buku sama dengan Coretax')}${kpi('warn','c4','Beda',n('beda'),n('beda')?'perlu ditelusuri':'tidak ada')}${kpi('clock','c3','Belum bisa diuji',n('belum'),n('belum')?'dokumennya belum ada':'dokumen lengkap')}${kpi('chat','c1','Sudah dijelaskan',n('jelas'),'selisihnya wajar')}</div>
  ${U.length?`<p class="note i" style="margin-top:16px">${U.length} usulan koreksi menunggu persetujuan. <a href="#verifikasi">Buka Kotak verifikasi</a></p>`:''}
- ${nobpe.length?`<p class="note w" style="margin-top:16px">${nobpe.map(esc).join(' dan ')} masa ini belum punya nomor BPE yang benar, jadi angka Coretax-nya belum terbukti. Lengkapi di <a href="#spt-masa">SPT Masa</a>.</p>`:''}
- <div class="card" style="margin-top:16px">${tbl(['Pajak','>Menurut buku','>Menurut Coretax','>Selisih','Status',''],P.map(z=>`<tr${r&&z.k===r.k?' class="ccPilih"':''}><td><b>${esc(z.n)}</b><br><small class="hint">${z.g==='Hasil'?'':z.g+' · '}${esc(z.src)}</small></td><td class="r">${rpS(z.b)}</td><td class="r">${z.c==null?'–':rpS(z.c)}</td><td class="r"${z.st==='Beda'?' style="color:var(--red);font-weight:700"':''}>${z.d==null?'–':rpS(z.d)}</td><td>${pill(z.st,CLS[z.st])}</td><td>${z.st==='Tidak ada'?'':`<button class="btn s o" type="button" data-bv="${m}|${z.k}">Telusuri</button>`}</td></tr>`),'stack')}
+ ${C.length?`<p class="note w" style="margin-top:16px">Ada ${C.length} akun di buku yang pajaknya belum dicatat, jadi belum ikut diuji di sini. Hasil "Cocok" atau tanda – belum tentu berarti pajaknya sudah benar. <a href="#kewajiban" data-cc="cek">Lihat bagian Perlu dicek</a></p>`:''}
+ <div class="card" style="margin-top:16px"><h3>Hasil uji ${Y}</h3><p class="hint" style="margin-top:0">Klik satu kotak untuk menelusurinya di bawah. Tanda – berarti tidak ada di buku maupun di Coretax.</p>${tabelUji(L,m)}</div>
+ <div class="card" style="margin-top:16px"><h3>Masa ${BLNL[m-1]} ${Y}</h3>${nobpe.length?`<p class="note w" style="margin-top:0">${nobpe.map(esc).join(' dan ')} masa ini belum punya nomor BPE yang benar, jadi angka Coretax-nya belum terbukti. Lengkapi di <a href="#spt-masa">SPT Masa</a>.</p>`:''}${tbl(['Pajak','>Menurut buku','>Menurut Coretax','>Selisih','Hasil',''],P.map(z=>`<tr${r&&z.k===r.k?' class="ccPilih"':''}><td><b>${esc(z.n)}</b><br><small class="hint">${z.g==='Hasil'?'':z.g+' · '}${esc(z.src)}</small>${ketDasar(z)}</td><td class="r">${rpS(z.b)}</td><td class="r">${z.c==null?'–':rpS(z.c)}</td><td class="r"${z.h==='beda'?' style="color:var(--red);font-weight:700"':''}>${z.d==null?'–':rpS(z.d)}</td><td>${pillU(z)}${z.sebab?`<br><small class="hint">${esc(z.sebab)}</small>`:''}</td><td>${z.h==='tidak'||z.h==='nanti'?'':z.h==='belum'?(z.k==='net'?'':tombolDok(z)):`<button class="btn s o" type="button" data-bv="${m}|${z.k}">Telusuri</button>`}</td></tr>`),'stack')}
  <p class="hint">Selisih = buku dikurangi Coretax. Angka dalam kurung berarti Coretax lebih besar.</p>
  <form id="ccBatas" class="ccBatas" novalidate><label for="ccBatasIn">Dianggap sama bila selisihnya paling banyak Rp</label><input id="ccBatasIn" name="v" inputmode="numeric" value="${batas()}"${boleh('company:update')?'':' disabled'}>${boleh('company:update')?'<button class="btn s o">Simpan batas</button>':''}</form></div>
- ${r?kartuTelusur(r,m):''}
- <details class="card" style="margin-top:16px" id="ccAkun"${ST.ccAkun?' open':''}><summary style="cursor:pointer;font-weight:700">Rincian per akun</summary>${ST.ccAkun?window.__kartuBC(m):''}</details>
- <div class="card" style="margin-top:16px"><h3>Sepanjang tahun <span class="m">hijau sama · merah beda · biru dijelaskan · kuning belum lapor</span></h3><div class="scroll"><table class="bvg"><thead><tr><th>Pajak</th>${BLN.slice(0,ST.per).map(b=>`<th>${b}</th>`).join('')}</tr></thead><tbody>${P.map(z=>`<tr><td>${esc(z.n)}</td>${TH.map((L,i)=>{const q=L.find(w=>w.k===z.k)||{st:'Tidak ada'};const t=`${z.n} ${BLNL[i]}: ${q.st}${q.d?', selisih '+rpS(q.d):''}`;return `<td><button type="button" data-bv="${i+1}|${z.k}" title="${esc(t)}" aria-label="${esc(t)}" style="background:${WR[q.st]}"></button></td>`}).join('')}</tr>`).join('')}</tbody></table></div></div>
- <p class="hint" style="margin-top:12px">Aplikasi ini tidak terhubung ke Coretax. Angka Coretax berasal dari SPT yang dicatat di <a href="#spt-masa">SPT Masa</a> dan daftar yang diunggah.</p>`};
+ ${r?kartuTelusur(pr?{...r,h:pr.h,sebab:pr.sebab,j:pr.j,m}:r,m):''}
+ <div class="card ujiB" style="margin-top:16px"><h3>Yang harus dibereskan <span class="m">${T.length}</span></h3>${T.length?tbl(['Masa','Pajak','Hasil','>Selisih','Keterangan',''],T.map(t=>`<tr><td>${BLNL[t.m-1]}</td><td><b>${esc(t.t)}</b></td><td>${t.st}</td><td class="r">${t.v}</td><td>${esc(t.ket)}</td><td>${t.btn}</td></tr>`),'stack'):'<p class="hint">Tidak ada.</p>'}</div>
+ <details class="card" style="margin-top:16px" id="ccAkun"${ST.ccAkun?' open':''}><summary style="cursor:pointer;font-weight:700">Rincian per akun, masa ${BLNL[m-1]}</summary>${ST.ccAkun?window.__kartuBC(m):''}</details>
+ <p class="hint" style="margin-top:12px">Aplikasi ini tidak terhubung ke Coretax. Angka Coretax berasal dari SPT yang diunggah atau dicatat, setoran, dan daftar yang diunggah.</p>`};
+window.__ujiUnduh=()=>{const L=ujiTahun().filter(z=>z.k!=='net'&&!['tidak','nanti'].includes(z.h)),bag=(h,t)=>{const Z=L.filter(z=>z.h===h);return Z.length?[{g:'hd',s:[t+' ('+Z.length+')']},...Z.map(z=>{const o=recJelas(z.m,z.k),q=typeof o==='string'?o:o?[o.kat,o.teks].filter(Boolean).join('. '):'';return {s:[BLN[z.m-1],z.n,R(z.b),z.c==null?'':R(z.c),z.d==null?'':R(z.d),h==='belum'?z.sebab:h==='jelas'?q:h==='beda'?kalimat(z):z.dasar?(NDS[z.dasar.k]||'DPP')+' beda Rp'+rpS(z.dasar.d):'']}})]:[]};
+ return {nama:'Uji kewajiban pajak',judul:'Uji Kewajiban Perpajakan: Pembukuan dan Coretax',periode:'Masa '+BLNL[mulaiU()-1]+' s.d. '+BLNL[ST.per-1]+' '+Y,berkas:'Uji kewajiban perpajakan '+Y,lebar:1,kosong:!L.length,kolom:[{t:'Masa',p:1},{t:'Pajak'},{t:'Menurut buku',r:1},{t:'Menurut Coretax',r:1},{t:'Selisih',r:1},{t:'Keterangan'}],baris:[...bag('beda','A. Beda'),...bag('belum','B. Belum bisa diuji'),...bag('jelas','C. Sudah dijelaskan'),...bag('cocok','D. Cocok')]}};
 
 /* ---------- tindakan ---------- */
 function bukaKoreksi(s,k){const asal=docs.find(x=>x.id===s.d.id);if(!asal){toast('Transaksinya tidak ditemukan');return}
@@ -6281,6 +6308,9 @@ function bukaKoreksi(s,k){const asal=docs.find(x=>x.id===s.d.id);if(!asal){toast
 V.addEventListener('click',e=>{const b=e.target.closest('[data-cc]');if(!b)return;const {m,r}=PILIH(),a=b.dataset.cc;
  if(a==='koreksi'&&r){const s=KASUS[+b.dataset.i];if(s&&s.d&&s.r)bukaKoreksi(s,r.k)}
  if(a==='spt')window.__bukaSpt(b.dataset.j,m);
+ if(a==='dasar'){ST.eq=b.dataset.id;location.hash='ekualisasi'}
+ if(a==='cek')ST.hkT=1;
+ if(a==='isi'&&r)window.__tlOpen({k:'vchs',t:r.n+' menurut buku · '+BLNL[m-1]+' '+Y,rows:trBuku(r.k,m),kol:'>Pajak'});
  if(a==='cabut'&&r)simpanJelas(m,r,lama=>CC.cabut(lama,{oleh:CoreLS.akun.nama,waktu:waktu()}),'Penjelasan dicabut')});
 function simpanJelas(m,r,f,pesan){const C=B.CK(),k=m+'|'+r.k;let baru;try{CoreLS.harus('tax:update');baru=f(recJelas(m,r.k))}catch(e){toast(e.message);return}
  C.jelas={...(C.jelas||{}),[k]:baru};if(C.note&&C.note[k]!=null){C.note={...C.note};delete C.note[k]}
@@ -6292,7 +6322,7 @@ V.addEventListener('submit',e=>{const f=e.target;if(f.id!=='ccJelas'&&f.id!=='cc
 V.addEventListener('change',e=>{if(e.target.dataset&&e.target.dataset.ckUp&&cur()==='buku-vs-coretax')ST.km=B.mSelC()},true);
 V.addEventListener('toggle',e=>{if(e.target.id!=='ccAkun'||e.target.open===!!ST.ccAkun)return;ST.ccAkun=e.target.open;if(ST.ccAkun)rerender()},true);
 V.addEventListener('click',e=>{if(e.target.closest('[data-bv]'))setTimeout(()=>{const t=document.getElementById('ccTelusur');if(t)t.scrollIntoView({block:'start',behavior:'smooth'})},60)});
-const css=document.createElement('style');css.textContent='#ccTelusur{scroll-margin-top:90px}#ccTelusur h3{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ccPilih{background:var(--bg2,#f1f5f9)}.ccBatas{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:14px}.ccBatas input{width:110px;min-height:38px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--card);color:var(--ink);font:inherit;text-align:right}#ccAkun>.card{box-shadow:none;border:0;padding:0}';document.head.appendChild(css);
+const css=document.createElement('style');css.textContent='#ccTelusur{scroll-margin-top:125px}.ujiB .pill,.ujiB .btn{white-space:nowrap}#ccTelusur h3{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ccPilih{background:var(--bg2,#f1f5f9)}.ccBatas{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:14px}.ccBatas input{width:110px;min-height:38px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--card);color:var(--ink);font:inherit;text-align:right}#ccAkun>.card{box-shadow:none;border:0;padding:0}';document.head.appendChild(css);
 })();
 
 /* ===== Modul pajak: ekualisasi, potensi SP2DK, dan surat tanggapan =====
@@ -6315,6 +6345,8 @@ function transaksi(k,m){const p=POS_BC(k),c=k.slice(-2);
  if(p==='ppnK'||p==='ppnM')return window.__dokPajak(p).filter(x=>mon(x.tgl)===m).map(x=>({x,dpp:x.dpp,v:x.ppn,no:x.nfp||''}));
  const L=window.__dokPajak('pph'+c).filter(x=>mon(x.tgl)===m).map(x=>({x,dpp:x.dpp,v:x.pph,no:x.nbp||''})),id=new Set(L.map(q=>q.x.id));
  return [...L,...(c==='23'||c==='42'?window.__belumPotong(m,NPS[c]).filter(x=>!id.has(x.id)).map(x=>({x,dpp:x.dpp,v:x.pph,no:'',belum:true})):[])]}
+
+window.__trPos=transaksi;
 
 /* ---------- rincian satu sel KK ekualisasi ---------- */
 const barisTr=(q,ket)=>`<tr><td>${esc(ket)}</td><td><b>${esc(q.x.mitra&&q.x.mitra!=='–'?q.x.mitra:'Tanpa nama')}</b><br><small class="hint">${esc(q.x.no||q.x.vch||'')} · ${fds(q.x.tgl)}</small></td><td class="r">${rp(q.dpp)}</td><td class="r">${rp(q.v)}</td></tr>`;
@@ -7294,6 +7326,7 @@ function cek(p){const G=new Map(),put=(pj,a,v,x,ket)=>{const k=pj+'|'+a;let r=G.
  const p25=SS().setup.skema==='final'?0:+SS().setup.pph25||0;if(p25){const b=[];for(let m=p.dari;m<=p.sampai;m++)if(!SETOR.some(s=>s.pajak==='PPh 25'&&s.masa===m))b.push(m);if(b.length)L.push({pj:'PPh 25: setoran '+b.length+' masa belum dicatat',a:'1423-03',v:p25*b.length,D:[]})}
  const U=['PPh 21','PPh 23','PPh 4','PPh 25','PPN'],u=r=>U.findIndex(z=>r.pj.startsWith(z));return L.sort((a,b)=>u(a)-u(b)||(a.a<b.a?-1:1))}
 
+window.__hkCek=(dari,sampai)=>cek({dari,sampai});
 let DC=[],DM=[];
 const jml=(L,k)=>L.reduce((s,r)=>s+r[k],0);
 const KOL={wajib:{tambah:'Bertambah',bayar:'Dibayar',lain:'Pengurang lain',akhir:'Masih harus dibayar'},hak:{tambah:'Bertambah',bayar:'',lain:'Dipakai',akhir:'Sisa hak'}};
@@ -7338,11 +7371,12 @@ const jml=(L,f)=>L.reduce((s,x)=>s+(+f(x)||0),0);
 const mulai=()=>Math.min(SIM.masaPertama(),12);
 
 /* satu kewajiban: {jalur lapor|setor, n, m, due, tgl, st, teks, nilai, kurang, sanksi, dasar} */
-function data(){const P=window.__allPem().filter(r=>r.m>=mulai()),L=[];
+function data(){const P=window.__allPem().filter(r=>r.m>=mulai()),L=[],BR=SIM.bayarRows();
  for(let m=mulai();m<=ST.per;m++){const akhir=D(m,lastDay(m));
   SptMasa.JENIS.forEach(j=>{const R1=P.filter(r=>r.m===m&&r.sptJ===j);if(!R1.some(r=>r.perluLapor))return;const due=R1[0].lapor,s=SPT.find(x=>x.jenis===j&&x.masa===m),tgl=s?s.lapor:'',tl=Math.max(0,dDiff(due,tgl||HR())),st=SptMasa.statusMonitor({tgl,due,akhir,hariIni:HR()});
    L.push({jalur:'lapor',n:j,m,due,tgl,st,telat:tl,no:s?s.bpe||'':'',nilai:null,kurang:0,sanksi:tl?jml(R1,r=>r.denda):0,dasar:tl?'Denda Pasal 7 UU KUP':''})});
-  P.filter(r=>r.m===m&&(r.wajib>0||r.disetor>0)).forEach(r=>{const b=r.hitung,lunas=r.wajib>0?!b.kurang:true,tgl=lunas?r.tglS:'',st=r.wajib>0?SptMasa.statusMonitor({tgl,due:r.setor,akhir,hariIni:HR(),telat:b.bayar>0}):'tepat';
+  /* pajak yang disetor dari pembukuan saja (bayarRows); perkiraan pajak yang belum dicatat tidak ikut ditagih di sini */
+  P.filter(r=>r.m===m).map(r=>{const q=BR.find(z=>z.masa===m&&z.pajak===r.k),v=q?q.v:0,h=SIM.bungaSetor(v,r.setor,SETOR.filter(s=>s.pajak===r.k&&s.masa===m));return {...r,wajib:v,hitung:h,bunga:h.bayar+h.sisa}}).filter(r=>r.wajib>0||r.disetor>0).forEach(r=>{const b=r.hitung,lunas=r.wajib>0?!b.kurang:true,tgl=lunas?r.tglS:'',st=r.wajib>0?SptMasa.statusMonitor({tgl,due:r.setor,akhir,hariIni:HR(),telat:b.bayar>0}):'tepat';
    L.push({jalur:'setor',n:r.k,m,due:r.setor,tgl,st,telat:Math.max(0,dDiff(r.setor,tgl||HR())),no:r.ntpn,nilai:r.wajib,kurang:b.kurang,bayar:r.disetor,sanksi:r.bunga,dasar:r.bunga?`Bunga ${(SIM.KMK*100).toFixed(2).replace('.',',')}% x ${Math.max(b.bln,b.blnBayar)} bulan`:''})})}
  const T=SIM.laporRows().find(r=>r.masa===0);if(T&&(SS().docs.length||T.lapor))L.push({jalur:'tahunan',n:T.jenis,m:0,due:T.due,tgl:T.lapor,st:SptMasa.statusMonitor({tgl:T.lapor,due:T.due,akhir:TAHUN.lalu+'-12-31',hariIni:HR()}),telat:Math.max(0,dDiff(T.due,T.lapor||HR())),no:T.bpe||'',nilai:null,kurang:0,sanksi:T.denda||T.potensi||0,dasar:T.denda||T.potensi?'Denda Pasal 7 UU KUP':''});
  return L}
@@ -7363,8 +7397,8 @@ PG.pemenuhan=()=>{const L=data(),m=pilih(),A=L.filter(r=>r.st==='lewat'),G=L.fil
  `<div class="grid g4" style="margin-bottom:16px">${kpi('warn','c4','Kewajiban lewat batas',A.length,A.length?A.filter(r=>r.jalur!=='setor').length+' belum lapor · '+A.filter(r=>r.jalur==='setor').length+' belum lunas':'tidak ada')}${kpi('clock','c3','Kewajiban belum lewat batas',G.length,G.length?'terdekat '+fd([...G].sort(urut)[0].due):'tidak ada')}${kpi('check','c2','SPT sudah dilapor',lapor.filter(r=>r.tgl).length+' dari '+lapor.length,'yang masanya sudah berakhir')}${kpi('coin','c1','Perkiraan sanksi',rps(den+bng),'denda '+rps(den)+' · bunga '+rps(bng))}</div>
  <div class="card" style="margin-bottom:16px"><h3>Tahun ${Y} ${leg([['Tepat waktu','#16a34a'],['Belum, batasnya belum lewat','#d97706'],['Telat atau lewat batas','#dc2626']])}</h3><p class="hint" style="margin-top:0">Klik satu kotak untuk melihat rinciannya di bawah. Tanda – berarti tidak ada kewajibannya di buku.</p>${L.some(r=>r.m)?tabel(L):'<p class="hint">Belum ada transaksi di buku.</p>'}
  ${T?`<p style="margin:12px 0 0">${esc(T.n)}: ${pill(kata(T),W[T.st])}${T.sanksi?' perkiraan denda Rp'+rp(T.sanksi):''} ${T.st==='lewat'||T.st==='segera'?tombol(T):''}</p>`:''}
- ${A.some(r=>r.jalur!=='setor')?'<p class="note" style="margin:12px 0 0">Merah bisa juga berarti SPT-nya sudah dilapor di Coretax, tetapi belum diunggah ke sini. Pastikan dulu ke klien.</p>':''}</div>
- <div class="card" id="mnMasa" style="margin-bottom:16px;scroll-margin-top:90px"><h3>Rincian masa ${BLNL[m-1]} ${Y}</h3>${B.length?tbl(['Kewajiban','Batas','Status','>Nilai pajak','>Perkiraan sanksi',''],B.map(r=>baris(r)),'stack'):'<p class="hint">Tidak ada kewajiban di masa ini.</p>'}</div>
+ ${A.some(r=>r.jalur!=='setor')?'<p class="note" style="margin:12px 0 0">Merah bisa juga berarti SPT-nya sudah dilapor di Coretax, tetapi belum diunggah ke sini. Pastikan dulu ke klien.</p>':''}${window.__hkCek(mulai(),ST.per).length?'<p class="note" style="margin:12px 0 0">Ada akun di buku yang pajaknya belum dicatat. Pajaknya belum masuk ke tabel ini. Lihat bagian Perlu dicek di <a href="#kewajiban">Hak & kewajiban</a>.</p>':''}</div>
+ <div class="card" id="mnMasa" style="margin-bottom:16px;scroll-margin-top:125px"><h3>Rincian masa ${BLNL[m-1]} ${Y}</h3>${B.length?tbl(['Kewajiban','Batas','Status','>Nilai pajak','>Perkiraan sanksi',''],B.map(r=>baris(r)),'stack'):'<p class="hint">Tidak ada kewajiban di masa ini.</p>'}</div>
  <div class="card"><h3>Yang harus dibereskan <span class="m">${A.length+G.length}</span></h3>${A.length+G.length?tbl(['Masa','Kewajiban','Batas','Status','>Nilai pajak','>Perkiraan sanksi',''],[...A,...G].sort(urut).map(r=>baris(r,1)),'stack'):'<p class="hint">Semua sudah beres.</p>'}
  <p class="hint">Denda telat lapor: SPT Masa PPN Rp500.000, SPT Masa PPh Rp100.000, SPT Tahunan Badan Rp1.000.000. Bunga telat setor memakai tarif contoh ${(SIM.KMK*100).toFixed(2).replace('.',',')}% per bulan, paling lama 24 bulan; tarif resminya berubah tiap bulan. Batas yang jatuh hari Sabtu atau Minggu digeser ke Senin; hari libur nasional belum dihitung. Ini perkiraan. Yang ditagih adalah angka di STP.</p></div>`};
 
@@ -7578,7 +7612,7 @@ function lajur(){const L=window.__lajur(),DK=v=>[ada(v)&&v>0?R(v):'',ada(v)&&v<0
 
 /* halaman: [laporan yang diunduh, nama berkas, tombol Excel bawaan sudah ada] */
 const HAL={lk:[()=>[lr(),nrc(),kas(metode())],'Laporan keuangan'],'arus-kas':[()=>[kas(metode())],'Arus kas'],'lr-fiskal':[()=>{const r=window.__lrFiskal();return [{...r,periode:sampai()+(r.status?'. '+r.status:''),ttd:ttd()}]},'Laba rugi fiskal'],'neraca-coretax':[()=>{const r=window.__neracaCoretax();return [{...r,periode:per()+'. '+r.status,ttd:ttd()}]},'Neraca Coretax'],'neraca-lajur':[()=>[lajur()],'Neraca lajur',1],'jurnal-umum':[()=>[jurnal()],'Jurnal umum',1],
- 'buku-besar':[()=>[tabv('bb',['Neraca saldo','Buku besar'])==='Buku besar'?besar(!!ST.unSemua):nsaldo()]],umur:[()=>[window.__umUnduh()]],kewajiban:[()=>[{...window.__hakWajib(),ttd:ttd()}]],pemenuhan:[()=>[{...window.__monitorUnduh(),ttd:ttd()}]]};
+ 'buku-besar':[()=>[tabv('bb',['Neraca saldo','Buku besar'])==='Buku besar'?besar(!!ST.unSemua):nsaldo()]],umur:[()=>[window.__umUnduh()]],kewajiban:[()=>[{...window.__hakWajib(),ttd:ttd()}]],pemenuhan:[()=>[{...window.__monitorUnduh(),ttd:ttd()}]],'buku-vs-coretax':[()=>[{...window.__ujiUnduh(),ttd:ttd()}]]};
 const tombol=k=>(k==='buku-besar'&&tabv('bb',['Neraca saldo','Buku besar'])==='Buku besar'?`<label class="unSemua"><input type="checkbox" id="unSemua"${ST.unSemua?' checked':''}> Semua akun</label>`:'')+(HAL[k][2]?'':`<button type="button" class="btn o" data-un="xlsx" data-hal="${k}">Unduh Excel</button>`)+`<button type="button" class="btn o" data-un="pdf" data-hal="${k}">Unduh PDF</button>`;
 Object.keys(HAL).forEach(k=>{const lama=PG[k];PG[k]=()=>lama().replace(/^(<div class="ph"><div>[\s\S]*?<\/div>)(<div class="acts">)?/,(_,a,b)=>a+'<div class="acts">'+tombol(k)+(b?'':'</div>'))});
 

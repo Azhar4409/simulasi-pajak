@@ -132,6 +132,8 @@
     const berlaku = typeof jelas === 'object' && Number.isFinite(jelas.selisih) && Math.abs(jelas.selisih - d) <= batas;
     return { st: berlaku ? 'Dijelaskan' : 'Beda', teks, basi: !berlaku };
   }
+  /* hasil uji untuk layar. perlu = SPT-nya wajib ada walaupun pajak di buku nol; tanpa angka Coretax tidak pernah disebut cocok */
+  const hasilUji = ({ b, c, st, perlu, berakhir }) => c == null ? (!berakhir ? (b || perlu ? 'nanti' : 'tidak') : b || perlu ? 'belum' : 'tidak') : st === 'Beda' ? 'beda' : st === 'Dijelaskan' ? 'jelas' : b || c || perlu ? 'cocok' : 'tidak';
   function jelaskan(lama, d) {
     const teks = String(d.teks || '').trim();
     if (!KATEGORI.includes(d.kat)) gagal('Pilih alasan selisihnya.');
@@ -166,5 +168,5 @@
     return out;
   }
 
-  root.CocokCoretax = Object.freeze({ AMBANG, SUMBER, KATEGORI, ambang, periksaAmbang, pasangkan, tebak, sebab, saran, status, jelaskan, cabut, koreksi, kode, digit });
+  root.CocokCoretax = Object.freeze({ AMBANG, SUMBER, KATEGORI, ambang, periksaAmbang, pasangkan, tebak, sebab, saran, status, hasilUji, jelaskan, cabut, koreksi, kode, digit });
 })(typeof window !== 'undefined' ? window : globalThis);

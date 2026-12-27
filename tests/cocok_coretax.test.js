@@ -174,3 +174,9 @@ test('core: batas selisih divalidasi, butuh izin pengaturan, dan perubahannya di
   await c.simpan(atur(5000));
   assert.deepEqual((await c.api.taxHistory('c1'))[0].changes, [{ key: 'ambangPajak', from: '', to: 5000 }]);
 });
+
+test('uji kewajiban: tanpa angka Coretax tidak pernah disebut cocok', () => {
+  const h = d => global.CocokCoretax.hasilUji({ b: 0, c: null, st: 'Tidak ada', perlu: false, berakhir: true, ...d });
+  assert.deepEqual([h({ b: 5, st: 'Belum lapor' }), h({ perlu: true }), h({}), h({ b: 5, berakhir: false }), h({ b: 5, c: 5, st: 'Sama' }), h({ b: 5, c: 9000, st: 'Beda' }), h({ b: 5, c: 9000, st: 'Dijelaskan' }), h({ c: 0, st: 'Sama', perlu: true }), h({ c: 0, st: 'Sama' })],
+    ['belum', 'belum', 'tidak', 'nanti', 'cocok', 'beda', 'jelas', 'cocok', 'tidak']);
+});

@@ -24,6 +24,7 @@ function cek(p){const G=new Map(),put=(pj,a,v,x,ket)=>{const k=pj+'|'+a;let r=G.
  const p25=SS().setup.skema==='final'?0:+SS().setup.pph25||0;if(p25){const b=[];for(let m=p.dari;m<=p.sampai;m++)if(!SETOR.some(s=>s.pajak==='PPh 25'&&s.masa===m))b.push(m);if(b.length)L.push({pj:'PPh 25: setoran '+b.length+' masa belum dicatat',a:'1423-03',v:p25*b.length,D:[]})}
  const U=['PPh 21','PPh 23','PPh 4','PPh 25','PPN'],u=r=>U.findIndex(z=>r.pj.startsWith(z));return L.sort((a,b)=>u(a)-u(b)||(a.a<b.a?-1:1))}
 
+window.__hkCek=(dari,sampai)=>cek({dari,sampai});
 let DC=[],DM=[];
 const jml=(L,k)=>L.reduce((s,r)=>s+r[k],0);
 const KOL={wajib:{tambah:'Bertambah',bayar:'Dibayar',lain:'Pengurang lain',akhir:'Masih harus dibayar'},hak:{tambah:'Bertambah',bayar:'',lain:'Dipakai',akhir:'Sisa hak'}};

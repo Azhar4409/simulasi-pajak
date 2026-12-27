@@ -363,6 +363,15 @@ const bungaSetor=(wajib,due,ss,hari=HARI)=>{let sisa=wajib,bayar=0,blnBayar=0;[.
   tukar('denda yang belum lapor', "denda:s&&late>0?denda:0,bpe:s?s.bpe:''})})}", "denda:s&&late>0?denda:0,potensi:st==='Belum lapor'?denda:0,bpe:s?s.bpe:''})})}");
   tukar('SPT Tahunan belum lapor', "lapor:'',st:'Belum lapor',cls:'p-bad',denda:0,bpe:''});", "lapor:'',st:bd<HARI?'Belum lapor':'Jatuh tempo '+fd(bd),cls:bd<HARI?'p-bad':'p-warn',denda:0,potensi:bd<HARI?1000000:0,bpe:''});");
   tukar('denda di layar', "<td class=\"r\">${r.denda?rp(r.denda):''}</td><td>${r.bpe||''}</td>", "<td class=\"r\">${r.denda?rp(r.denda):r.potensi?rp(r.potensi)+' <small class=\"hint\">perkiraan</small>':''}</td><td>${r.bpe||''}</td>");
+  /* angka SPT yang kosong berarti belum diketahui, bukan nol; daftar bukti potong yang belum diunggah juga */
+  tukar('uji: angka SPT kosong', " return [\n  {k:'ppnK',g:'Kewajiban',n:'PPN keluaran'", " const isi=(s,k)=>!s||s.nilai[k]==null||s.nilai[k]===''?null:+s.nilai[k]||0,uAda=sU&&Object.keys(sU.nilai).some(k=>/^pph/.test(k)&&sU.nilai[k]!=null&&sU.nilai[k]!==''),fin=SIM.S.setup.skema==='final',setF=sum(SETOR.filter(s=>s.pajak==='PPh final 0,5%'&&s.masa===m),s=>s.nilai);\n return [\n  {k:'ppnK',g:'Kewajiban',n:'PPN keluaran'");
+  tukar('uji: PPN keluaran', "c:sP?+sP.nilai.ppnK||0:null", "c:isi(sP,'ppnK')");
+  tukar('uji: PPN masukan', "c:sP?+sP.nilai.ppnM||0:null", "c:isi(sP,'ppnM')");
+  tukar('uji: PPh 21', "c:s21?+s21.nilai.pph||0:null", "c:isi(s21,'pph')");
+  tukar('uji: Unifikasi', "const u=sU?window.__uniSpt(sU):null;return {k:'unif'+c", "const u=uAda?window.__uniSpt(sU):null;return {k:'unif'+c");
+  tukar('uji: PPN bersih', "c:sP?(+sP.nilai.ppnK||0)-(+sP.nilai.ppnM||0):null", "c:isi(sP,'ppnK')==null||isi(sP,'ppnM')==null?null:isi(sP,'ppnK')-isi(sP,'ppnM')");
+  tukar('uji: bukti potong diterima', "c:bpB||bpC?bpC:null", "c:(bpB||bpC)&&C.bp.length?bpC:null");
+  tukar('uji: PPh final', "  {k:'ppnM',g:'Hak',n:'PPN masukan dikreditkan'", "  ...(fin?[{k:'final',g:'Kewajiban',n:'PPh final 0,5%',b:SIM.finalBln()[m]||0,c:setF||null,src:'Setoran (NTPN)'}]:[]),\n  {k:'ppnM',g:'Hak',n:'PPN masukan dikreditkan'");
   tukar('due15 di lapisan layar', ',due20}', ',due20,due15}');
   tukar('ekspor SIM', 'const SIM={Y,POS,HARI,', 'const SIM={bungaSetor,bulanTelat,due15,Y,POS,HARI,');
 }
