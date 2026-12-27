@@ -146,6 +146,29 @@ function pph21(d) {
   return H;
 }
 
+/* Induk PPh 21/26 lengkap dengan bagian ditanggung pemerintah. d.b dan d.c: enam baris, d.dtp: [21, 26] */
+function induk21(d) {
+  const [H] = pph21({ ...d, pot: 0 }), t = H.t.filter(i => !/PPh Pasal|Kelebihan|Pembayaran|^\d\.$|^411121-100$|^0$/.test(i[2])), P = peta(166, 828, 272);
+  const baris = p => [`PPh Pasal ${p} yang Dipotong`, `Kelebihan Penyetoran PPh Pasal ${p} dari Masa Pajak Sebelumnya`, `Pembayaran PPh Pasal ${p} dengan SP2D (Hanya untuk Instansi Pemerintah)`, `PPh Pasal ${p} yang Kurang (Lebih) Disetor (1-2-3) (Apabila ada lebih setor akan dikompensasikan)`, `PPh Pasal ${p} yang Kurang (Lebih) Disetor pada SPT yang Dibetulkan`, `PPh Pasal ${p} yang Kurang (Lebih) Disetor Karena Pembetulan (4-5) (Apabila ada Lebih Setor akan dikompensasikan)`];
+  const R = (y, L, v, k) => L.flatMap((s, i) => [[180, y + i * 16, `${i + 1}.`], [203, y + i * 16, s], [607, y + i * 16, k, 5, 'tengah'], [790, y + i * 16, rp(v[i]), 6, 'kanan']]);
+  const D = (y, p, v, k) => [[170, y, `II. PAJAK PENGHASILAN PASAL ${p} DITANGGUNG PEMERINTAH`], [180, y + 15, 'NO'], [350, y + 15, 'URAIAN'], [607, y + 15, 'KAP-KJS', 5, 'tengah'], [759, y + 15, 'JUMLAH (Rp)', 5, 'tengah'], ...(v ? [[180, y + 38, '1.'], [203, y + 38, `PPh Pasal ${p} Ditanggung Pemerintah`], [607, y + 38, k, 5, 'tengah'], [790, y + 38, rp(v), 6, 'kanan']] : [])];
+  const [a, b] = d.dtp || [0, 0];
+  return { w: 595, h: 842, t: [...t, ...P([...R(536, baris(21), d.b, '411121-100'), ...D(640, 21, a, '411121-100'), ...R(778, baris(26), d.c || [0, 0, 0, 0, 0, 0], '411127-100'), ...D(882, 26, b, '411127-100'), [437, 960, 'D. PERNYATAAN DAN TANDA TANGAN PEMOTONG', 6, 'tengah']])] };
+}
+/* L-IA, L-IB, L-II, L-III. kaki: [[teks, bruto, pph]] */
+const JD21 = { 'L-IA': [[229, 243, 375, 548, 681, 814, 947, 1106, 1186, 1358, 1465, 1518, 1624, 1686, 1749], ['NPWP/NIK', 'NAMA', 'NOMOR', 'TANGGAL', 'KODE OBJEK PAJAK', 'PENGHASILAN BRUTO (Rp)', 'TARIF PAJAK (%)', 'PPh TERUTANG (Rp)', 'FASILITAS PERPAJAKAN', 'KODE NEGARA', 'NITKU', 'KAP-KJS', 'STATUS']],
+  'L-IB': [[236, 249, 379, 549, 699, 841, 982, 1139, 1309, 1414, 1518, 1623, 1675, 1728], ['NPWP/NIK', 'NAMA', 'NOMOR', 'TANGGAL', 'KODE OBJEK PAJAK', 'PENGHASILAN BRUTO (Rp)', 'PPh TERUTANG (Rp)', 'FASILITAS PAJAK', 'KODE NEGARA', 'NITKU', 'KAP-KJS', 'STATUS']],
+  'L-II': [[192, 227, 384, 523, 698, 891, 996, 1100, 1292, 1450, 1519, 1624, 1729], ['NPWP/NIK', 'NAMA', 'NOMOR', 'TANGGAL (dd - mm - yyyy)', 'KODE OBJEK PAJAK', 'PENGHASILAN BRUTO', 'PPh TERUTANG', 'MASA PEROLEHAN PENGHASILAN', 'KODE NEGARA', 'NITKU', 'STATUS']],
+  'L-III': [[232, 246, 388, 572, 657, 756, 841, 941, 1054, 1168, 1281, 1465, 1550, 1635, 1721], ['NPWP/NIK', 'NAMA', 'JENIS PPh', 'NOMOR', 'TANGGAL', 'KODE OBJEK PAJAK', 'OBJEK PAJAK', 'PENGHASILAN BRUTO (Rp)', 'PPh TERUTANG (Rp)', 'FASILITAS PAJAK', 'NITKU', 'KAP-KJS', 'STATUS']] };
+function daftar21(nama, d, rows, kaki, mulai = 1) {
+  const [x, J] = JD21[nama], n = J.indexOf('NOMOR'), t = [[900, 351, 'DAFTAR PEMOTONGAN PAJAK PENGHASILAN PASAL 21', 6, 'tengah'], [1620, 385, nama, 10, 'tengah'], [349, 400, 'H.1', 3], [364, 400, 'NPWP/NIK :', 4], [430, 400, d.npwp, 4], [349, 421, 'H.2', 3], [364, 421, 'MASA PAJAK (mm-yyyy)', 4], [470, 421, `${d.bln} / ${d.tahun}`, 4], [x[0] + 1, 477, 'No.', 3], [(x[n + 1] + x[n + 3]) / 2, 450, 'BUKTI PEMOTONGAN', 3, 'tengah'],
+    ...J.map((s, i) => [(x[i + 1] + x[i + 2]) / 2, i === n || i === n + 1 ? 487 : 477, s, 3, 'tengah']), ...x.slice(0, -1).map((_, i) => [(x[i] + x[i + 1]) / 2, 520, `A.${i + 1}`, 2.5, 'tengah'])];
+  rows.forEach((r, i) => { const y = 540 + i * 21; t.push([(x[0] + x[1]) / 2, y, String(mulai + i), 3, 'tengah'], ...r.map((v, c) => (typeof v === 'number' ? [x[c + 2] - 3, y, J[c].startsWith('TARIF') ? String(v).replace('.', ',') : rp(v), 3.5, 'kanan'] : [x[c + 1] + 2, y, v, 3]))); });
+  const b = J.findIndex(s => /BRUTO/.test(s)), q = J.findIndex(s => /TERUTANG/.test(s));
+  kaki.forEach(([s, v, w], i) => { const y = 953 + i * 21; t.push([x[0] + 2, y, String(21 + i), 3], [x[1] + 2, y, s, 4], [x[b + 1] + 2, y, `T${i * 2 + 1}`, 3], [x[b + 2] - 3, y, rp(v), 3.5, 'kanan'], [x[q + 1] + 2, y, `T${i * 2 + 2}`, 3], [x[q + 2] - 3, y, rp(w), 3.5, 'kanan']); });
+  return { w: 842, h: 595, t: peta(180, 1760, 330, 842)(t) };
+}
+
 /* d: {npwp, tahun, neto, rugi, pph} */
 function badan(d) {
   const t = [[461, 349, 'SPT TAHUNAN', 9], [461, 361, 'PAJAK PENGHASILAN (PPh)', 7], [461, 373, 'WAJIB PAJAK BADAN', 7], [785, 357, 'INDUK', 8, 'tengah'], [785, 371, 'HALAMAN 1', 5, 'tengah'], [162, 401, 'TAHUN PAJAK/BAGIAN TAHUN PAJAK', 5], [382, 401, 'PERIODE PEMBUKUAN', 5], [589, 401, 'STATUS', 5], [189, 433, 'BAGIAN TAHUN PAJAK', 5], [347, 433, 'BULAN MULAI', 5], [585, 433, 'NORMAL', 5], [585, 450, 'PEMBETULAN', 5],
@@ -163,4 +186,4 @@ function bpe(d) {
     ...[['NPWP', d.npwp], ['Nama Wajib Pajak', 'PT CONTOH KARANGAN'], ['Jenis SPT', d.jenis], ['Tahun Pajak', String(d.tahun)], ['Masa Pajak', d.masa], ['Status SPT', d.status], ['Saluran', 'Portal Wajib Pajak'], ['Tanggal Terima SPT', d.terima]].flatMap(([a, v], i) => [[209, 498 + i * 36, a, 9], [408, 498 + i * 36, ':', 9], [420, 498 + i * 36, v, 9]])];
   return { w: 595, h: 842, t: peta(148, 862, 204)(t) };
 }
-module.exports = { indukUni, daftarUni, ppn2, lampiran, pdf, ppn, unifikasi, pph21, badan, bpe };
+module.exports = { induk21, daftar21, indukUni, daftarUni, ppn2, lampiran, pdf, ppn, unifikasi, pph21, badan, bpe };

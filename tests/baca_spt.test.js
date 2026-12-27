@@ -185,3 +185,27 @@ test('SPT Unifikasi: LAMPIRAN-I dokumen yang dipersamakan', async () => {
   const [h] = (await baca(C.indukUni({ ...D, masa: '10', status: 'Normal', k: { '42:411128-100': [0, 200000] } }), C.daftarUni('LAMPIRAN-I', { ...D, masa: '10' }, [{ judul: 'TABEL I. ATC', awalan: 'A', rows: [['0021911488424000', 'BUDI', '1234567890', '0012345678901000', 'BANK X', '014', '28-404-01', 'DOC01', '31-10-2026', 1000000, 20, 200000, 'Tanpa Fasilitas', '0012345678901000000000', 'NORMAL', '411128-404']], akhir: [['JUMLAH PPh YANG HARUS DIBAYAR', 'T.1', 200000]] }]))).hasil;
   assert.deepEqual([h.lamp.L1[0].nama, h.lamp.L1[0].akun, h.lamp.L1[0].namaB, h.lamp.L1[0].no, h.lamp.L1[0].pph], ['BUDI', '1234567890', 'BANK X', 'DOC01', 200000]);
 });
+
+const P21 = (n, bruto, tarif, pph, fas = 'Tanpa Fasilitas', status = 'NORMAL') => ['320101234567890' + n, `PEGAWAI ${n}`, `2600AAA${n}`, '31-10-2026', '21-100-01', bruto, tarif, pph, fas, 'IDN', '0021911488424000000000', '411121-100', status];
+const M21 = { ...D, masa: 'Oktober', bln: '10', status: 'Normal' }, KK = (a, b, c, d) => [['JUMLAH PENGHASILAN BRUTO DAN PPh PASAL 21 DITANGGUNG PEMERINTAH', a, b], ['JUMLAH PENGHASILAN BRUTO DAN PPh PASAL 21 DILAKUKAN PEMOTONGAN', c, d], ['TOTAL TOTAL PENGHASILAN BRUTO, PPh DIPOTONG DAN PPh DITANGGUNG PEMERINTAH', a + c, b + d]];
+const L3 = [['0021911488424000', 'ANDI', 'Pasal 21', '2600CCC1', '20-10-2026', '21-100-07', 'Jasa', 10000000, 250000, 'Tanpa Fasilitas', '0021911488424000000000', '411121-100', 'NORMAL'], ['0000000000000000', 'JOHN DOE', 'Pasal 26', '2600CCC2', '20-10-2026', '27-100-99', 'Imbalan', 5000000, 1000000, 'Tanpa Fasilitas', '0021911488424000000000', '411127-100', 'NORMAL']];
+const K3 = [['JUMLAH PENGHASILAN BRUTO DAN PPh PASAL 21 DITANGGUNG PEMERINTAH', 0, 0], ['JUMLAH PENGHASILAN BRUTO DAN PPh PASAL 21 DILAKUKAN PEMOTONGAN', 10000000, 250000], ['JUMLAH PENGHASILAN BRUTO DAN PPh PASAL 26 DITANGGUNG PEMERINTAH', 0, 0], ['JUMLAH PENGHASILAN BRUTO DAN PPh PASAL 26 DILAKUKAN PEMOTONGAN', 5000000, 1000000], ['TOTAL PENGHASILAN BRUTO, PPh PASAL 21 DAN PASAL 26 DIPOTONG DAN PPh PASAL 21 DAN PASAL 26 DITANGGUNG PEMERINTAH', 15000000, 1250000]];
+test('SPT PPh 21/26: Induk, L-IA dua halaman, L-IB dengan lebih potong, L-II, dan L-III dibaca dan cocok', async () => {
+  const U = global.FormSpt.p21, B2 = r => [...r.slice(0, 6), r[7], ...r.slice(8)], C2 = r => [...r.slice(0, 6), r[7], '01-10/2026', 'IDN', r[10], 'NORMAL'];
+  const [h] = (await baca(C.induk21({ ...M21, b: [1100000, 100000, 0, 1000000, 0, 0], c: [1000000, 0, 0, 1000000, 0, 0], dtp: [50000, 0] }),
+    C.daftar21('L-IA', M21, [P21(1, 20000000, 4.5, 900000), P21(2, 5000000, 1, 50000, 'DTP')], []), C.daftar21('L-IA', M21, [P21(3, 5400000, 0.25, 13500), P21(4, 1, 1, 777, '', 'BATAL')], KK(5000000, 50000, 25400000, 913500), 3),
+    C.daftar21('L-IB', M21, [B2(P21(5, 6000000, 0, -63500))], KK(0, 0, 6000000, -63500)), C.daftar21('L-II', M21, [C2(P21(5, 60000000, 0, 300000))], [['TOTAL', 60000000, 300000]]), C.daftar21('L-III', M21, L3, K3))).hasil;
+  assert.deepEqual(h.catatan.filter(t => /Baris Induk|ada di PDF|tidak sama/.test(t)), []);
+  assert.deepEqual(h.nilai, { pph: 2100000, bruto: 51400000 });
+  assert.deepEqual(['B1', 'B2', 'B4', 'B5', 'BD', 'C1', 'C4', 'CD'].map(k => h.rinci[k][0]), [1100000, 100000, 1000000, 0, 50000, 1000000, 1000000, 0]);
+  assert.deepEqual(h.lamp.L1A.map(r => [r.npwp, r.nama, r.no, r.tgl, r.kop, r.bruto, r.tarif, r.pph, r.fas, r.neg, r.kjs]), [['3201012345678901', 'PEGAWAI 1', '2600AAA1', '2026-10-31', '21-100-01', 20000000, 4.5, 900000, 'Tanpa Fasilitas', 'IDN', '411121-100'], ['3201012345678902', 'PEGAWAI 2', '2600AAA2', '2026-10-31', '21-100-01', 5000000, 1, 50000, 'DTP', 'IDN', '411121-100'], ['3201012345678903', 'PEGAWAI 3', '2600AAA3', '2026-10-31', '21-100-01', 5400000, 0.25, 13500, 'Tanpa Fasilitas', 'IDN', '411121-100']]);
+  assert.equal(h.lamp.L1B[0].pph, -63500);
+  assert.deepEqual([h.lamp.L2[0].masa, h.lamp.L2[0].bruto], ['01-10/2026', 60000000]);
+  assert.deepEqual(h.lamp.L3.map(r => [r.jenis, r.nama, r.objek, r.pph]), [['PPh 21', 'ANDI', 'Jasa', 250000], ['PPh 26', 'JOHN DOE', 'Imbalan', 1000000]]);
+  assert.deepEqual([U.cocokkan(h.rinci, h.lamp).map(x => x.st), U.rumus(h.rinci), U.bruto(h.lamp)], [['cocok', 'cocok', 'cocok', 'nihil'], [], 51400000]);
+});
+test('SPT PPh 21/26: daftar yang jumlahnya tidak sama dengan TOTAL tidak dipakai', async () => {
+  const [h] = (await baca(C.induk21({ ...M21, b: [900000, 0, 0, 900000, 0, 0] }), C.daftar21('L-IA', M21, [P21(1, 20000000, 4.5, 900000)], KK(0, 0, 21000000, 900000)))).hasil;
+  assert.deepEqual(h.lamp, {});
+  assert.match(h.catatan.join(' '), /L-IA ada di PDF, tetapi jumlah barisnya tidak sama/);
+});

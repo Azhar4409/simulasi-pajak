@@ -179,7 +179,8 @@
       }
       const S = no ? B.filter(b => b.y > y0 - 26 && b.y < judulBawah && !/NAMA PKP|NPWP\s*:|MASA(?: PAJAK)?\s*:|NORMAL\s*\/\s*PEMBETULAN|FORMULIR|TABEL|^DAFTAR/i.test(b.t)).flatMap(b => b.i).map(i => [i.x, i.x + i.w]).sort((a, b) => a[0] - b[0]) : [], G = [];
       S.forEach(s => { const g = G[G.length - 1]; if (g && s[0] <= g[1] + 0.5) g[1] = Math.max(g[1], s[1]); else G.push([...s]); });
-      batas = G.length === kol.length + 1 ? G : kode && kode.length === kol.length + 1 ? kode.map(i => [i.x, i.x + i.w]) : null;
+      /* baris kode lebih pasti daripada judul: judul bertingkat menutupi dua kolom sekaligus */
+      batas = kode && kode.length === kol.length + 1 ? kode.map(i => [i.x, i.x + i.w]) : G.length === kol.length + 1 ? G : null;
     }
     if (!batas) return { batas: null, rows: [], gagal: true };
     /* lebar kolom tidak tertulis di PDF: teks rata kiri mulai sesudah judul kolom sebelumnya, angka rata kanan berakhir sebelum judul kolom berikutnya */
@@ -316,6 +317,43 @@
     return h;
   }
 
+  /* L-IA, L-IB, L-II, dan L-III. Baris nomor 21 ke atas di kaki tabel adalah jumlah, bukan orang */
+  function bacaDaftar21(h, L, lembar) {
+    const F = root.FormSpt && root.FormSpt.p21, K = { 'L-IA': 'L1A', 'L-IB': 'L1B', 'L-II': 'L2', 'L-III': 'L3' };
+    if (!F) return;
+    const T = {}; let f = '', batas = null;
+    [...new Set(L.map(b => b.p))].slice(1).forEach(p => {
+      const k = K[lembar[p]] || f; if (k !== f) batas = null; f = k; if (!f) return;
+      const B = L.filter(b => b.p === p), kaki = B.findIndex(b => /^(?:\d+ )?(?:JUMLAH PENGHASILAN|TOTAL)\b/i.test(b.t)), t = T[f] = T[f] || { rows: [], total: [], gagal: false };
+      const H = bacaKolom(kaki < 0 ? B : B.slice(0, kaki), F.LAMPIRAN[f].kolom, batas, kaki < 0 ? 0 : B[kaki].y);
+      (kaki < 0 ? [] : B.slice(kaki)).filter(b => /^(?:\d+ )?TOTAL\b/i.test(b.t)).forEach(b => { const a = angkaBaris(b).filter(q => q.i !== b.i[0]); if (a.length >= 2) t.total.push([a[a.length - 2].v, a[a.length - 1].v]); });
+      batas = H.batas; if (!batas) { t.gagal = true; return; }
+      t.gagal = t.gagal || H.gagal;
+      H.rows.filter(r => (r.no || r.nama || r.npwp || r.bruto || r.pph) && !/batal/i.test(r.status || '')).forEach(r => { if (F.lengkapi(f, r).length) t.gagal = true; t.rows.push(r); });
+    });
+    h.lamp = {};
+    const induk = h.rinci && F.cocokkan(h.rinci, Object.fromEntries(Object.entries(T).map(([k, t]) => [k, t.rows]))).every(x => ['cocok', 'nihil'].includes(x.st));
+    Object.entries(T).forEach(([k, t]) => {
+      if (!t.gagal && !t.rows.length && t.total.every(a => !a[0] && !a[1])) return;
+      const S = q => t.rows.reduce((s, r) => s + (r[q] || 0), 0), sama = a => Math.abs(S('bruto') - a[0]) <= 2 && Math.abs(S('pph') - a[1]) <= 2, n = t.total.length;
+      /* jumlah bisa tertulis di tiap halaman, atau sekali di halaman terakhir */
+      if (!t.gagal && (n ? sama(t.total[n - 1]) || sama([0, 1].map(c => t.total.reduce((s, a) => s + a[c], 0))) : k !== 'L2' && induk)) h.lamp[k] = t.rows;
+      else h.catatan.push(`${F.LAMPIRAN[k].label} ada di PDF, tetapi ${t.gagal ? 'susunan kolomnya tidak terbaca' : 'jumlah barisnya tidak sama dengan baris TOTAL'}. Isi lampiran ini lewat Excel.`);
+    });
+  }
+  function bacaRinci21(h, satu, nilai, v) {
+    const F = root.FormSpt && root.FormSpt.p21;
+    if (!F) return;
+    const r = {};
+    [['B', '21', /^C\. ?PAJAK/i], ['C', '26', /^D\. ?PERNYATAAN/i]].forEach(([q, p, akhir]) => {
+      const cari = pola => { const b = satu.find(x => pola.test(x.t)); return b ? nilai(b) : null; };
+      [v[p + 'a'], v[p + 'b'], v[p + 'c'], v[p + 'd'], cari(new RegExp(`PPh Pasal ${p} yang Kurang \\(Lebih\\) Disetor pada SPT`, 'i')), cari(new RegExp(`PPh Pasal ${p} yang Kurang \\(Lebih\\) Disetor Karena`, 'i'))].forEach((x, i) => { r[q + (i + 1)] = [x == null ? null : x]; });
+      /* bagian II tidak punya baris bila tidak ada PPh ditanggung pemerintah */
+      const a = satu.findIndex(b => new RegExp(`^II\\..*PASAL ${p} DITANGGUNG`, 'i').test(b.t)), n = a < 0 ? [] : satu.slice(a + 1), e = n.findIndex(b => akhir.test(b.t));
+      r[`${q}D`] = [n.slice(0, e < 0 ? 0 : e).filter(b => /[a-z]{3}/i.test(b.t) && !/URAIAN/i.test(b.t)).reduce((s, b) => s + (nilai(b) || 0), 0)];
+    });
+    if (['B1', 'B4', 'C1', 'C4'].every(k => r[k][0] != null)) h.rinci = r; else h.catatan.push('Baris Induk tidak terbaca semuanya, jadi hanya angka utamanya yang diambil.');
+  }
   function baca21(L) {
     const h = kepala(L, 'SPT Masa PPh 21/26'), satu = L.filter(b => b.p === L[0].p), v = {};
     const nilai = b => { const a = angkaBaris(b), l = b.i.reduce((m, i) => (/[a-z]{3}/i.test(i.s) ? Math.max(m, i.x + i.w) : m), 0), z = a.filter(q => q.x >= l - 1); return z.length ? z[z.length - 1].v : null; };
@@ -344,6 +382,8 @@
     if (ada && h.nilai.pph != null && Math.abs(pot - dtp - h.nilai.pph) <= 2) h.nilai.bruto = bruto;
     else if (h.nilai.pph === 0 && !ada) h.catatan.push('Penghasilan bruto tidak ada di induk SPT. Isi sendiri bila ada gaji yang dilaporkan.');
     else h.catatan.push(ada ? 'Jumlah PPh di lampiran tidak sama dengan induk, jadi penghasilan bruto tidak diisi otomatis.' : 'Induk SPT PPh 21 tidak memuat penghasilan bruto. Unggah PDF yang ada lampiran L-IA, L-IB, atau L-III, atau isi sendiri.');
+    bacaRinci21(h, satu, nilai, v);
+    bacaDaftar21(h, L, lembar);
     return h;
   }
 

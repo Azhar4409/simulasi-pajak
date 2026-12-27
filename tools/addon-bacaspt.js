@@ -38,7 +38,7 @@ function periksa(p){const stop=[],cek=[],S=SS(),npwp=S.setup.npwp,thn=p.jenis===
   else if(ada)cek.push('SPT Tahunan ini sudah tercatat dengan BPE '+(ada.bpe||'–')+'. Kalau disimpan, catatan lamanya diganti.')}
  return {stop,cek,sudah:false}}
 
-const rinciSah=p=>p.rinci&&window.__rinciCocok(p.jenis,p.rinci,p.nilai)?p.rinci:null,lampN=p=>Object.entries(p.lamp||{}).map(([f,L])=>{const l=(FormSpt.uni.LAMPIRAN[f]||{}).label||f;return l+' '+L.length+' baris'});
+const rinciSah=p=>p.rinci&&window.__rinciCocok(p.jenis,p.rinci,p.nilai)?p.rinci:null,lampN=p=>Object.entries(p.lamp||{}).map(([f,L])=>{const l=(FormSpt.uni.LAMPIRAN[f]||FormSpt.p21.LAMPIRAN[f]||{}).label||f;return l+' '+L.length+' baris'});
 const susul=(p,q)=>{if(!q.sudah)return false;const s=SPT.find(x=>x.jenis===nmJ(p)&&x.masa===p.masa);return !!s&&(lampN(p).length>0||!window.__rinciSpt(s)&&!!p.rinci&&window.__rinciCocok(p.jenis,p.rinci,s.nilai))};
 function kartu(p,i){const q=periksa(p),ls=lampN(p),sl=susul(p,q),J=nmJ(p),thn=p.jenis===BADAN,b=thn||!p.masa?{}:fromBuku(J,p.masa),n=q.stop.length;
  const isi=SPTJ[J].map(([k,l])=>{const v=p.nilai[k],bk=thn||!p.masa?null:Math.round(+b[k]||0),d=v==null||bk==null?null:bk-v;

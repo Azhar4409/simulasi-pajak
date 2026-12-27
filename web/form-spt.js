@@ -1,4 +1,4 @@
-/* Susunan formulir SPT Masa PPN dan SPT Masa PPh Unifikasi menurut lampiran PER-11/PJ/2025. Kolom dan rumusnya tidak berubah di PER-12/PJ/2026; yang berubah hanya kepala Induk PPN.
+/* Susunan formulir SPT Masa PPN, SPT Masa PPh Unifikasi, dan SPT Masa PPh 21/26 menurut lampiran PER-11/PJ/2025. Kolom dan rumusnya tidak berubah di PER-12/PJ/2026; yang berubah hanya kepala Induk PPN.
    Berisi susunan baris dan kolom, rumus jumlah, dan pemeriksaan Induk terhadap lampirannya. Tidak menyentuh layar dan tidak menyimpan apa pun.
    Isian Induk: {IA1: [harga, nilai lain, PPN, PPnBM], ...}. Sel yang tidak diisi bernilai null, bukan nol. */
 (root => {
@@ -244,7 +244,65 @@
   }
   const uni = Object.freeze({ kolom: UKOL, bagian: uBagian, LAMPIRAN: ULAMP, KET: {}, hitung: uHitung, nilai: uNilai, rumus: uRumus, dariLampiran: uDariLampiran, cocokkan: uCocokkan, dariTabel: (f, t) => bacaTabel(ULAMP[f], f, t, UPOLA, lengkapi), pasalDari, setoran, lengkapi, dtpKah });
 
+  /* ================= SPT Masa PPh 21/26 =================
+     Isian Induk satu kolom: B1 sampai B6 dan BD (ditanggung pemerintah) untuk Pasal 21, C1 sampai C6 dan CD untuk Pasal 26 */
+  const BAG21 = [['B', '21', '411121-100'], ['C', '26', '411127-100']].flatMap(([h, n, kap]) => [
+    { no: `${h}.I`, judul: `PPh Pasal ${n} yang dilakukan pemotongan (KAP-KJS ${kap})`, baris: [
+      [`${h}1`, '1.', `PPh Pasal ${n} yang dipotong`, [0]],
+      [`${h}2`, '2.', `Kelebihan penyetoran PPh Pasal ${n} dari Masa Pajak sebelumnya`, [0]],
+      [`${h}3`, '3.', `Pembayaran PPh Pasal ${n} dengan SP2D (hanya untuk Instansi Pemerintah)`, [0]],
+      [`${h}4`, '4.', `PPh Pasal ${n} yang kurang (lebih) disetor (1 - 2 - 3)`, [0], 1],
+      [`${h}5`, '5.', `PPh Pasal ${n} yang kurang (lebih) disetor pada SPT yang dibetulkan`, [0]],
+      [`${h}6`, '6.', `PPh Pasal ${n} yang kurang (lebih) disetor karena pembetulan (4 - 5)`, [0], 1]] },
+    { no: `${h}.II`, judul: `PPh Pasal ${n} ditanggung pemerintah`, baris: [[`${h}D`, '1.', `PPh Pasal ${n} ditanggung pemerintah`, [0]]] }]);
+  function hitung21(rinci) {
+    const g = k => ambil(rinci, k, 0), r = {}, betul = ['B5', 'C5'].some(g);
+    ['B', 'C'].forEach(h => {
+      ['1', '2', '3', '5', 'D'].forEach(n => { r[h + n] = [g(h + n)]; });
+      const v = jumlah([1, 2, 3].map(n => g(h + n))) == null ? null : kurang(g(`${h}1`) || 0, g(`${h}2`), g(`${h}3`));
+      r[`${h}4`] = [v]; r[`${h}6`] = [!betul || v == null || g(`${h}5`) == null ? null : v - g(`${h}5`)];
+    });
+    return r;
+  }
+  function rumus21(rinci) {
+    const h = hitung21(rinci), out = [];
+    BAG21.forEach(b => b.baris.forEach(([k, no, u]) => {
+      const a = ambil(rinci, k, 0), v = h[k][0];
+      if (/6$/.test(k) && !ambil(rinci, `${k[0]}5`, 0)) return;
+      if (a != null && v != null && Math.abs(a - v) > 2) out.push({ k, c: 0, nama: `${b.no} butir ${no} ${u}`, tertulis: a, seharusnya: v });
+    }));
+    return out;
+  }
+  const K21 = { npwp: ['npwp', 'NPWP/NIK', U.npwp], nama: ['nama', 'Nama', U.nama], no: ['no', 'Nomor Bukti Pemotongan', U.no], tgl: ['tgl', 'Tanggal Bukti Pemotongan', U.tgl], kop: ['kop', 'Kode Objek Pajak', U.no], bruto: ['bruto', 'Penghasilan Bruto (Rp)', U.rp], tarif: ['tarif', 'Tarif Pajak (%)', 'pct'], pph: ['pph', 'PPh Terutang (Rp)', U.rp], fas: ['fas', 'Fasilitas Perpajakan', U.nama], neg: ['neg', 'Kode Negara', U.nama],
+    nitku: ['nitku', 'NITKU/Nomor Identitas Subunit Organisasi', U.npwp], kjs: ['kjs', 'KAP-KJS', U.no], status: ['status', 'Status', U.nama], masa: ['masa', 'Masa Perolehan Penghasilan', U.nama], jenis: ['jenis', 'Jenis PPh', U.nama], objek: ['objek', 'Objek Pajak', U.nama] }, kol21 = t => t.split(' ').map(k => K21[k]);
+  const LAMP21 = {
+    L1A: { label: 'L-IA', nama: 'Pemotongan bulanan pegawai tetap', judul: 'Daftar Pemotongan Bulanan PPh Pasal 21 bagi Pegawai Tetap dan Pensiunan', kolom: kol21('npwp nama no tgl kop bruto tarif pph fas neg nitku kjs status') },
+    L1B: { label: 'L-IB', nama: 'Pemotongan Masa Pajak terakhir', judul: 'Daftar Pemotongan PPh Pasal 21 bagi Pegawai Tetap dan Pensiunan untuk Masa Pajak Terakhir', kolom: kol21('npwp nama no tgl kop bruto pph fas neg nitku kjs status') },
+    L2: { label: 'L-II', nama: 'Pemotongan satu tahun pajak', judul: 'Daftar Pemotongan Satu Tahun Pajak atau Bagian Tahun Pajak bagi Pegawai Tetap dan Pensiunan', kolom: kol21('npwp nama no tgl kop bruto pph masa neg nitku status') },
+    L3: { label: 'L-III', nama: 'Pemotongan selain pegawai tetap', judul: 'Daftar Pemotongan PPh Pasal 21 dan/atau Pasal 26 selain Pegawai Tetap atau Pensiunan', kolom: kol21('npwp nama jenis no tgl kop objek bruto pph fas nitku kjs status') } };
+  const POLA21 = [['status', /^status/], ['tgl', /tanggal/], ['nitku', /nitku|subunit|tempat kegiatan/], ['npwp', /npwp|\bnik\b/], ['nama', /^nama/], ['kop', /kode objek/], ['neg', /negara/], ['kjs', /kap|kode jenis setoran|\bkjs\b/], ['masa', /masa perolehan/], ['objek', /^objek/], ['bruto', /bruto/], ['tarif', /tarif/], ['fas', /fasilitas/], ['jenis', /^jenis/], ['pph', /^pph|pajak penghasilan/], ['no', /nomor|no\.? ?bu/]];
+  /* L-IA, L-IB, dan L-II selalu Pasal 21. L-III memuat keduanya, dibedakan kode objek atau jenis PPh-nya */
+  const pasal21 = (f, b) => { const k = String(b.kop || ''); return f !== 'L3' ? '21' : /^21-/.test(k) ? '21' : /^27-/.test(k) ? '26' : (String(b.jenis || '').match(/\b(21|26)\b/) || [])[1] || ''; };
+  const lengkapi21 = f => b => { if (f !== 'L3') return []; const n = pasal21(f, b); if (!n) return ['jenis PPh atau kode objek pajak']; b.jenis = `PPh ${n}`; return []; };
+  /* L-II rekap setahun: tidak ikut dijumlahkan ke Induk masa ini */
+  const MASUK = ['L1A', 'L1B', 'L3'], BUTIR = [['B1', '21', false, 'PPh 21 dipotong'], ['BD', '21', true, 'PPh 21 ditanggung pemerintah'], ['C1', '26', false, 'PPh 26 dipotong'], ['CD', '26', true, 'PPh 26 ditanggung pemerintah']];
+  const pilih21 = (lamp, f, n, d) => ((lamp || {})[f] || []).filter(b => pasal21(f, b) === n && dtpKah(b) === d), S21 = (L, k = 'pph') => L.reduce((t, b) => t + (+b[k] || 0), 0);
+  function dariLampiran21(lamp) {
+    const rinci = {};
+    BUTIR.forEach(([k, n, d]) => { const L = MASUK.flatMap(f => pilih21(lamp, f, n, d)); if (L.length) rinci[k] = [S21(L)]; });
+    return { rinci };
+  }
+  const bruto21 = lamp => { const L = MASUK.flatMap(f => (lamp || {})[f] || []); return L.length ? S21(L, 'bruto') : null; };
+  function cocokkan21(rinci, lamp) {
+    return BUTIR.map(([k, n, d, nama]) => {
+      const L = MASUK.map(f => pilih21(lamp, f, n, d)), semua = L.flat(), i = ambil(rinci, k, 0), l = S21(semua);
+      const st = i == null ? (semua.length ? 'induk' : 'kosong') : !semua.length ? (Math.abs(i) < 1 ? 'nihil' : 'lampiran') : Math.abs(i - l) <= 2 ? 'cocok' : 'beda';
+      return { p: k, nama, induk: i, l1a: S21(L[0]), l1b: S21(L[1]), l3: S21(L[2]), n: semua.length, lampiran: semua.length ? l : null, dpp: S21(semua, 'bruto'), st };
+    });
+  }
+  const p21 = Object.freeze({ kolom: ['Jumlah'], bagian: () => BAG21, LAMPIRAN: LAMP21, KET: {}, hitung: hitung21, nilai: r => ({ pph: (ambil(r, 'B1', 0) || 0) + (ambil(r, 'C1', 0) || 0) }), rumus: rumus21, dariLampiran: dariLampiran21, cocokkan: cocokkan21, bruto: bruto21, dariTabel: (f, t) => bacaTabel(LAMP21[f], f, t, POLA21, lengkapi21(f)), lengkapi: (f, b) => lengkapi21(f)(b), dtpKah });
+
   Object.entries(LAMPIRAN).forEach(([k, l]) => { l.label = `Formulir ${k}`; });
   const ppn = Object.freeze({ kolom: ['Harga jual / DPP', 'DPP Nilai Lain / DPP', 'PPN', 'PPnBM'], bagian: () => INDUK, LAMPIRAN, KET, hitung, nilai, rumus, dariLampiran, cocokkan, dariTabel });
-  root.FormSpt = Object.freeze({ INDUK, BARIS, LAMPIRAN, KET, hitung, nilai, dariLampiran, cocokkan, rumus, dariTabel, kode, ppn, uni });
+  root.FormSpt = Object.freeze({ INDUK, BARIS, LAMPIRAN, KET, hitung, nilai, dariLampiran, cocokkan, rumus, dariTabel, kode, ppn, uni, p21 });
 })(typeof window !== 'undefined' ? window : globalThis);

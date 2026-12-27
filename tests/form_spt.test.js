@@ -89,3 +89,25 @@ test('PPN: SPT normal tidak punya angka karena pembetulan, walau PPN sebelumnya 
   assert.equal(F.hitung({ IA4: [null, null, 700], IIIF: [null, null, 0] }).IIIG[2], null);
   assert.equal(F.hitung({ IA4: [null, null, 700], IIIF: [null, null, 200] }).IIIG[2], 500);
 });
+
+const G = global.FormSpt.p21;
+test('PPh 21/26: rumus Induk, pembetulan, dan angka utama', () => {
+  const r = G.hitung({ B1: [900], B2: [1000], C1: [50], B5: [0] });
+  assert.deepEqual([r.B4[0], r.C4[0], r.B6[0], r.BD[0]], [-100, 50, null, null]);
+  assert.deepEqual(G.nilai(r), { pph: 950 });
+  assert.equal(G.hitung({ B1: [900], B5: [700] }).B6[0], 200);
+  assert.deepEqual(G.rumus({ B1: [900], B2: [0], B3: [0], B4: [800] }).map(x => [x.k, x.tertulis, x.seharusnya]), [['B4', 800, 900]]);
+  assert.ok(Object.values(G.hitung({})).flat().every(v => v === null));
+});
+test('PPh 21/26: L-II tidak ikut dijumlahkan, DTP dipisah, L-III dibagi per pasal', () => {
+  const lamp = { L1A: [{ bruto: 100, pph: 5 }, { bruto: 40, pph: 2, fas: 'DTP' }], L1B: [{ bruto: 60, pph: -1 }], L2: [{ bruto: 999, pph: 99 }], L3: [{ kop: '27-100-99', bruto: 10, pph: 2 }, { jenis: 'PPh Pasal 21', bruto: 20, pph: 1 }] };
+  assert.deepEqual(G.dariLampiran(lamp).rinci, { B1: [5], BD: [2], C1: [2] });
+  assert.equal(G.bruto(lamp), 230);
+  assert.equal(G.bruto({ L2: lamp.L2 }), null);
+});
+test('PPh 21/26: semua format Excel dibaca balik', () => {
+  for (const f of Object.keys(G.LAMPIRAN)) {
+    const K = G.LAMPIRAN[f].kolom, isi = k => (k[2] === 'rp' ? 100 : k[2] === 'pct' ? 2 : k[2] === 'tgl' ? '31-10-2026' : { kop: '21-100-07', jenis: 'PPh 21', status: 'NORMAL' }[k[0]] || k[0]), r = G.dariTabel(f, [K.map(k => k[1]), K.map(isi)]);
+    assert.deepEqual(r, { salah: [], rows: [Object.fromEntries(K.map(k => [k[0], k[2] === 'tgl' ? '2026-10-31' : isi(k)]))] }, f);
+  }
+});
