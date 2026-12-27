@@ -2597,7 +2597,7 @@ const liveDesk=f=>{if(!f||typeof readDocForm!=='function')return;let x;try{x=rea
  if(!h.length){if(el)el.remove();return}if(!el){el=document.createElement('div');el.className='deskWarn';const k=f.querySelector('[name="ket"]');(k&&k.closest('label')||f).after(el)}el.innerHTML=deskNote(h)};
 let liveT;V.addEventListener('input',e=>{const f=e.target.closest('form[data-sf="doc"]');if(!f)return;clearTimeout(liveT);liveT=setTimeout(()=>liveDesk(f),300)});
 V.addEventListener('change',e=>{const f=e.target.closest('form[data-sf="doc"]');if(f)liveDesk(f)});
-const deskDocs=(m1,m2)=>{const o=[];docs.filter(x=>inY(x)&&mon(x.tgl)>=m1&&mon(x.tgl)<=m2).forEach(x=>deskHits(x).forEach(h=>o.push({...h,x})));return o};
+const deskDocs=(m1,m2)=>{const o=[];docs.filter(x=>inY(x)&&mon(x.tgl)>=m1&&mon(x.tgl)<=m2).forEach(x=>deskHits(x).forEach(h=>o.push({...h,x})));return o};window.__deskDocs=deskDocs;
 /* ---------- V6.1: Kewajiban dari buku = kartu per pajak berisi akun COA penyebab + dasar hukum ---------- */
 const DH={
  PPN:'UU PPN Pasal 4 ayat (1) (objek), Pasal 7 (tarif 12%; DPP nilai lain 11/12 – PMK 131/2024), Pasal 9 ayat (2) (pengkreditan PM); setor & lapor paling lambat akhir bulan berikut (UU KUP Pasal 3 ayat (3) & Pasal 9, PMK 81/2024).',
@@ -4144,7 +4144,7 @@ const kunci=()=>SS_().setup.kunci||'';
 
 /* ---------- jadwal masa: buku bulan m, setor & lapor bulan m+1 ---------- */
 function jadwal(m){return [
- ['Tgl 1–10 '+BLNL[(m%12)],'Periksa buku, hitung potensi pajak, siapkan Excel XML',mDate(m+1,10)],
+ ['Tgl 1–10 '+BLNL[(m%12)],'Periksa buku, cek hak & kewajiban pajak, siapkan Excel XML',mDate(m+1,10)],
  ['≤ '+fd(mDate(m+1,15)),'Setor PPh 21, PPh 23/4(2), PPh 25',mDate(m+1,15)],
  ['≤ '+fd(due20(m)),'Lapor SPT Masa PPh 21 & Unifikasi',due20(m)],
  ['≤ '+fd(dueEnd(m)),'Setor & lapor SPT Masa PPN',dueEnd(m)]]}
@@ -4409,7 +4409,7 @@ function telusur(m,k){const C=CK();
 PG['buku-vs-coretax']=()=>{const m=mSelC();const P=posBC(m);const k=ST.bvc&&P.some(r=>r.k===ST.bvc)?ST.bvc:(P.find(r=>r.st==='Beda')||{}).k;const C=CK();
  const cnt=s=>P.filter(r=>r.st===s).length;
  const grid=(()=>{const keys=P.map(r=>[r.k,r.n]);return `<div class="scroll"><table class="bvg"><thead><tr><th>Pos</th>${BLN.slice(0,ST.per).map((b,i)=>`<th>${b}</th>`).join('')}</tr></thead><tbody>${keys.map(([kk,n])=>`<tr><td>${esc(n)}</td>${Array.from({length:ST.per},(_,i)=>{const r=posBC(i+1).find(z=>z.k===kk);const c={'Sama':'#16a34a','Beda':'#dc2626','Dijelaskan':'#2563eb','Belum lapor':'#f59e0b','Tidak ada':'#cbd5e1'}[r.st];return `<td><button type="button" data-bv="${i+1}|${kk}" title="${esc(r.st)}${r.d?' · selisih '+rp(r.d):''}" style="background:${c}"></button></td>`}).join('')}</tr>`).join('')}</tbody></table></div>`})();
- return ph('Pajak · C. Buku vs Coretax','Kewajiban & hak: buku vs Coretax',`Potensi pajak menurut buku (A) disandingkan dengan SPT, lampiran dan setoran yang dilaporkan di Coretax (B), masa ${mTxt(m)}. Yang tidak sama ditelusuri sampai ke faktur atau bupotnya, lalu dibetulkan atau dijelaskan.`,selMC())+
+ return ph('Pajak · C. Buku vs Coretax','Kewajiban & hak: buku vs Coretax',`Hak dan kewajiban menurut buku (A) disandingkan dengan SPT, lampiran dan setoran yang dilaporkan di Coretax (B), masa ${mTxt(m)}. Yang tidak sama ditelusuri sampai ke faktur atau bupotnya, lalu dibetulkan atau dijelaskan.`,selMC())+
  `<div class="grid g4">${kpi('check','c2','Sama',cnt('Sama'),'pos')}${kpi('warn','c3','Beda',cnt('Beda'),'perlu ditelusuri')}${kpi('chat','c1','Dijelaskan',cnt('Dijelaskan'),'ada catatan')}${kpi('clock','c4','Belum lapor',cnt('Belum lapor'),'SPT masa ini belum ada')}</div>
  <div class="card" style="margin-top:16px">${tbl(['','Pos','>Menurut buku (A)','>Menurut Coretax (B)','>Selisih','Sumber Coretax','Status',''],P.map(r=>`<tr${r.k===k?' style="background:var(--bg2,#f1f5f9)"':''}><td>${pill(r.g,r.g==='Hak'?'p-info':r.g==='Hasil'?'p-mute':'p-pur')}</td><td><b>${esc(r.n)}</b>${r.note?`<br><small class="hint">${esc(r.note)}</small>`:''}</td><td class="r">${rp(r.b)}</td><td class="r">${r.c==null?'–':rp(r.c)}</td><td class="r"${r.st==='Beda'?' style="color:var(--red);font-weight:700"':''}>${r.d==null?'–':rp(r.d)}</td><td class="hint">${esc(r.src)}</td><td>${pill(r.st,BCC[r.st])}</td><td><button class="btn s o" type="button" data-bv="${m}|${r.k}">Telusuri</button></td></tr>`),'stack')}
  <p class="hint">Selisih = buku − Coretax; dianggap sama bila ≤ Rp1.000. Positif di kewajiban berarti buku lebih besar dari yang dilapor (potensi kurang lapor); positif di hak berarti buku mengkreditkan lebih banyak dari Coretax.</p></div>
@@ -4423,7 +4423,7 @@ V.addEventListener('change',e=>{const t=e.target;if(!t.dataset||t.dataset.bvn==n
 /* ---------- menu Pajak mengikuti runutan ---------- */
 const it={};MENU.forEach(([g,L])=>L.forEach(i=>it[i[0]]=i));
 Object.assign(it,{
- kewajiban:['kewajiban','1. Potensi pajak: periksa, kewajiban & hak','pay'],
+ kewajiban:['kewajiban','Hak & kewajiban perpajakan menurut pembukuan','pay'],
  'cetakan-djp':['cetakan-djp','2. Excel untuk converter XML','dl'],
  'buat-xml':['buat-xml','XML langsung (opsional)','dl','',1],
  'celah-djp':['celah-djp','Celah formulir DJP','warn','',1],
@@ -4446,10 +4446,10 @@ const GP=[['Pajak',['pajak']],
  if(iP>=0&&iA>iP){MENU.splice(iP,iA-iP,...GP.map(([g,ks])=>[g,ks.filter(k=>it[k]&&PG[k]).map(k=>it[k])]));
   ALL.length=0;MENU.forEach(([g,L])=>L.forEach(i=>ALL.push({k:i[0],l:i[1],ic:i[2],tag:i[3],ak:i[4],g})));
   delete HL['cek-lapor'];['buat-xml','celah-djp'].forEach(k=>{HL[k]='cetakan-djp';ALL.push({k,l:it[k][1],ic:it[k][2],ak:1,g:'A. Menurut buku'})});ST.shut={}}}
-const STEPS=[['1','Potensi pajak','kewajiban'],['2','Excel → XML','cetakan-djp'],['3','SPT & lampiran','spt-coretax'],['4','Simpan balik','simpan-balik'],['5','Buku vs Coretax','buku-vs-coretax'],['6','Ekualisasi & SP2DK','ekual-coa']];
+const STEPS=[['1','Hak & kewajiban','kewajiban'],['2','Excel → XML','cetakan-djp'],['3','SPT & lampiran','spt-coretax'],['4','Simpan balik','simpan-balik'],['5','Buku vs Coretax','buku-vs-coretax'],['6','Ekualisasi & SP2DK','ekual-coa']];
 const grpOf=k=>{const g=MENU.find(([g,L])=>L.some(i=>i[0]===k));return (g&&g[0])||''};
 const STEPNO={'cek-lapor':1,kewajiban:1,'cetakan-djp':2,'buat-xml':2,'celah-djp':2,'spt-coretax':3,'upload-spt':3,bayar:3,lapor:3,'unggah-dok':3,'data-spt':3,'simpan-balik':4,'buku-vs-coretax':5,'faktur-masukan':5,'bupot-pelanggan':5,pemenuhan:5,'ekual-coa':6,ekualisasi:6,'uji-ppn':6,peredaran:6,uji:6,sp2dk:6,'tanggapan-sp2dk':6};
-const SNAME=['','Potensi pajak','Excel untuk XML','SPT & lampiran','Simpan balik','Buku vs Coretax','Ekualisasi & SP2DK'];
+const SNAME=['','Hak & kewajiban','Excel untuk XML','SPT & lampiran','Simpan balik','Buku vs Coretax','Ekualisasi & SP2DK'];
 const SGRP=[['A. Menurut buku',[0,1]],['B. Menurut Coretax',[2,3]],['C. Buku vs Coretax',[4,5]]];
 const _cb=window.__caraBar;window.__caraBar=(k,html)=>{html=_cb?_cb(k,html):html;const g=grpOf(k==='cek-lapor'?'kewajiban':k)||grpOf(HL[k]);const n=STEPNO[k]?String(STEPNO[k]):'';
  if(!n&&g!=='Akhir tahun')return html;
@@ -4466,7 +4466,7 @@ const _cb=window.__caraBar;window.__caraBar=(k,html)=>{html=_cb?_cb(k,html):html
 
 /* ---------- Dashboard pajak: kartu alur 7 langkah + jadwal masa ---------- */
 TAHAP.splice(0,TAHAP.length,
- ['1','Potensi pajak: periksa, kewajiban & hak','A · menurut buku · tgl 1–10','Buku masa lalu diperiksa dan temuannya dibetulkan, lalu terlihat pajak yang harus dibayar (PPN, PPh 21, 23/4(2), 25) dan haknya (PPN masukan, bupot pelanggan) per akun.',[['kewajiban','Potensi pajak']]],
+ ['1','Hak & kewajiban perpajakan menurut pembukuan','A · menurut buku · tgl 1–10','Saldo dan mutasi akun pajak di buku besar: kewajiban, hak, dan transaksi yang pajaknya belum dicatat.',[['kewajiban','Hak & kewajiban']]],
  ['2','Excel untuk XML Coretax','A · menurut buku · tgl 5–12','Unduh Excel format converter DJP dari buku, ubah ke XML di converter, impor ke Coretax.',[['cetakan-djp','Unduh Excel']]],
  ['3','SPT & lampiran yang dilaporkan','B · menurut Coretax · setor ≤15, lapor PPh ≤20, PPN akhir bulan','Sesudah bayar & lapor di Coretax: unggah SPT + BPE, lampiran (daftar faktur & bupot) dan NTPN.',[['spt-coretax','SPT & lampiran']]],
  ['4','Simpan balik ke buku','B · menurut Coretax · sesudah lapor','Nomor faktur, nomor bupot dan NTPN dari Coretax dicatat ke transaksinya.',[['simpan-balik','Simpan balik']]],
@@ -4480,7 +4480,7 @@ TAHAP.splice(0,TAHAP.length,
 /* ---------- Cara kerja ---------- */
 {const ix=ALUR.findIndex(a=>a[0]==='Awal bulan berikutnya');if(ix>=0)ALUR[ix]=['Pajak bulanan (masa = bulan buku, dikerjakan bulan berikutnya)','c4',[
  ['Rekon bank & tutup buku','Penyusutan otomatis, lalu kunci bulan','rekon','Konsultan'],
- ['1. Potensi pajak','Periksa buku, lalu kewajiban & hak dan batas setor & lapor','kewajiban','Konsultan'],
+ ['1. Hak & kewajiban perpajakan menurut pembukuan','Akun pajak di buku, lalu cek yang pajaknya belum dicatat','kewajiban','Konsultan'],
  ['2. Excel → XML','Unduh Excel, convert di converter DJP, impor ke Coretax','cetakan-djp','Coretax'],
  ['Bayar & lapor di Coretax','Setor ≤15, lapor PPh ≤20, PPN ≤ akhir bulan','bayar','Coretax'],
  ['3. SPT & lampiran','Unggah SPT + BPE, daftar faktur & bupot, NTPN','spt-coretax','Klien / konsultan'],
@@ -4488,7 +4488,7 @@ TAHAP.splice(0,TAHAP.length,
  ['5. Buku vs Coretax','Kewajiban & hak: sama, beda, dijelaskan','buku-vs-coretax','Aplikasi'],
  ['6. Ekualisasi & SP2DK','Buku vs SPT per akun, potensi SP2DK','ekual-coa','Aplikasi']]];
  const iy=ALUR.findIndex(a=>a[0]==='Akhir tahun');if(iy>=0&&!ALUR[iy][2].some(s=>s[2]==='bupot-pelanggan'))ALUR[iy][2].splice(2,0,['Lengkapi bupot pelanggan','Semua bupot diterima jadi kredit pajak','bupot-pelanggan','Konsultan'])}
-const DIAG=()=>{const J=[['Tgl 1–10',[['1','A · Potensi pajak'],['2','A · Excel → XML → impor Coretax']]],['≤ 15',[['3','B · Setor PPh 21, 23/4(2), 25 → NTPN']]],['≤ 20',[['3','B · Lapor SPT PPh 21 & Unifikasi']]],['≤ akhir bulan',[['3','B · Setor & lapor SPT Masa PPN']]],['Sesudah lapor',[['3','B · Unggah SPT & lampiran'],['4','B · Simpan balik'],['5','C · Buku vs Coretax'],['6','C · Ekualisasi & SP2DK']]]];
+const DIAG=()=>{const J=[['Tgl 1–10',[['1','A · Hak & kewajiban pajak'],['2','A · Excel → XML → impor Coretax']]],['≤ 15',[['3','B · Setor PPh 21, 23/4(2), 25 → NTPN']]],['≤ 20',[['3','B · Lapor SPT PPh 21 & Unifikasi']]],['≤ akhir bulan',[['3','B · Setor & lapor SPT Masa PPN']]],['Sesudah lapor',[['3','B · Unggah SPT & lampiran'],['4','B · Simpan balik'],['5','C · Buku vs Coretax'],['6','C · Ekualisasi & SP2DK']]]];
  return `<div class="card" style="margin-bottom:16px"><h3>Alur pajak bulanan <span class="m">contoh: buku Februari = masa pajak Februari, dikerjakan bulan Maret</span></h3>
  <div class="ajd"><div class="ajb"><small>FEBRUARI · bulan buku</small><b>Masa pajak Februari</b><span>Transaksi harian dicatat & disetujui</span><span>Akhir bulan: rekon bank, tutup buku</span></div><i aria-hidden="true">→</i>
  <div class="ajm"><small>MARET · bulan berikutnya</small>${J.map(([w,L])=>`<div class="ajr"><b>${w} Mar</b><div>${L.map(([n,t])=>`<a href="#${STEPS[+n-1][2]}" class="cb"><b>${n}</b> ${t}</a>`).join('')}</div></div>`).join('')}</div></div>
@@ -4897,7 +4897,7 @@ const FAM=[
 const MINI={'terima-bayar':[['terima-bayar','Satu nota'],['bayar-banyak','Banyak nota sekaligus']]};MINI['bayar-banyak']=MINI['terima-bayar'];
 /* menu pajak: [halaman utama, nama menu, ikon, tab di dalamnya] */
 const PJK=window.__menuPajak=[
- ['kewajiban','Potensi pajak','pct',[['kewajiban','Potensi pajak'],['rincian-pajak','Rincian per transaksi'],['bukti-potong','Pemotongan & bukti potong'],['spt-masa','SPT Masa']]],
+ ['kewajiban','Hak & kewajiban perpajakan menurut pembukuan','pct',[['kewajiban','Menurut pembukuan'],['perkiraan-pajak','Perkiraan & pemeriksaan'],['rincian-pajak','Rincian per transaksi'],['bukti-potong','Pemotongan & bukti potong'],['spt-masa','SPT Masa']]],
  ['cetakan-djp','Excel untuk converter XML','',[]],
  ['spt-coretax','SPT & lampiran','',[['spt-coretax','Yang dilaporkan'],['upload-spt','Unggah SPT induk'],['bayar','Bukti setor (NTPN)'],['lapor','Status lapor & denda'],['unggah-dok','Unggah berkas lain'],['data-spt','Data SPT & bupot'],['simpan-balik','Simpan balik']]],
  ['buku-vs-coretax','Buku vs Coretax','',[['buku-vs-coretax','Kewajiban & hak'],['faktur-masukan','Faktur masukan'],['bupot-pelanggan','Bupot pelanggan'],['pemenuhan','Status setor & lapor']]],
@@ -5828,14 +5828,14 @@ const kartuSpt=b=>`<details class="card" id="cekSpt" style="margin-bottom:16px">
 {const old=PG.kewajiban;PG.kewajiban=()=>{let h=old();const b=bagian(mSel());const i=h.indexOf('<div class="card" id="rpAkun"');if(i<0)return h;
  h=h.slice(0,i)+kartuCek(b)+h.slice(i);const j=h.indexOf('<h3 style="margin:4px 0 10px">Per jenis pajak');return j<0?h:h.slice(0,j)+kartuSpt(b)+h.slice(j)}}
 PG['cek-lapor']=()=>PG.kewajiban();HL['cek-lapor']='kewajiban';
-if(!ALL.some(x=>x.k==='cek-lapor'))ALL.push({k:'cek-lapor',l:'Analisa buku / cek sebelum lapor (di Potensi pajak)',ic:'check',g:'A. Menurut buku'});
+if(!ALL.some(x=>x.k==='cek-lapor'))ALL.push({k:'cek-lapor',l:'Analisa buku / cek sebelum lapor (di Perkiraan & pemeriksaan)',ic:'check',g:'A. Menurut buku'});
 V.addEventListener('click',e=>{const b=e.target.closest('[data-cek]');if(!b)return;const q=document.getElementById(b.dataset.cek);if(q)q.scrollIntoView({behavior:'smooth',block:'start'})});
 const css=document.createElement('style');css.textContent='#rpAkun,#g21,#sewaPph{scroll-margin-top:90px}#cekBuku .btn{white-space:nowrap}@media(max-width:700px){#view .card .pill{white-space:normal}}';document.head.appendChild(css);
 })();
 
 /* ===== ADDON 2026-12-24: masa pajak awal = bulan terakhir (yang sudah selesai) yang ada transaksinya ===== */
 (()=>{
-const isi=()=>new Set(docs.filter(x=>x.tgl&&+x.tgl.slice(0,4)===Y&&/^(Penjualan|Pembelian|Biaya)$/.test(x.jenis)).map(x=>mon(x.tgl)));
+const isi=()=>new Set(docs.filter(x=>x.tgl&&+x.tgl.slice(0,4)===Y&&(/^(Penjualan|Pembelian|Biaya)$/.test(x.jenis)||/^Jurnal/.test(x.sub||'')&&(x.J||[]).some(j=>/^[45]/.test(j.a)))).map(x=>mon(x.tgl)));
 const tutup=()=>Math.max(1,Math.min(ST.per,mon(POS)-1));
 window.__masaAwal=()=>{const t=tutup(),L=[...isi()].filter(m=>m<=t);return L.length?Math.max(...L):t};
 const old=PG.kewajiban;PG.kewajiban=()=>{const h=old(),v=+ST.km,m=v>=1&&v<=ST.per?v:window.__masaAwal(),B=isi();if(B.has(m))return h;

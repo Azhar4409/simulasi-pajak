@@ -224,3 +224,13 @@ test('Regresi data contoh: rekap pajak sama dengan akun pajak di setiap jurnal',
     assert.equal(Math.round(-kredit('1423-01', m)), Math.round(SIM.TX.ppnM[m]), `PPN masukan ${m}`);
   }
 });
+
+test('mutasi akun pajak: saldo awal, bertambah, dibayar, dan pengurang lain sama dengan buku besar', () => {
+  const { mutasiPajak } = open().PajakInti;
+  const J = [['2191-01', 0, 110, 1, 'A'], ['1423-01', 40, 0, 1, 'B'], ['2191-01', 40, 0, 1, 'C'], ['1423-01', 0, 40, 1, 'C'], ['2191-01', 70, 0, 2, 'D'], ['1101-02', 0, 70, 2, 'D'], ['5311-01', 9, 0, 2, 'D']]
+    .map(([a, d, k, m, vch]) => ({ a, d, k, m, vch }));
+  const baca = (dari, sampai) => Object.fromEntries(mutasiPajak({ J, awal: { '2191-03': -500, '1101-02': 900 }, dari, sampai, masa: j => j.m, tampil: ['2191-04'] }).map(r => [r.a, [r.g, r.awal, r.tambah, r.bayar, r.lain, r.akhir].join()]));
+  assert.deepEqual(baca(1, 1), { '1423-01': 'hak,0,40,0,40,0', '2191-01': 'wajib,0,110,0,40,70', '2191-03': 'wajib,500,0,0,0,500', '2191-04': 'wajib,0,0,0,0,0' });
+  assert.equal(baca(2, 2)['2191-01'], 'wajib,70,0,70,0,0');
+  assert.equal(baca(1, 2)['2191-01'], 'wajib,0,110,70,40,0');
+});

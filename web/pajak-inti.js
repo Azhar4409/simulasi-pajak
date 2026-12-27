@@ -241,7 +241,26 @@
     return { ok: !!c.aturan, tarif: +x.pphT, sah: c.sah, aturan: c.aturan };
   }
 
+  /* saldo dan mutasi akun pajak dari buku besar. 2191 = kewajiban (bertambah di kredit), 1423 = hak (bertambah di debit).
+     J tanpa saldo awal; awal = saldo awal tahun (debit positif). bayar = pengurang yang uangnya keluar atau masuk kas/bank, lain = sisanya. */
+  function mutasiPajak({ J, awal, dari, sampai, masa, tampil }) {
+    const kena = a => /^(2191|1423)-/.test(a), kas = new Set(J.filter(j => /^1101-/.test(j.a)).map(j => j.vch)), M = new Map();
+    const buat = a => { if (!M.has(a)) M.set(a, { a, g: a[0] === '2' ? 'wajib' : 'hak', awal: (a[0] === '2' ? -1 : 1) * (+awal[a] || 0), tambah: 0, bayar: 0, lain: 0, J: [] }); return M.get(a); };
+    (tampil || []).forEach(buat);
+    Object.keys(awal).filter(kena).forEach(buat);
+    J.forEach(j => {
+      const m = masa(j);
+      if (!kena(j.a) || m > sampai) return;
+      const r = buat(j.a), naik = r.g === 'wajib' ? +j.k || 0 : +j.d || 0, turun = r.g === 'wajib' ? +j.d || 0 : +j.k || 0;
+      if (m < dari) { r.awal += naik - turun; return; }
+      r.tambah += naik; r[kas.has(j.vch) ? 'bayar' : 'lain'] += turun; r.J.push(j);
+    });
+    return [...M.values()].map(r => ({ ...r, awal: r.awal || 0, akhir: (r.awal + r.tambah - r.bayar - r.lain) || 0 }))
+      .filter(r => (tampil || []).includes(r.a) || r.J.length || Math.abs(r.awal) >= 0.5).sort((x, y) => (x.a < y.a ? -1 : 1));
+  }
+
   root.PajakInti = Object.freeze({
+    mutasiPajak,
     AKUN_PPH, aturan, ppn, tarifKop, objekDariKop, cocokkanTarif, bebas, bacaJurnal, bacaDokumen, tambahRekap,
     ppnJln, sudahKompensasi, setoranJurnal, bupotJurnal, selisihBuku, periksaKesiapan, cekTarif, samarkan
   });
