@@ -346,9 +346,29 @@ function kreditPph(cut){const D0=docs.filter(x=>x.tgl<=cut&&!(x.J||[]).some(j=>/
     app = app.slice(0, layar.start) + ganti + app.slice(layar.end);
   }
 }
+/* Batas waktu dan sanksi pajak: satu rumus untuk semua layar. Batas di hari Sabtu atau Minggu digeser ke Senin; bunga dihitung
+   per setoran, per bulan kalender (bagian bulan dihitung penuh), paling lama 24 bulan (UU KUP Pasal 9 ayat 2a). */
+{
+  const tukar = (nama, awal, ganti) => { if (app.split(awal).length !== 2) throw new Error(`Sanksi (${nama}): teks tidak ditemukan tepat satu kali.`); app = app.replace(awal, () => ganti); };
+  app = app.replaceAll('D(m+1,15)', 'due15(m)');
+  tukar('batas', 'const due20=m=>D(m+1,20),dueEnd=m=>D(m+1,lastDay(m+1));', `const geser=t=>{const h=new Date(t+'T00:00:00').getDay();return h===6?addD(t,2):h===0?addD(t,1):t};
+const due15=m=>geser(D(m+1,15)),due20=m=>geser(D(m+1,20)),dueEnd=m=>geser(D(m+1,lastDay(m+1)));
+const bulanTelat=(due,tgl)=>{if(!tgl||tgl<=due)return 0;const [y,m,d]=due.split('-').map(Number),[Y1,M1,D1]=tgl.split('-').map(Number);return Math.min(24,Math.max(1,(Y1-y)*12+M1-m+(D1>d?1:0)))};
+/* ss: setoran [{tgl,nilai}]. bayar = bunga atas yang sudah disetor telat, sisa = bunga atas yang belum disetor sampai hari ini */
+const bungaSetor=(wajib,due,ss,hari=HARI)=>{let sisa=wajib,bayar=0,blnBayar=0;[...ss].sort((a,b)=>a.tgl<b.tgl?-1:1).forEach(s=>{const v=Math.min(sisa,s.nilai),b=v>0?bulanTelat(due,s.tgl):0;bayar+=v*KMK*b;blnBayar=Math.max(blnBayar,b);sisa-=v});
+ const kurang=sisa>1000?sisa:0,bln=kurang?bulanTelat(due,hari):0;return {bayar:R(bayar),sisa:R(kurang*KMK*bln),kurang,bln,blnBayar}};`);
+  tukar('bunga setoran', 'bunga:R(v*KMK*bln),paid', 'bunga:bungaSetor(v,due,ss).bayar,paid');
+  tukar('bunga pemenuhan', 'const bunga=R((kurang>1000?kurang:(lateS?r.wajib:0))*KMK*Math.ceil(lateS/30));', 'const hitung=SIM.bungaSetor(r.wajib,r.setor,ss),bunga=hitung.bayar+hitung.sisa;');
+  tukar('isi pemenuhan', 'return {...r,m,disetor,tglS,', 'return {...r,sptJ:r.spt,hitung,m,disetor,tglS,');
+  tukar('denda yang belum lapor', "denda:s&&late>0?denda:0,bpe:s?s.bpe:''})})}", "denda:s&&late>0?denda:0,potensi:st==='Belum lapor'?denda:0,bpe:s?s.bpe:''})})}");
+  tukar('SPT Tahunan belum lapor', "lapor:'',st:'Belum lapor',cls:'p-bad',denda:0,bpe:''});", "lapor:'',st:bd<HARI?'Belum lapor':'Jatuh tempo '+fd(bd),cls:bd<HARI?'p-bad':'p-warn',denda:0,potensi:bd<HARI?1000000:0,bpe:''});");
+  tukar('denda di layar', "<td class=\"r\">${r.denda?rp(r.denda):''}</td><td>${r.bpe||''}</td>", "<td class=\"r\">${r.denda?rp(r.denda):r.potensi?rp(r.potensi)+' <small class=\"hint\">perkiraan</small>':''}</td><td>${r.bpe||''}</td>");
+  tukar('due15 di lapisan layar', ',due20}', ',due20,due15}');
+  tukar('ekspor SIM', 'const SIM={Y,POS,HARI,', 'const SIM={bungaSetor,bulanTelat,due15,Y,POS,HARI,');
+}
 /* koleksi aturan pajak tetap satu sumber: pajak.js */
 const rules = between(fs.readFileSync(path.join(ROOT, 'pajak.js'), 'utf8'), 'const ATURAN = [', '\n];').text;
-const addon = ['addon.js', 'addon-pajak.js', 'addon-bupot.js', 'addon-spt.js', 'addon-cocok.js', 'addon-sp2dk.js', 'addon-fiskal.js', 'addon-badan.js', 'addon-neraca.js', 'addon-coa.js', 'addon-bukuklien.js', 'addon-jenis.js', 'addon-bahan.js', 'addon-input.js', 'addon-rekap.js', 'addon-umur.js', 'addon-hakwajib.js', 'addon-dokumen.js', 'addon-bacaspt.js', 'addon-unduh.js'].map(name => fs.readFileSync(path.join(ROOT, 'tools', name), 'utf8')).join('\n');
+const addon = ['addon.js', 'addon-pajak.js', 'addon-bupot.js', 'addon-spt.js', 'addon-cocok.js', 'addon-sp2dk.js', 'addon-fiskal.js', 'addon-badan.js', 'addon-neraca.js', 'addon-coa.js', 'addon-bukuklien.js', 'addon-jenis.js', 'addon-bahan.js', 'addon-input.js', 'addon-rekap.js', 'addon-umur.js', 'addon-hakwajib.js', 'addon-monitor.js', 'addon-dokumen.js', 'addon-bacaspt.js', 'addon-unduh.js'].map(name => fs.readFileSync(path.join(ROOT, 'tools', name), 'utf8')).join('\n');
 /* tahun yang ditulis di teks layar mengikuti tahun buku yang dibuka */
 app = yearText(app, [app.indexOf('function genSeed()'), app.indexOf('/* ====== pajak per masa dari buku')]);
 app = app.replace('/*ADDON*/', () => `window.ATURAN_PAJAK=[${rules}\n];\n${addon}`);

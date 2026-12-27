@@ -234,3 +234,14 @@ test('mutasi akun pajak: saldo awal, bertambah, dibayar, dan pengurang lain sama
   assert.equal(baca(2, 2)['2191-01'], 'wajib,70,0,70,0,0');
   assert.equal(baca(1, 2)['2191-01'], 'wajib,0,110,70,40,0');
 });
+
+test('sanksi: batas akhir pekan digeser, bunga per bulan kalender dan per setoran, paling lama 24 bulan', () => {
+  const { SIM } = open();
+  /* 15 Agustus 2026 Sabtu, 15 November 2026 Minggu, 15 Oktober 2026 Kamis */
+  assert.deepEqual([7, 10, 9].map(m => SIM.due15(m)), ['2026-08-17', '2026-11-16', '2026-10-15']);
+  assert.deepEqual([['2026-04-15', '2026-04-15'], ['2026-04-15', '2026-04-16'], ['2026-04-15', '2026-05-15'], ['2026-04-15', '2026-05-16'], ['2026-01-31', '2026-02-28'], ['2023-01-15', '2026-12-01']].map(([a, b]) => SIM.bulanTelat(a, b)), [0, 1, 1, 2, 1, 24]);
+  const b = (ss, wajib = 10000000) => plain(SIM.bungaSetor(wajib, '2026-04-15', ss, '2026-07-01'));
+  assert.deepEqual(b([{ tgl: '2026-04-10', nilai: 10000000 }]), { bayar: 0, sisa: 0, kurang: 0, bln: 0, blnBayar: 0 });
+  /* 6 juta tepat waktu, 3 juta telat 1 bulan, 1 juta belum disetor 3 bulan */
+  assert.deepEqual(b([{ tgl: '2026-05-10', nilai: 3000000 }, { tgl: '2026-04-15', nilai: 6000000 }]), { bayar: Math.round(3000000 * SIM.KMK), sisa: Math.round(1000000 * SIM.KMK * 3), kurang: 1000000, bln: 3, blnBayar: 1 });
+});

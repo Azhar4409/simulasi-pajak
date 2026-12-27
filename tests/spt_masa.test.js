@@ -196,3 +196,8 @@ test('lampiran Excel diterima hanya bila isinya memang buku kerja Excel', async 
   assert.throws(() => readFile(data('PK\x03\x04....word/document.xml')), /tidak sesuai/);
   assert.throws(() => readFile(data('<html>')), /tidak sesuai/);
 });
+
+test('monitoring: warna mengikuti batas waktu, dan masa yang belum berakhir belum ditagih', () => {
+  const st = d => global.SptMasa.statusMonitor({ tgl: '', akhir: '2026-06-30', due: '2026-07-20', hariIni: '2026-07-10', ...d });
+  assert.deepEqual([st({ hariIni: '2026-06-30' }), st({}), st({ hariIni: '2026-07-20' }), st({ hariIni: '2026-07-21' }), st({ tgl: '2026-07-20' }), st({ tgl: '2026-07-21' })], ['nanti', 'segera', 'segera', 'lewat', 'tepat', 'telat']);
+});

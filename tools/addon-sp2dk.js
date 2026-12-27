@@ -56,7 +56,7 @@ function indikasi(){const eq=ekual(),B0=badan(E().cut),L=E().L,lain=[],br=B0.ske
  if(smb>0&&((SS().fiskal||{})['kor:5409-01']||{}).st==='Ditolak')lain.push({id:'lain:sumbangan',judul:'Sumbangan dibiayakan tanpa koreksi fiskal',risiko:'Rendah',pokok:R(smb*br),tindakan:'Periksa lagi koreksinya di Rekon fiskal.',ke:'rekon-fiskal',dh:[]});
  if(B0.fiskal<0)lain.push({id:'lain:rugi',judul:'Rugi fiskal sampai '+BLNL[ST.per-1],risiko:'Sedang',tindakan:'Siapkan rincian harga pokok dan beban.',ke:'rekap-pph'});
  if(L.pj>0&&L.kotor/L.pj<.08)lain.push({id:'lain:margin',judul:`Laba kotor hanya ${pct(L.kotor/L.pj)} dari penjualan`,risiko:'Sedang',tindakan:'Siapkan penjelasan harga pokok. Batas 8% ini patokan aplikasi, bukan patokan DJP.',ke:'review'});
- return SD.indikasi({sel:eq.flatMap(p=>p.cells.map(c=>({k:p.k,m:c.m,b:c.b,s:c.s,d:c.d,st:c.st}))),lapor:SIM.laporRows(),bayar:SIM.bayarRows(),per:ST.per,hari:SIM.HARI,bunga:SIM.KMK,jatuh:(p,m)=>p==='PPN'?dueEnd(m):D(m+1,15),lain})}
+ return SD.indikasi({sel:eq.flatMap(p=>p.cells.map(c=>({k:p.k,m:c.m,b:c.b,s:c.s,d:c.d,st:c.st}))),lapor:SIM.laporRows(),bayar:SIM.bayarRows(),per:ST.per,hari:SIM.HARI,bunga:SIM.KMK,jatuh:(p,m)=>p==='PPN'?dueEnd(m):due15(m),lain})}
 window.__indikasiSp2dk=indikasi;
 /* dasar hukum hanya dari koleksi aturan aplikasi */
 const dasar=L=>(L||[]).map(k=>typeof k==='number'?(ATURAN_PAJAK.find(a=>a.id===k)||{}).a:(window.__dhPajak||{})[k]).filter(Boolean);

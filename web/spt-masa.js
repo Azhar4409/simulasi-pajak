@@ -42,6 +42,9 @@
     return { st: hariIni > due ? 'lewat' : 'belum' };
   }
 
+  /* tepat/telat = sudah dipenuhi; lewat = belum padahal batasnya lewat; segera = masanya berakhir, batasnya belum; nanti = masanya belum berakhir */
+  const statusMonitor = ({ tgl, due, akhir, hariIni, telat }) => (tgl ? (tgl > due || telat ? 'telat' : 'tepat') : hariIni > due ? 'lewat' : hariIni > akhir ? 'segera' : 'nanti');
+
   /* k tambahan: {npwp, akhirMasa, hariIni, draf, dikunci, bupotDraft, belumDipotong, fakturKeluar, fakturMasuk} */
   function periksa(r, k) {
     const out = [], wajib = (kunci, teks, ke) => out.push({ kunci, berat: 'wajib', teks, ke }), cek = (kunci, teks, ke) => out.push({ kunci, berat: 'cek', teks, ke });
@@ -162,5 +165,5 @@
     return { isi, ragu };
   }
 
-  root.SptMasa = Object.freeze({ JENIS, STATUS, statusDokumen, kode, terakhir, baca, periksa, ubah, kbSpt, nomorPasti, contohBpe, teksBpe });
+  root.SptMasa = Object.freeze({ JENIS, STATUS, statusDokumen, statusMonitor, kode, terakhir, baca, periksa, ubah, kbSpt, nomorPasti, contohBpe, teksBpe });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -28,8 +28,10 @@
     ...[['23', 'PPh 23'], ['42', 'PPh 4(2)'], ['22', 'PPh 22'], ['26', 'PPh 26']].map(([c, n]) => ({ g: c, a: `jasa${c}`, p: `pot${c}`, pajak: n, judul: `${n} berbeda dengan SPT Unifikasi`, spt: 'SPT Masa PPh Unifikasi', dh: [n, 5] }))
   ];
   const DENDA = jenis => (/PPN/.test(jenis) ? 500000 : /Tahunan/.test(jenis) ? 1000000 : 100000); /* UU KUP Pasal 7 ayat (1) */
+  /* bagian bulan dihitung penuh, paling lama 24 bulan (UU KUP Pasal 9 ayat 2a) */
+  const bulanTelat = (due, tgl) => { const [y, m, d] = due.split('-').map(Number), [y1, m1, d1] = tgl.split('-').map(Number); return Math.min(24, Math.max(1, (y1 - y) * 12 + m1 - m + (d1 > d ? 1 : 0))); };
   function indikasi(b) {
-    const out = [], bulan = due => (due && due < b.hari ? Math.ceil(beda(due, b.hari) / 30) : 0);
+    const out = [], bulan = due => (due && due < b.hari ? bulanTelat(due, b.hari) : 0);
     const cari = (k, m) => b.sel.find(c => c.k === k && c.m === m);
     const masalah = c => c && (c.st === 'TELUSURI' || c.st === 'DIJELASKAN');
     for (let m = 1; m <= b.per; m++) PASANG.forEach(q => {

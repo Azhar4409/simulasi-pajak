@@ -362,7 +362,12 @@ function engine(cut){
 const cutOf=m=>m>=mon(POS)?POS:D(m,lastDay(m));
 const setoranDes=()=>{const L=S.docs.filter(x=>x.tgl&&x.tgl.slice(0,4)===String(Y+1)&&x.tgl<=HARI);
  return L.filter(x=>x.sub==='Bayar pajak'&&+x.masa===0).map(x=>({pajak:x.pajak,masa:12,tgl:x.tgl,nilai:calc(clone(x)).total,ntpn:x.ntpn||''})).concat(PajakInti.setoranJurnal(L).filter(s=>s.masa===0).map(s=>({...s,masa:12})))};
-const due20=m=>D(m+1,20),dueEnd=m=>D(m+1,lastDay(m+1));
+const geser=t=>{const h=new Date(t+'T00:00:00').getDay();return h===6?addD(t,2):h===0?addD(t,1):t};
+const due15=m=>geser(D(m+1,15)),due20=m=>geser(D(m+1,20)),dueEnd=m=>geser(D(m+1,lastDay(m+1)));
+const bulanTelat=(due,tgl)=>{if(!tgl||tgl<=due)return 0;const [y,m,d]=due.split('-').map(Number),[Y1,M1,D1]=tgl.split('-').map(Number);return Math.min(24,Math.max(1,(Y1-y)*12+M1-m+(D1>d?1:0)))};
+/* ss: setoran [{tgl,nilai}]. bayar = bunga atas yang sudah disetor telat, sisa = bunga atas yang belum disetor sampai hari ini */
+const bungaSetor=(wajib,due,ss,hari=HARI)=>{let sisa=wajib,bayar=0,blnBayar=0;[...ss].sort((a,b)=>a.tgl<b.tgl?-1:1).forEach(s=>{const v=Math.min(sisa,s.nilai),b=v>0?bulanTelat(due,s.tgl):0;bayar+=v*KMK*b;blnBayar=Math.max(blnBayar,b);sisa-=v});
+ const kurang=sisa>1000?sisa:0,bln=kurang?bulanTelat(due,hari):0;return {bayar:R(bayar),sisa:R(kurang*KMK*bln),kurang,bln,blnBayar}};
 const dueSPT=(j,m)=>j==='SPT Masa PPN'?dueEnd(m):j.startsWith('SPT Masa')?due20(m):(''+TAHUN.Y+'-04-30');
 const fill=(arr,src)=>{arr.length=0;src.forEach(x=>arr.push(x))};
 const fillObj=(o,src)=>{Object.keys(o).forEach(k=>delete o[k]);Object.assign(o,src)};
@@ -502,16 +507,16 @@ function laporRows(){const rows=[];
   [['SPT Masa PPN',dueEnd(m),500000],['SPT Masa PPh Unifikasi',due20(m),100000],['SPT Masa PPh 21/26',due20(m),100000]].filter(r=>!(S.setup.pkp===false&&r[0]==='SPT Masa PPN')).forEach(([j,due,denda])=>{
    const s=SPT.find(x=>x.jenis===j&&x.masa===m);const late=s?dDiff(due,s.lapor):0;
    let st,cls;if(s){st=late>0?'Terlambat '+late+' hari':'Tepat waktu';cls=late>0?'p-bad':'p-ok'}else if(due<HARI&&!adaObjek(j,m)){st='Tidak ada objek';cls='p-mute'}else if(due<HARI){st='Belum lapor';cls='p-bad'}else if(dDiff(HARI,due)<=31){st='Jatuh tempo '+fd(due);cls='p-warn'}else{st='Belum waktunya';cls='p-mute'}
-   rows.push({jenis:j,masa:m,due,lapor:s?s.lapor:'',st,cls,denda:s&&late>0?denda:0,bpe:s?s.bpe:''})})}
+   rows.push({jenis:j,masa:m,due,lapor:s?s.lapor:'',st,cls,denda:s&&late>0?denda:0,potensi:st==='Belum lapor'?denda:0,bpe:s?s.bpe:''})})}
  const b=SPT.find(x=>x.masa===0);const bd=(''+TAHUN.Y+'-04-30');
- rows.push(b?{jenis:('SPT Tahunan PPh Badan '+TAHUN.lalu),masa:0,due:bd,lapor:b.lapor,st:b.lapor>bd?'Terlambat '+dDiff(bd,b.lapor)+' hari':'Tepat waktu',cls:b.lapor>bd?'p-bad':'p-ok',denda:b.lapor>bd?1000000:0,bpe:b.bpe}:{jenis:('SPT Tahunan PPh Badan '+TAHUN.lalu),masa:0,due:bd,lapor:'',st:'Belum lapor',cls:'p-bad',denda:0,bpe:''});
+ rows.push(b?{jenis:('SPT Tahunan PPh Badan '+TAHUN.lalu),masa:0,due:bd,lapor:b.lapor,st:b.lapor>bd?'Terlambat '+dDiff(bd,b.lapor)+' hari':'Tepat waktu',cls:b.lapor>bd?'p-bad':'p-ok',denda:b.lapor>bd?1000000:0,bpe:b.bpe}:{jenis:('SPT Tahunan PPh Badan '+TAHUN.lalu),masa:0,due:bd,lapor:'',st:bd<HARI?'Belum lapor':'Jatuh tempo '+fd(bd),cls:bd<HARI?'p-bad':'p-warn',denda:0,potensi:bd<HARI?1000000:0,bpe:''});
  return rows}
 function bayarRows(){const rows=[];const p25=+S.setup.pph25||0;
- for(let m=1;m<=12;m++){[['PPN',PPNKB[m],dueEnd(m)],['PPh 21',TX.pph21[m],D(m+1,15)],['PPh 23',TX.pph23[m],D(m+1,15)],['PPh 4(2)',TX.pph42[m],D(m+1,15)],['PPh 22',TX.pph22[m],D(m+1,15)],['PPh 26',TX.pph26[m],D(m+1,15)],['PPN JLN',TX.jln[m],D(m+1,15)],['PPh 25',p25,D(m+1,15)],...(S.setup.skema==='final'?[['PPh final 0,5%',finalBln()[m],D(m+1,15)]]:[])].forEach(([pj,v,due])=>{
+ for(let m=1;m<=12;m++){[['PPN',PPNKB[m],dueEnd(m)],['PPh 21',TX.pph21[m],due15(m)],['PPh 23',TX.pph23[m],due15(m)],['PPh 4(2)',TX.pph42[m],due15(m)],['PPh 22',TX.pph22[m],due15(m)],['PPh 26',TX.pph26[m],due15(m)],['PPN JLN',TX.jln[m],due15(m)],['PPh 25',p25,due15(m)],...(S.setup.skema==='final'?[['PPh final 0,5%',finalBln()[m],due15(m)]]:[])].forEach(([pj,v,due])=>{
    if(pj==='PPN'&&S.setup.pkp===false)return;if(pj==='PPh 25'&&S.setup.skema==='final')return;if(!v&&pj!=='PPN')return;
    const ss=SETOR.filter(x=>x.pajak===pj&&x.masa===m);const s=ss[ss.length-1];const paid=ss.reduce((a,x)=>a+x.nilai,0);const late=s?Math.max(0,dDiff(due,s.tgl)):0;const bln=late>0?Math.ceil(late/30):0;
    let st,cls;if(!v){st='Nihil';cls='p-mute'}else if(s&&paid+1000<v){st='Kurang setor '+rp(v-paid);cls='p-bad'}else if(s){st=late>0?'Telat '+late+' hari':'Tepat waktu';cls=late>0?'p-bad':'p-ok'}else if(due<HARI){st='Belum setor';cls='p-bad'}else{st='Jatuh tempo '+fd(due);cls=dDiff(HARI,due)<=31?'p-warn':'p-mute'}
-   rows.push({pajak:pj,masa:m,v,due,tgl:s?s.tgl:'',ntpn:s?s.ntpn:'',st,cls,bunga:R(v*KMK*bln),paid})})}
+   rows.push({pajak:pj,masa:m,v,due,tgl:s?s.tgl:'',ntpn:s?s.ntpn:'',st,cls,bunga:bungaSetor(v,due,ss).bayar,paid})})}
  return rows}
 const POS_EQ=[
  {k:'pered',n:'Peredaran usaha vs DPP penyerahan SPT PPN',b:m=>TX.dppK[m],s:x=>x.nilai.dppK,j:'SPT Masa PPN'},
@@ -549,7 +554,7 @@ const EQ_BVC=k=>({ppnk:'ppnK',ppnm:'ppnM',pph21:'pph21'})[k]||(/^pot\d\d$/.test(
 window.__eqCatatan=(id,d)=>{const cek=q=>CocokCoretax.status({b:d,c:0},q,window.__ambang()),n=(S.eqNote||{})[id],a=cek(n);if(a.st==='Dijelaskan')return n;const [k,m]=String(id).split('|'),b=m&&EQ_BVC(k),q=b&&((S.cocok||{}).jelas||{})[m+'|'+b];return q&&cek(q).st==='Dijelaskan'?q:null};
 window.__eqJelas=(id,d)=>!!window.__eqCatatan(id,d);
 window.__ambang=()=>CocokCoretax.ambang(S.setup.ambangPajak);
-const SIM={Y,POS,HARI,segarTahun,masaPertama,POSD,BLN,BLNL,D,lastDay,R,rp,rps,pct,esc,fd,fds,addD,dDiff,mon,COA,an,BRG,MITRA,docs,SA,TX,PPNKB,SETOR,ASET,susut,engine,cutOf,EM,MON,SPT,BUPOT,DRAFT,laporRows,bayarRows,ekual,badan,finalBln,omzetBln,persAwal:0,KMK,dueEnd,due20,dueSPT,
+const SIM={bungaSetor,bulanTelat,due15,Y,POS,HARI,segarTahun,masaPertama,POSD,BLN,BLNL,D,lastDay,R,rp,rps,pct,esc,fd,fds,addD,dDiff,mon,COA,an,BRG,MITRA,docs,SA,TX,PPNKB,SETOR,ASET,susut,engine,cutOf,EM,MON,SPT,BUPOT,DRAFT,laporRows,bayarRows,ekual,badan,finalBln,omzetBln,persAwal:0,KMK,dueEnd,due20,dueSPT,
  ppnRate,ppnPar,ppnHitung,ppnTgl,uniPpnK,kodeDariPar,uniMesin,uniDari,jurnalUni,jurnalDocLama,UNI_CFG,calc,jurnalDoc,asetJual,PPH_AK,PAJAK_AK,PRS,genSeed,emptyState,setState,commit,save,rebuild,logAct,clone,rawLine,get S(){return S}};
 window.SIM=SIM;
 /* dipakai layar di luar mesin */
@@ -558,7 +563,7 @@ S=TahunBuku.sajikan(load()||Object.assign(genSeed(),{pid:'contoh'}),Y,tutupTahun
 }
 
 {
-const {DRAFT,ppnRate,ppnPar,calc,jurnalDoc,PAJAK_AK,logAct:_la,Y,POS,BLN,BLNL,D,lastDay,R,rp,rps,pct,esc,fd,fds,addD,dDiff,mon,COA,an,BRG,MITRA,docs,SA,TX,PPNKB,SETOR,ASET,susut,engine,cutOf,EM,MON,SPT,BUPOT,laporRows,bayarRows,ekual,badan,persAwal,KMK,dueEnd,due20}=window.SIM;
+const {DRAFT,ppnRate,ppnPar,calc,jurnalDoc,PAJAK_AK,logAct:_la,Y,POS,BLN,BLNL,D,lastDay,R,rp,rps,pct,esc,fd,fds,addD,dDiff,mon,COA,an,BRG,MITRA,docs,SA,TX,PPNKB,SETOR,ASET,susut,engine,cutOf,EM,MON,SPT,BUPOT,laporRows,bayarRows,ekual,badan,persAwal,KMK,dueEnd,due20,due15}=window.SIM;
 const P={home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
 users:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-6 7-6s7 2.5 7 6M16 4a3.5 3.5 0 0 1 0 7M18 14c2.4.6 4 2.6 4 6"/>',tree:'<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/>',
 flag:'<path d="M5 21V4h11l-2 4 2 4H5"/>',plus:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',inbox:'<path d="M3 13l3-8h12l3 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M3 13h5l1 3h6l1-3h5"/>',
@@ -978,7 +983,7 @@ PG['rekap-pph']=()=>'';/* tempat menu; layarnya dipasang addon */
 PG.lapor=()=>{const f=ST.tab.lj||'Semua';const L=laporRows().filter(r=>(f==='Semua'||r.jenis.includes(f))&&(r.masa===0||r.masa<=Math.min(11,ST.per)));
  return ph('Pajak','Status lapor & denda (L-1)','Tepat waktu, terlambat, atau belum dilapor, untuk setiap jenis SPT dan masa. Tanggal lapor dan nomor BPE diambil dari SPT yang diunggah.')+
  `<div class="card"><div class="chips" style="margin-bottom:10px">${['Semua','PPN','Unifikasi','21/26','Badan'].map(j=>`<button class="chip${j===f?' on':''}" data-tab="lj" data-v="${j}">${j}</button>`).join('')}</div>
- ${tbl(['SPT','Masa','Jatuh tempo','Dilapor','Status','>Denda 7(1)','BPE'],L.map(r=>`<tr><td><b>${esc(r.jenis)}</b></td><td>${masaN(r.masa)}</td><td>${fds(r.due)}</td><td>${r.lapor?fds(r.lapor):'–'}</td><td>${pill(r.st,r.cls)}</td><td class="r">${r.denda?rp(r.denda):''}</td><td>${r.bpe||''}</td></tr>`),'stack')}
+ ${tbl(['SPT','Masa','Jatuh tempo','Dilapor','Status','>Denda 7(1)','BPE'],L.map(r=>`<tr><td><b>${esc(r.jenis)}</b></td><td>${masaN(r.masa)}</td><td>${fds(r.due)}</td><td>${r.lapor?fds(r.lapor):'–'}</td><td>${pill(r.st,r.cls)}</td><td class="r">${r.denda?rp(r.denda):r.potensi?rp(r.potensi)+' <small class="hint">perkiraan</small>':''}</td><td>${r.bpe||''}</td></tr>`),'stack')}
  <p class="hint">Denda telat lapor: SPT Masa PPN Rp500.000, SPT Masa lain Rp100.000, SPT Tahunan Badan Rp1.000.000.</p></div>`+mockNote};
 
 PG.bayar=()=>{const f=ST.tab.bj||'Semua';const L=bayarRows().filter(r=>(f==='Semua'||r.pajak===f)&&r.masa<=Math.min(11,ST.per));
@@ -2215,14 +2220,14 @@ function kew(m){const gj=window.__g21Lebih?window.__g21Lebih(m):{v:0,p:0,n:0};co
  return [
   {k:'PPN',n:'PPN (keluaran − masukan)',spt:'SPT Masa PPN',dasar:TX.dppK[m],buku:ppnNet,wajib:Math.max(0,PPNKB[m]),setor:dueEnd(m),lapor:dueEnd(m),denda:500000,wajibLapor:window.__adaObjek('SPT Masa PPN',m),
    src:`Keluaran ${rp(TX.ppnK[m])} − masukan ${rp(TX.ppnM[m])}${ppnNet>0&&PPNKB[m]<ppnNet?' · dikurangi kompensasi bulan lalu':''}${ppnNet<0?' · lebih bayar dikompensasi ke masa berikut':''}`,setorK:['PPN']},
-  {k:'PPh 21',n:'PPh 21 atas gaji/upah',spt:'SPT Masa PPh 21/26',dasar:TX.bruto21[m]+gj.v,buku:TX.pph21[m]+gj.p,wajib:TX.pph21[m]+gj.p,setor:D(m+1,15),lapor:due20(m),denda:100000,wajibLapor:TX.bruto21[m]+gj.v>0,
+  {k:'PPh 21',n:'PPh 21 atas gaji/upah',spt:'SPT Masa PPh 21/26',dasar:TX.bruto21[m]+gj.v,buku:TX.pph21[m]+gj.p,wajib:TX.pph21[m]+gj.p,setor:due15(m),lapor:due20(m),denda:100000,wajibLapor:TX.bruto21[m]+gj.v>0,
    src:TX.bruto21[m]+gj.v?`Biaya gaji ${rp(TX.bruto21[m]+gj.v)}${gj.n?' · '+gj.n+' belum dipotong':''}${TX.pph21[m]+gj.p?'':' · PPh nihil: tetap wajib lapor SPT 21 (BPA1/BPMP)'}`:'Tidak ada biaya gaji di buku',setorK:['PPh 21']},
-  ...(()=>{const R0=[['PPh 23',o23,'23'],['PPh 4(2)',o42,'42']].map(([J,o,c])=>({k:J,pasal:c,n:J+(c==='42'?' final':'')+' (SPT Unifikasi)',spt:'SPT Masa PPh Unifikasi',...(()=>{const L=docs.filter(x=>inY(x)&&mon(x.tgl)===m&&!objekOf(x)).map(x=>{const t=taxOf([x]);return [t['dpp'+c][m]||0,t['pph'+c][m]||0]});const d=sum(L,z=>z[0]),p=sum(L,z=>z[1])+sum(o,harus);return {dasar:sum(o,x=>x.dpp)+d,buku:p,wajib:p,wajibLapor:o.length>0||d>0||p>0}})(),setor:D(m+1,15),lapor:due20(m),denda:0,
+  ...(()=>{const R0=[['PPh 23',o23,'23'],['PPh 4(2)',o42,'42']].map(([J,o,c])=>({k:J,pasal:c,n:J+(c==='42'?' final':'')+' (SPT Unifikasi)',spt:'SPT Masa PPh Unifikasi',...(()=>{const L=docs.filter(x=>inY(x)&&mon(x.tgl)===m&&!objekOf(x)).map(x=>{const t=taxOf([x]);return [t['dpp'+c][m]||0,t['pph'+c][m]||0]});const d=sum(L,z=>z[0]),p=sum(L,z=>z[1])+sum(o,harus);return {dasar:sum(o,x=>x.dpp)+d,buku:p,wajib:p,wajibLapor:o.length>0||d>0||p>0}})(),setor:due15(m),lapor:due20(m),denda:0,
    src:(o.length?`${o.length} trx${o.some(x=>!x.pph)?' · '+o.filter(x=>!x.pph).length+' belum dipotong':''}`:'Tidak ada biaya objek '+J)+' · setor KAP '+UNIK[c],setorK:[J]}));
-   window.__uniAktif().filter(c=>c==='22'||c==='26').forEach(c=>{const J=UNIN[c];R0.push({k:J,pasal:c,n:J+' (SPT Unifikasi)',spt:'SPT Masa PPh Unifikasi',dasar:TX['dpp'+c][m]||0,buku:TX['pph'+c][m]||0,wajib:TX['pph'+c][m]||0,setor:D(m+1,15),lapor:due20(m),denda:0,wajibLapor:!!(TX['dpp'+c][m]||TX['pph'+c][m]),src:'Dari jurnal yang memotong/memungut '+J+' · setor KAP '+UNIK[c],setorK:[J]})});
+   window.__uniAktif().filter(c=>c==='22'||c==='26').forEach(c=>{const J=UNIN[c];R0.push({k:J,pasal:c,n:J+' (SPT Unifikasi)',spt:'SPT Masa PPh Unifikasi',dasar:TX['dpp'+c][m]||0,buku:TX['pph'+c][m]||0,wajib:TX['pph'+c][m]||0,setor:due15(m),lapor:due20(m),denda:0,wajibLapor:!!(TX['dpp'+c][m]||TX['pph'+c][m]),src:'Dari jurnal yang memotong/memungut '+J+' · setor KAP '+UNIK[c],setorK:[J]})});
    (R0.find(r=>r.wajibLapor)||R0[0]).denda=100000;return R0})(),
-  ...(TX.jln[m]?[{k:'PPN JLN',n:'PPN jasa luar negeri',spt:null,dasar:0,buku:TX.jln[m],wajib:TX.jln[m],setor:D(m+1,15),lapor:due20(m),denda:0,wajibLapor:false,src:'PPN jasa dari luar negeri yang disetor sendiri',setorK:['PPN JLN']}]:[]),
-  {k:'PPh 25',n:'Angsuran PPh 25',spt:null,dasar:0,buku:p25,wajib:p25,setor:D(m+1,15),lapor:due20(m),denda:0,wajibLapor:false,src:p25?'Dari profil (angsuran bulanan); setelah dibayar dan ada NTPN dianggap sudah lapor':'Tidak ada angsuran',setorK:['PPh 25']},...(SIM.S.setup.skema==='final'?[{k:'PPh final 0,5%',n:'PPh final 0,5%',spt:null,dasar:SIM.omzetBln()[m],buku:SIM.finalBln()[m],wajib:SIM.finalBln()[m],setor:D(m+1,15),lapor:due20(m),denda:0,wajibLapor:false,src:'0,5% dari omzet bulan ini',setorK:['PPh final 0,5%']}]:[])]}
+  ...(TX.jln[m]?[{k:'PPN JLN',n:'PPN jasa luar negeri',spt:null,dasar:0,buku:TX.jln[m],wajib:TX.jln[m],setor:due15(m),lapor:due20(m),denda:0,wajibLapor:false,src:'PPN jasa dari luar negeri yang disetor sendiri',setorK:['PPN JLN']}]:[]),
+  {k:'PPh 25',n:'Angsuran PPh 25',spt:null,dasar:0,buku:p25,wajib:p25,setor:due15(m),lapor:due20(m),denda:0,wajibLapor:false,src:p25?'Dari profil (angsuran bulanan); setelah dibayar dan ada NTPN dianggap sudah lapor':'Tidak ada angsuran',setorK:['PPh 25']},...(SIM.S.setup.skema==='final'?[{k:'PPh final 0,5%',n:'PPh final 0,5%',spt:null,dasar:SIM.omzetBln()[m],buku:SIM.finalBln()[m],wajib:SIM.finalBln()[m],setor:due15(m),lapor:due20(m),denda:0,wajibLapor:false,src:'0,5% dari omzet bulan ini',setorK:['PPh final 0,5%']}]:[])]}
 function hak(m){const bp=BUPOT.filter(x=>x.arah==='Diterima'&&x.masa===m);
  return [['PPN masukan dapat dikreditkan',TX.ppnM[m],'Faktur masukan di buku; cocokkan dengan Coretax di "Cocokkan faktur masukan"'],
   ['Bukti potong dari pelanggan/bank (kredit pajak)',sum(bp,x=>x.pph),bp.length?bp.length+' bupot diterima':'Belum ada bupot diterima'],
@@ -2235,7 +2240,7 @@ function pemenuhan(m){return kew(m).map(r=>{
  const dilapor=!spt?null:r.k==='PPN'?(+spt.nilai.ppnK||0)-(+spt.nilai.ppnM||0):r.pasal?window.__uniSpt(spt)[r.pasal].pph:(+spt.nilai.pph||0);
  const kurang=Math.max(0,r.wajib-disetor);const perluLapor=r.wajibLapor||!!spt;
  const lateS=kurang>1000&&r.setor<SIM.HARI?dDiff(r.setor,SIM.HARI):(ss.length&&r.wajib?Math.max(0,dDiff(r.setor,tglS)):0);
- const bunga=R((kurang>1000?kurang:(lateS?r.wajib:0))*KMK*Math.ceil(lateS/30));
+ const hitung=SIM.bungaSetor(r.wajib,r.setor,ss),bunga=hitung.bayar+hitung.sisa;
  const lateL=spt?Math.max(0,dDiff(r.lapor,spt.lapor)):(perluLapor&&r.lapor<SIM.HARI?dDiff(r.lapor,SIM.HARI):0);
  const denda=perluLapor&&lateL>0?r.denda:0;
  const sel=dilapor==null?r.buku-disetor:r.buku-dilapor;
@@ -2248,7 +2253,7 @@ function pemenuhan(m){return kew(m).map(r=>{
  else if((r.wajib&&r.setor<SIM.HARI)||(perluLapor&&r.lapor<SIM.HARI)){st='Terlambat';cls='p-bad'}
  else if(dekat(r.setor)||dekat(r.lapor)){st='Hampir lewat';cls='p-warn'}
  else{st='Belum jatuh tempo';cls='p-mute'}
- return {...r,m,disetor,tglS,ntpn:ss.map(s=>s.ntpn).filter(Boolean).join(', '),spt,dilapor,sel,kurang,bunga,denda,st,cls,perluLapor}})}
+ return {...r,sptJ:r.spt,hitung,m,disetor,tglS,ntpn:ss.map(s=>s.ntpn).filter(Boolean).join(', '),spt,dilapor,sel,kurang,bunga,denda,st,cls,perluLapor}})}
 const allPem=()=>{const o=[];for(let m=1;m<=ST.per;m++)pemenuhan(m).forEach(r=>o.push(r));return o};window.__allPem=allPem;
 
 const DOK=[['ntpn','Bukti setor / NTPN',1],['spt','SPT induk + BPE',1],['fk','Daftar faktur keluaran (ekspor Coretax)',1],['fm','Daftar faktur masukan (ekspor Coretax)',1],
@@ -2335,7 +2340,7 @@ window.__korFiskal=e=>RekonFiskal.koreksi(usulan(e));window.__usulanFiskal=usula
 const stPill=(t,c)=>pill(t,c);
 PG.kewajiban=()=>{const m=masaSel();const K=kew(m),P=pemenuhan(m);
  return ph('Pajak · 1. Kewajiban dari buku','Kewajiban pajak masa '+BLNL[m-1]+' '+Y,'Buku ditutup per akhir bulan; dari situ muncul kewajiban (PPh 21, PPh 23/4(2), PPN, PPh 25) dan hak (PPN masukan, bupot pelanggan) masa itu, lengkap dengan batas setor & lapor di bulan berikutnya.',selMasa())+
- `<div class="grid g4" style="margin-bottom:16px">${kpi('pay','c1','Wajib setor',rp(sum(K,r=>r.wajib)),'masa '+BLN[m-1])}${kpi('warn','c4','Belum dipenuhi',P.filter(r=>/Terlambat|kurang|belum lapor/i.test(r.st)).length+' kewajiban','lihat Pemenuhan')}${kpi('send','c3','Batas setor PPh',fd(D(m+1,15)),'lapor PPh '+fd(due20(m)))}${kpi('cal','c2','Batas PPN',fd(dueEnd(m)),'setor & lapor')}</div>`+
+ `<div class="grid g4" style="margin-bottom:16px">${kpi('pay','c1','Wajib setor',rp(sum(K,r=>r.wajib)),'masa '+BLN[m-1])}${kpi('warn','c4','Belum dipenuhi',P.filter(r=>/Terlambat|kurang|belum lapor/i.test(r.st)).length+' kewajiban','lihat Pemenuhan')}${kpi('send','c3','Batas setor PPh',fd(due15(m)),'lapor PPh '+fd(due20(m)))}${kpi('cal','c2','Batas PPN',fd(dueEnd(m)),'setor & lapor')}</div>`+
  `<div class="card"><h3>Kewajiban menurut buku</h3>${tbl(['Pajak','>Dasar (buku)','>Wajib setor','Batas setor','Batas lapor','Asal angka','Status'],K.map((r,i)=>`<tr><td><b>${r.n}</b></td><td class="r">${rp(r.dasar)}</td><td class="r"><b>${rp(r.wajib)}</b></td><td>${fd(r.setor)}</td><td>${r.spt||r.k==='PPh 25'?fd(r.lapor):'–'}</td><td class="hint">${esc(r.src)}</td><td>${stPill(P[i].st,P[i].cls)}</td></tr>`),'stack')}
  <p class="hint">PPh 23/4(2) dihitung dari SEMUA biaya objek (sewa, jasa) termasuk yang lupa dipotong, memakai tarif dari COA induk. Contoh: gaji Maret dicatat 31 Maret → PPh 21 masa Maret disetor paling lambat 15 April dan dilapor 20 April.</p></div>
  <div class="card" style="margin-top:16px"><h3>Hak pajak masa ini</h3>${tbl(['Hak','>Nilai','Keterangan'],hak(m).map(h=>`<tr><td>${h[0]}</td><td class="r">${rp(h[1])}</td><td class="hint">${esc(h[2])}</td></tr>`))}</div>
@@ -2458,7 +2463,7 @@ PG.kewajiban=()=>{const m=masaSel();const P=pemenuhan(m);const G=akunPajak(m);co
  const u23=L('PPh 23'),u42=L('PPh 4(2)');
  const ndTot=sum(ND.filter(x=>x.arah>0),x=>x.v);
  return ph('Pajak · 1. Kewajiban dari buku','Pajak masa '+BLNL[m-1]+' '+Y,'Akun mana saja yang menimbulkan kewajiban pajak dan hak pajak bulan ini, berikut jumlahnya. Hanya akun yang ada transaksinya yang tampil.',selMasa())+
- `<div class="card" style="margin-bottom:16px;display:flex;gap:16px;flex-wrap:wrap;align-items:center"><div style="flex:1;min-width:240px"><small class="hint">Total pajak yang harus disetor dari buku masa ${BLN[m-1]}</small><div style="font-size:30px;font-weight:800">Rp${rp(sum(P,r=>r.wajib))}</div><small class="hint">${P.filter(r=>/Terlambat|kurang|belum lapor/i.test(r.st)).length?'<b style="color:var(--red)">Ada yang terlambat/kurang — lihat kartu merah</b>':'Batas terdekat '+fd(D(m+1,15))}</small></div>
+ `<div class="card" style="margin-bottom:16px;display:flex;gap:16px;flex-wrap:wrap;align-items:center"><div style="flex:1;min-width:240px"><small class="hint">Total pajak yang harus disetor dari buku masa ${BLN[m-1]}</small><div style="font-size:30px;font-weight:800">Rp${rp(sum(P,r=>r.wajib))}</div><small class="hint">${P.filter(r=>/Terlambat|kurang|belum lapor/i.test(r.st)).length?'<b style="color:var(--red)">Ada yang terlambat/kurang — lihat kartu merah</b>':'Batas terdekat '+fd(due15(m))}</small></div>
  <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn o" href="#cetakan-djp">Unduh cetakan DJP</a><a class="btn o" href="#buat-xml">Buat XML</a><a class="btn" href="#pemenuhan">Pemenuhan →</a></div></div>`+
  `<div class="grid g2">`+
  card('PPN',st('PPN'),L('PPN'),o=>o.p>=0?'keluaran Rp'+rp(o.p):'masukan Rp'+rp(-o.p),DH.PPN,TX.ppnK[m]-TX.ppnM[m]<0?' · lebih bayar dikompensasi':'')+
@@ -6348,7 +6353,7 @@ function indikasi(){const eq=ekual(),B0=badan(E().cut),L=E().L,lain=[],br=B0.ske
  if(smb>0&&((SS().fiskal||{})['kor:5409-01']||{}).st==='Ditolak')lain.push({id:'lain:sumbangan',judul:'Sumbangan dibiayakan tanpa koreksi fiskal',risiko:'Rendah',pokok:R(smb*br),tindakan:'Periksa lagi koreksinya di Rekon fiskal.',ke:'rekon-fiskal',dh:[]});
  if(B0.fiskal<0)lain.push({id:'lain:rugi',judul:'Rugi fiskal sampai '+BLNL[ST.per-1],risiko:'Sedang',tindakan:'Siapkan rincian harga pokok dan beban.',ke:'rekap-pph'});
  if(L.pj>0&&L.kotor/L.pj<.08)lain.push({id:'lain:margin',judul:`Laba kotor hanya ${pct(L.kotor/L.pj)} dari penjualan`,risiko:'Sedang',tindakan:'Siapkan penjelasan harga pokok. Batas 8% ini patokan aplikasi, bukan patokan DJP.',ke:'review'});
- return SD.indikasi({sel:eq.flatMap(p=>p.cells.map(c=>({k:p.k,m:c.m,b:c.b,s:c.s,d:c.d,st:c.st}))),lapor:SIM.laporRows(),bayar:SIM.bayarRows(),per:ST.per,hari:SIM.HARI,bunga:SIM.KMK,jatuh:(p,m)=>p==='PPN'?dueEnd(m):D(m+1,15),lain})}
+ return SD.indikasi({sel:eq.flatMap(p=>p.cells.map(c=>({k:p.k,m:c.m,b:c.b,s:c.s,d:c.d,st:c.st}))),lapor:SIM.laporRows(),bayar:SIM.bayarRows(),per:ST.per,hari:SIM.HARI,bunga:SIM.KMK,jatuh:(p,m)=>p==='PPN'?dueEnd(m):due15(m),lain})}
 window.__indikasiSp2dk=indikasi;
 /* dasar hukum hanya dari koleksi aturan aplikasi */
 const dasar=L=>(L||[]).map(k=>typeof k==='number'?(ATURAN_PAJAK.find(a=>a.id===k)||{}).a:(window.__dhPajak||{})[k]).filter(Boolean);
@@ -7324,6 +7329,56 @@ window.__hakWajib=()=>{const p=masa(),B=buku(p),C=cek(p),bagian=(g,t,L)=>[{g:'hd
   baris:[...bagian('wajib','A. Kewajiban: pajak yang harus dibayar',B.wajib),...bagian('hak','B. Hak: pajak yang bisa dikreditkan',B.hak),...(C.length?[{g:'hd',s:['C. Perlu dicek: nilai transaksi yang pajaknya belum dicatat (tidak dijumlahkan)']},...C.map(r=>({s:[r.a,nm(r.a)+' ('+r.pj+')','','','',R(r.v)]}))]:[])]}};
 })();
 
+/* ===== Monitoring pelaporan & potensi sanksi: tabel 12 bulan, satu baris per SPT dan per setoran =====
+   Angkanya dari window.__allPem (buku, NTPN, SPT + BPE). Bunga dan batas waktu dihitung SIM.bungaSetor dan due15/due20/dueEnd. ===== */
+(()=>{
+const HR=()=>SIM.HARI,KODE={'SPT Masa PPN':'PPN','SPT Masa PPh Unifikasi':'PPh Unifikasi','SPT Masa PPh 21/26':'PPh 21/26'};
+const W={tepat:'p-ok',telat:'p-bad',lewat:'p-bad',segera:'p-warn',nanti:'p-mute'};
+const jml=(L,f)=>L.reduce((s,x)=>s+(+f(x)||0),0);
+const mulai=()=>Math.min(SIM.masaPertama(),12);
+
+/* satu kewajiban: {jalur lapor|setor, n, m, due, tgl, st, teks, nilai, kurang, sanksi, dasar} */
+function data(){const P=window.__allPem().filter(r=>r.m>=mulai()),L=[];
+ for(let m=mulai();m<=ST.per;m++){const akhir=D(m,lastDay(m));
+  SptMasa.JENIS.forEach(j=>{const R1=P.filter(r=>r.m===m&&r.sptJ===j);if(!R1.some(r=>r.perluLapor))return;const due=R1[0].lapor,s=SPT.find(x=>x.jenis===j&&x.masa===m),tgl=s?s.lapor:'',tl=Math.max(0,dDiff(due,tgl||HR())),st=SptMasa.statusMonitor({tgl,due,akhir,hariIni:HR()});
+   L.push({jalur:'lapor',n:j,m,due,tgl,st,telat:tl,no:s?s.bpe||'':'',nilai:null,kurang:0,sanksi:tl?jml(R1,r=>r.denda):0,dasar:tl?'Denda Pasal 7 UU KUP':''})});
+  P.filter(r=>r.m===m&&(r.wajib>0||r.disetor>0)).forEach(r=>{const b=r.hitung,lunas=r.wajib>0?!b.kurang:true,tgl=lunas?r.tglS:'',st=r.wajib>0?SptMasa.statusMonitor({tgl,due:r.setor,akhir,hariIni:HR(),telat:b.bayar>0}):'tepat';
+   L.push({jalur:'setor',n:r.k,m,due:r.setor,tgl,st,telat:Math.max(0,dDiff(r.setor,tgl||HR())),no:r.ntpn,nilai:r.wajib,kurang:b.kurang,bayar:r.disetor,sanksi:r.bunga,dasar:r.bunga?`Bunga ${(SIM.KMK*100).toFixed(2).replace('.',',')}% x ${Math.max(b.bln,b.blnBayar)} bulan`:''})})}
+ const T=SIM.laporRows().find(r=>r.masa===0);if(T&&(SS().docs.length||T.lapor))L.push({jalur:'tahunan',n:T.jenis,m:0,due:T.due,tgl:T.lapor,st:SptMasa.statusMonitor({tgl:T.lapor,due:T.due,akhir:TAHUN.lalu+'-12-31',hariIni:HR()}),telat:Math.max(0,dDiff(T.due,T.lapor||HR())),no:T.bpe||'',nilai:null,kurang:0,sanksi:T.denda||T.potensi||0,dasar:T.denda||T.potensi?'Denda Pasal 7 UU KUP':''});
+ return L}
+const kata=r=>({tepat:r.jalur==='setor'?'Disetor tepat waktu':'Dilapor tepat waktu',telat:(r.jalur==='setor'?'Disetor':'Dilapor')+' telat '+r.telat+' hari',lewat:(r.jalur==='setor'?(r.bayar?'Kurang setor':'Belum disetor'):'Belum dilapor')+', lewat '+r.telat+' hari',segera:'Batas '+fd(r.due),nanti:'Belum waktunya'})[r.st];
+const pendek=r=>({tepat:'Tepat',telat:'Telat',lewat:r.jalur==='setor'&&r.bayar?'Kurang':'Belum',segera:fds(r.due).slice(0,5),nanti:'Nanti'})[r.st];
+window.__monitorRows=data;
+
+const pilih=()=>{const v=+ST.km;return v>=mulai()&&v<=ST.per?v:Math.min(ST.per,Math.max(mulai(),window.__masaAwal()))};
+function tabel(L){const grup=(jalur,judul,nama)=>{const N=[...new Set(L.filter(r=>r.jalur===jalur).map(r=>r.n))];if(!N.length)return '';
+  return `<tr class="mnG"><th colspan="14" scope="colgroup">${judul}</th></tr>`+N.map(n=>{const B=L.filter(r=>r.jalur===jalur&&r.n===n),s=jml(B,r=>r.sanksi);return `<tr><th scope="row">${esc(nama(n))}</th>${BLNL.map((_,i)=>{const r=B.find(x=>x.m===i+1);return `<td${i+1===pilih()?' class="kini"':''}>${r?`<button type="button" class="pill ${W[r.st]}" data-mn="${i+1}" title="${esc(kata(r))}" aria-label="${esc(nama(n)+' '+BLNL[i]+': '+kata(r))}">${pendek(r)}</button>`:'<span class="hint">–</span>'}</td>`}).join('')}<td class="r"><b>${s?rp(s):'–'}</b></td></tr>`}).join('')};
+ return `<div class="scroll"><table class="mnT"><thead><tr><th>Kewajiban</th>${BLN.map((b,i)=>`<th${i+1===pilih()?' class="kini"':''}>${b}</th>`).join('')}<th class="r">Sanksi</th></tr></thead><tbody>${grup('lapor','Pelaporan SPT',n=>'SPT '+KODE[n])}${grup('setor','Penyetoran pajak',n=>n)}</tbody></table></div>`}
+const tombol=r=>['tepat','telat'].includes(r.st)?(r.no?`<small class="hint">${r.jalur==='setor'?'NTPN':'BPE'} ${esc(r.no)}</small>`:r.jalur==='setor'?'<small class="hint">NTPN belum diisi</small>':'<small class="hint">BPE belum diisi</small>'):r.st==='nanti'?'':`<button type="button" class="btn s o" data-mna="${r.jalur}" data-n="${esc(r.n)}" data-m="${r.m}" data-v="${R(r.kurang||r.nilai||0)}">${r.jalur==='setor'?'Catat setoran':'Unggah SPT'}</button>`;
+const baris=(r,masa)=>`<tr>${masa?`<td>${r.m?BLNL[r.m-1]:'Tahunan'}</td>`:''}<td><b>${esc(r.jalur==='setor'?'Setor '+r.n:r.n)}</b></td><td>${fd(r.due)}</td><td>${pill(kata(r),W[r.st])}${r.kurang&&r.bayar?`<br><small class="hint">sudah ${rp(r.bayar)} dari ${rp(r.nilai)}</small>`:''}</td><td class="r">${r.jalur!=='setor'?'–':rp(r.kurang||r.nilai)}</td><td class="r">${r.sanksi?rp(r.sanksi)+`<br><small class="hint">${esc(r.dasar)}</small>`:'–'}</td><td>${tombol(r)}</td></tr>`;
+const urut=(a,b)=>a.due<b.due?-1:a.due>b.due?1:0;
+
+PG.pemenuhan=()=>{const L=data(),m=pilih(),A=L.filter(r=>r.st==='lewat'),G=L.filter(r=>r.st==='segera'),lapor=L.filter(r=>r.jalur!=='setor'&&r.st!=='nanti'),T=L.find(r=>r.jalur==='tahunan'),den=jml(L.filter(r=>r.jalur!=='setor'),r=>r.sanksi),bng=jml(L.filter(r=>r.jalur==='setor'),r=>r.sanksi),B=L.filter(r=>r.m===m).sort(urut);
+ return ph('Pajak','Monitoring pelaporan & potensi sanksi','SPT mana yang sudah dilapor, pajak mana yang sudah disetor, dan perkiraan sanksinya. Posisi per '+fd(HR())+'.',`<a class="btn o" href="#upload-spt">Unggah SPT</a>`)+
+ `<div class="grid g4" style="margin-bottom:16px">${kpi('warn','c4','Kewajiban lewat batas',A.length,A.length?A.filter(r=>r.jalur!=='setor').length+' belum lapor · '+A.filter(r=>r.jalur==='setor').length+' belum lunas':'tidak ada')}${kpi('clock','c3','Kewajiban belum lewat batas',G.length,G.length?'terdekat '+fd([...G].sort(urut)[0].due):'tidak ada')}${kpi('check','c2','SPT sudah dilapor',lapor.filter(r=>r.tgl).length+' dari '+lapor.length,'yang masanya sudah berakhir')}${kpi('coin','c1','Perkiraan sanksi',rps(den+bng),'denda '+rps(den)+' · bunga '+rps(bng))}</div>
+ <div class="card" style="margin-bottom:16px"><h3>Tahun ${Y} ${leg([['Tepat waktu','#16a34a'],['Belum, batasnya belum lewat','#d97706'],['Telat atau lewat batas','#dc2626']])}</h3><p class="hint" style="margin-top:0">Klik satu kotak untuk melihat rinciannya di bawah. Tanda – berarti tidak ada kewajibannya di buku.</p>${L.some(r=>r.m)?tabel(L):'<p class="hint">Belum ada transaksi di buku.</p>'}
+ ${T?`<p style="margin:12px 0 0">${esc(T.n)}: ${pill(kata(T),W[T.st])}${T.sanksi?' perkiraan denda Rp'+rp(T.sanksi):''} ${T.st==='lewat'||T.st==='segera'?tombol(T):''}</p>`:''}
+ ${A.some(r=>r.jalur!=='setor')?'<p class="note" style="margin:12px 0 0">Merah bisa juga berarti SPT-nya sudah dilapor di Coretax, tetapi belum diunggah ke sini. Pastikan dulu ke klien.</p>':''}</div>
+ <div class="card" id="mnMasa" style="margin-bottom:16px;scroll-margin-top:90px"><h3>Rincian masa ${BLNL[m-1]} ${Y}</h3>${B.length?tbl(['Kewajiban','Batas','Status','>Nilai pajak','>Perkiraan sanksi',''],B.map(r=>baris(r)),'stack'):'<p class="hint">Tidak ada kewajiban di masa ini.</p>'}</div>
+ <div class="card"><h3>Yang harus dibereskan <span class="m">${A.length+G.length}</span></h3>${A.length+G.length?tbl(['Masa','Kewajiban','Batas','Status','>Nilai pajak','>Perkiraan sanksi',''],[...A,...G].sort(urut).map(r=>baris(r,1)),'stack'):'<p class="hint">Semua sudah beres.</p>'}
+ <p class="hint">Denda telat lapor: SPT Masa PPN Rp500.000, SPT Masa PPh Rp100.000, SPT Tahunan Badan Rp1.000.000. Bunga telat setor memakai tarif contoh ${(SIM.KMK*100).toFixed(2).replace('.',',')}% per bulan, paling lama 24 bulan; tarif resminya berubah tiap bulan. Batas yang jatuh hari Sabtu atau Minggu digeser ke Senin; hari libur nasional belum dihitung. Ini perkiraan. Yang ditagih adalah angka di STP.</p></div>`};
+
+window.__monitorUnduh=()=>{const L=data(),g=(j,t)=>{const B=L.filter(r=>r.jalur===j&&r.st!=='nanti').sort((a,b)=>a.m-b.m);return B.length?[{g:'hd',s:[t]},...B.map(r=>({s:[r.m?BLN[r.m-1]:'Tahunan',r.jalur==='setor'?r.n:r.n.replace('SPT Masa ','SPT '),fds(r.due),r.tgl?fds(r.tgl):'-',kata(r),r.jalur==='setor'?R(r.nilai):'',r.jalur==='setor'?R(r.kurang):'',R(r.sanksi)||''],})),{g:'sub',s:['','Jumlah','','','',j==='setor'?R(jml(B,r=>r.nilai)):'',j==='setor'?R(jml(B,r=>r.kurang)):'',R(jml(B,r=>r.sanksi))]}]:[]};
+ const baris=[...g('lapor','A. Pelaporan SPT Masa'),...g('tahunan','B. SPT Tahunan'),...g('setor','C. Penyetoran pajak')];
+ return {nama:'Monitoring pajak',judul:'Monitoring Pelaporan dan Perkiraan Sanksi Pajak',periode:'Tahun '+Y+', posisi '+fd(HR())+'. Sanksi berupa perkiraan',berkas:'Monitoring pajak '+Y,lebar:1,kosong:!baris.length,kolom:[{t:'Masa',p:1},{t:'Kewajiban'},{t:'Batas',p:1},{t:'Dipenuhi',p:1},{t:'Status'},{t:'Nilai pajak',r:1},{t:'Kurang setor',r:1},{t:'Perkiraan sanksi',r:1}],baris:[...baris,...(baris.length?[{g:'tot',s:['','Jumlah perkiraan sanksi','','','','','',R(jml(L,r=>r.sanksi))]}]:[])]}};
+
+V.addEventListener('click',e=>{const c=e.target.closest('[data-mn]');if(c){ST.km=+c.dataset.mn;rerender();const h=document.getElementById('mnMasa');if(h)h.scrollIntoView({behavior:'smooth',block:'start'});return}
+ const b=e.target.closest('[data-mna]');if(!b)return;const {n,m,v}=b.dataset;if(+m)ST.km=+m;
+ if(b.dataset.mna!=='setor'){ST.sptJ=n;location.hash='upload-spt';return}
+ ST.tl='Bayar pajak';location.hash='transaksi-lain';setTimeout(()=>{const f=document.getElementById('fLain');if(!f||!f.elements.pajak)return;f.elements.pajak.value=n;f.elements.masa.value=m;f.elements.nilai.value=v;f.elements.nilai.dispatchEvent(new Event('input',{bubbles:true}))},150)});
+const css=document.createElement('style');css.textContent='.mnT{min-width:820px;width:100%}.mnT th,.mnT td{padding:7px 2px;text-align:center;white-space:nowrap}.mnT th:first-child{text-align:left;padding-left:8px;font-weight:600}.mnT .r{text-align:right;padding-right:8px}.mnT .mnG th{background:var(--soft);font-size:13px;color:var(--mute)}.mnT .kini{background:var(--soft)}.mnT button.pill{border:0;cursor:pointer;font:inherit;font-size:11.5px;font-weight:600;padding:4px 6px;white-space:nowrap;min-height:28px}.mnT button.pill:focus-visible{outline:2px solid var(--blue,#2563eb);outline-offset:2px}';document.head.appendChild(css);
+})();
+
 /* ===== Dokumen pajak dari Coretax: kelengkapan per masa dan berkas yang diunggah klien =====
    Berkas disimpan di S.bukti dengan kunci pajak:<masa>:<jenis>:<waktu>, jadi ikut jalur lampiran yang sama (isi diperiksa server, akun klien boleh menambah).
    "Lengkap" dihitung dari data yang sudah dicatat (SPT, lampiran, NTPN); berkas yang belum dicatat ditandai supaya konsultan menyalinnya. ===== */
@@ -7338,7 +7393,7 @@ const xlsx=b=>/\.xlsx$/i.test(b.n||'');
 /* satu baris = satu masa; tiap kolom: perlu atau tidak, sudah dicatat atau belum, dan apakah berkasnya sudah ada */
 const KOLOM=[['spt-ppn','SPT PPN'],['spt-uni','SPT PPh Unifikasi'],['spt-21','SPT PPh 21'],['fk','Faktur keluaran'],['fm','Faktur masukan'],['bpd','Bukti potong dibuat'],['ntpn','Bukti setor (NTPN)']];
 const NMS={'spt-ppn':'SPT Masa PPN','spt-uni':'SPT Masa PPh Unifikasi','spt-21':'SPT Masa PPh 21/26'};
-function masa(m,F){const B=window.__bvc,spt=j=>SPT.find(s=>s.jenis===j&&s.masa===m),row=j=>SIM.laporRows().find(r=>r.jenis===j&&r.masa===m)||{},due={ppn:(row(NMS['spt-ppn'])||{}).due||SIM.D(m+1,SIM.lastDay(m+1)),pph:SIM.D(m+1,20)};
+function masa(m,F){const B=window.__bvc,spt=j=>SPT.find(s=>s.jenis===j&&s.masa===m),row=j=>SIM.laporRows().find(r=>r.jenis===j&&r.masa===m)||{},due={ppn:(row(NMS['spt-ppn'])||{}).due||SIM.D(m+1,SIM.lastDay(m+1)),pph:due20(m)};
  const punya=j=>F.some(f=>+f.m===m&&f.j===j),st=(j,d)=>({j,...SM.statusDokumen({hariIni:SIM.HARI,mulai:SIM.D(m,SIM.lastDay(m)),berkas:punya(j),...d})}),P=spt(NMS['spt-ppn']),N=spt(NMS['spt-uni']);
  const lap=j=>{const s=spt(NMS[j]);return st(j,{perlu:!!s||window.__adaObjek(NMS[j],m),ada:!!s&&!!String(s.bpe||'').trim(),kurang:s?'Kurang BPE':'',due:j==='spt-ppn'?due.ppn:due.pph})};
  const byr=SIM.bayarRows().filter(r=>r.masa===m&&r.v>0),sudah=byr.filter(r=>r.tgl),ntpn=byr.filter(r=>r.ntpn);
@@ -7523,7 +7578,7 @@ function lajur(){const L=window.__lajur(),DK=v=>[ada(v)&&v>0?R(v):'',ada(v)&&v<0
 
 /* halaman: [laporan yang diunduh, nama berkas, tombol Excel bawaan sudah ada] */
 const HAL={lk:[()=>[lr(),nrc(),kas(metode())],'Laporan keuangan'],'arus-kas':[()=>[kas(metode())],'Arus kas'],'lr-fiskal':[()=>{const r=window.__lrFiskal();return [{...r,periode:sampai()+(r.status?'. '+r.status:''),ttd:ttd()}]},'Laba rugi fiskal'],'neraca-coretax':[()=>{const r=window.__neracaCoretax();return [{...r,periode:per()+'. '+r.status,ttd:ttd()}]},'Neraca Coretax'],'neraca-lajur':[()=>[lajur()],'Neraca lajur',1],'jurnal-umum':[()=>[jurnal()],'Jurnal umum',1],
- 'buku-besar':[()=>[tabv('bb',['Neraca saldo','Buku besar'])==='Buku besar'?besar(!!ST.unSemua):nsaldo()]],umur:[()=>[window.__umUnduh()]],kewajiban:[()=>[{...window.__hakWajib(),ttd:ttd()}]]};
+ 'buku-besar':[()=>[tabv('bb',['Neraca saldo','Buku besar'])==='Buku besar'?besar(!!ST.unSemua):nsaldo()]],umur:[()=>[window.__umUnduh()]],kewajiban:[()=>[{...window.__hakWajib(),ttd:ttd()}]],pemenuhan:[()=>[{...window.__monitorUnduh(),ttd:ttd()}]]};
 const tombol=k=>(k==='buku-besar'&&tabv('bb',['Neraca saldo','Buku besar'])==='Buku besar'?`<label class="unSemua"><input type="checkbox" id="unSemua"${ST.unSemua?' checked':''}> Semua akun</label>`:'')+(HAL[k][2]?'':`<button type="button" class="btn o" data-un="xlsx" data-hal="${k}">Unduh Excel</button>`)+`<button type="button" class="btn o" data-un="pdf" data-hal="${k}">Unduh PDF</button>`;
 Object.keys(HAL).forEach(k=>{const lama=PG[k];PG[k]=()=>lama().replace(/^(<div class="ph"><div>[\s\S]*?<\/div>)(<div class="acts">)?/,(_,a,b)=>a+'<div class="acts">'+tombol(k)+(b?'':'</div>'))});
 

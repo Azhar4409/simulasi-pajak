@@ -362,7 +362,12 @@ function engine(cut){
 const cutOf=m=>m>=mon(POS)?POS:D(m,lastDay(m));
 const setoranDes=()=>{const L=S.docs.filter(x=>x.tgl&&x.tgl.slice(0,4)===String(Y+1)&&x.tgl<=HARI);
  return L.filter(x=>x.sub==='Bayar pajak'&&+x.masa===0).map(x=>({pajak:x.pajak,masa:12,tgl:x.tgl,nilai:calc(clone(x)).total,ntpn:x.ntpn||''})).concat(PajakInti.setoranJurnal(L).filter(s=>s.masa===0).map(s=>({...s,masa:12})))};
-const due20=m=>D(m+1,20),dueEnd=m=>D(m+1,lastDay(m+1));
+const geser=t=>{const h=new Date(t+'T00:00:00').getDay();return h===6?addD(t,2):h===0?addD(t,1):t};
+const due15=m=>geser(D(m+1,15)),due20=m=>geser(D(m+1,20)),dueEnd=m=>geser(D(m+1,lastDay(m+1)));
+const bulanTelat=(due,tgl)=>{if(!tgl||tgl<=due)return 0;const [y,m,d]=due.split('-').map(Number),[Y1,M1,D1]=tgl.split('-').map(Number);return Math.min(24,Math.max(1,(Y1-y)*12+M1-m+(D1>d?1:0)))};
+/* ss: setoran [{tgl,nilai}]. bayar = bunga atas yang sudah disetor telat, sisa = bunga atas yang belum disetor sampai hari ini */
+const bungaSetor=(wajib,due,ss,hari=HARI)=>{let sisa=wajib,bayar=0,blnBayar=0;[...ss].sort((a,b)=>a.tgl<b.tgl?-1:1).forEach(s=>{const v=Math.min(sisa,s.nilai),b=v>0?bulanTelat(due,s.tgl):0;bayar+=v*KMK*b;blnBayar=Math.max(blnBayar,b);sisa-=v});
+ const kurang=sisa>1000?sisa:0,bln=kurang?bulanTelat(due,hari):0;return {bayar:R(bayar),sisa:R(kurang*KMK*bln),kurang,bln,blnBayar}};
 const dueSPT=(j,m)=>j==='SPT Masa PPN'?dueEnd(m):j.startsWith('SPT Masa')?due20(m):(''+TAHUN.Y+'-04-30');
 const fill=(arr,src)=>{arr.length=0;src.forEach(x=>arr.push(x))};
 const fillObj=(o,src)=>{Object.keys(o).forEach(k=>delete o[k]);Object.assign(o,src)};
@@ -502,16 +507,16 @@ function laporRows(){const rows=[];
   [['SPT Masa PPN',dueEnd(m),500000],['SPT Masa PPh Unifikasi',due20(m),100000],['SPT Masa PPh 21/26',due20(m),100000]].filter(r=>!(S.setup.pkp===false&&r[0]==='SPT Masa PPN')).forEach(([j,due,denda])=>{
    const s=SPT.find(x=>x.jenis===j&&x.masa===m);const late=s?dDiff(due,s.lapor):0;
    let st,cls;if(s){st=late>0?'Terlambat '+late+' hari':'Tepat waktu';cls=late>0?'p-bad':'p-ok'}else if(due<HARI&&!adaObjek(j,m)){st='Tidak ada objek';cls='p-mute'}else if(due<HARI){st='Belum lapor';cls='p-bad'}else if(dDiff(HARI,due)<=31){st='Jatuh tempo '+fd(due);cls='p-warn'}else{st='Belum waktunya';cls='p-mute'}
-   rows.push({jenis:j,masa:m,due,lapor:s?s.lapor:'',st,cls,denda:s&&late>0?denda:0,bpe:s?s.bpe:''})})}
+   rows.push({jenis:j,masa:m,due,lapor:s?s.lapor:'',st,cls,denda:s&&late>0?denda:0,potensi:st==='Belum lapor'?denda:0,bpe:s?s.bpe:''})})}
  const b=SPT.find(x=>x.masa===0);const bd=(''+TAHUN.Y+'-04-30');
- rows.push(b?{jenis:('SPT Tahunan PPh Badan '+TAHUN.lalu),masa:0,due:bd,lapor:b.lapor,st:b.lapor>bd?'Terlambat '+dDiff(bd,b.lapor)+' hari':'Tepat waktu',cls:b.lapor>bd?'p-bad':'p-ok',denda:b.lapor>bd?1000000:0,bpe:b.bpe}:{jenis:('SPT Tahunan PPh Badan '+TAHUN.lalu),masa:0,due:bd,lapor:'',st:'Belum lapor',cls:'p-bad',denda:0,bpe:''});
+ rows.push(b?{jenis:('SPT Tahunan PPh Badan '+TAHUN.lalu),masa:0,due:bd,lapor:b.lapor,st:b.lapor>bd?'Terlambat '+dDiff(bd,b.lapor)+' hari':'Tepat waktu',cls:b.lapor>bd?'p-bad':'p-ok',denda:b.lapor>bd?1000000:0,bpe:b.bpe}:{jenis:('SPT Tahunan PPh Badan '+TAHUN.lalu),masa:0,due:bd,lapor:'',st:bd<HARI?'Belum lapor':'Jatuh tempo '+fd(bd),cls:bd<HARI?'p-bad':'p-warn',denda:0,potensi:bd<HARI?1000000:0,bpe:''});
  return rows}
 function bayarRows(){const rows=[];const p25=+S.setup.pph25||0;
- for(let m=1;m<=12;m++){[['PPN',PPNKB[m],dueEnd(m)],['PPh 21',TX.pph21[m],D(m+1,15)],['PPh 23',TX.pph23[m],D(m+1,15)],['PPh 4(2)',TX.pph42[m],D(m+1,15)],['PPh 22',TX.pph22[m],D(m+1,15)],['PPh 26',TX.pph26[m],D(m+1,15)],['PPN JLN',TX.jln[m],D(m+1,15)],['PPh 25',p25,D(m+1,15)],...(S.setup.skema==='final'?[['PPh final 0,5%',finalBln()[m],D(m+1,15)]]:[])].forEach(([pj,v,due])=>{
+ for(let m=1;m<=12;m++){[['PPN',PPNKB[m],dueEnd(m)],['PPh 21',TX.pph21[m],due15(m)],['PPh 23',TX.pph23[m],due15(m)],['PPh 4(2)',TX.pph42[m],due15(m)],['PPh 22',TX.pph22[m],due15(m)],['PPh 26',TX.pph26[m],due15(m)],['PPN JLN',TX.jln[m],due15(m)],['PPh 25',p25,due15(m)],...(S.setup.skema==='final'?[['PPh final 0,5%',finalBln()[m],due15(m)]]:[])].forEach(([pj,v,due])=>{
    if(pj==='PPN'&&S.setup.pkp===false)return;if(pj==='PPh 25'&&S.setup.skema==='final')return;if(!v&&pj!=='PPN')return;
    const ss=SETOR.filter(x=>x.pajak===pj&&x.masa===m);const s=ss[ss.length-1];const paid=ss.reduce((a,x)=>a+x.nilai,0);const late=s?Math.max(0,dDiff(due,s.tgl)):0;const bln=late>0?Math.ceil(late/30):0;
    let st,cls;if(!v){st='Nihil';cls='p-mute'}else if(s&&paid+1000<v){st='Kurang setor '+rp(v-paid);cls='p-bad'}else if(s){st=late>0?'Telat '+late+' hari':'Tepat waktu';cls=late>0?'p-bad':'p-ok'}else if(due<HARI){st='Belum setor';cls='p-bad'}else{st='Jatuh tempo '+fd(due);cls=dDiff(HARI,due)<=31?'p-warn':'p-mute'}
-   rows.push({pajak:pj,masa:m,v,due,tgl:s?s.tgl:'',ntpn:s?s.ntpn:'',st,cls,bunga:R(v*KMK*bln),paid})})}
+   rows.push({pajak:pj,masa:m,v,due,tgl:s?s.tgl:'',ntpn:s?s.ntpn:'',st,cls,bunga:bungaSetor(v,due,ss).bayar,paid})})}
  return rows}
 const POS_EQ=[
  {k:'pered',n:'Peredaran usaha vs DPP penyerahan SPT PPN',b:m=>TX.dppK[m],s:x=>x.nilai.dppK,j:'SPT Masa PPN'},
@@ -549,7 +554,7 @@ const EQ_BVC=k=>({ppnk:'ppnK',ppnm:'ppnM',pph21:'pph21'})[k]||(/^pot\d\d$/.test(
 window.__eqCatatan=(id,d)=>{const cek=q=>CocokCoretax.status({b:d,c:0},q,window.__ambang()),n=(S.eqNote||{})[id],a=cek(n);if(a.st==='Dijelaskan')return n;const [k,m]=String(id).split('|'),b=m&&EQ_BVC(k),q=b&&((S.cocok||{}).jelas||{})[m+'|'+b];return q&&cek(q).st==='Dijelaskan'?q:null};
 window.__eqJelas=(id,d)=>!!window.__eqCatatan(id,d);
 window.__ambang=()=>CocokCoretax.ambang(S.setup.ambangPajak);
-const SIM={Y,POS,HARI,segarTahun,masaPertama,POSD,BLN,BLNL,D,lastDay,R,rp,rps,pct,esc,fd,fds,addD,dDiff,mon,COA,an,BRG,MITRA,docs,SA,TX,PPNKB,SETOR,ASET,susut,engine,cutOf,EM,MON,SPT,BUPOT,DRAFT,laporRows,bayarRows,ekual,badan,finalBln,omzetBln,persAwal:0,KMK,dueEnd,due20,dueSPT,
+const SIM={bungaSetor,bulanTelat,due15,Y,POS,HARI,segarTahun,masaPertama,POSD,BLN,BLNL,D,lastDay,R,rp,rps,pct,esc,fd,fds,addD,dDiff,mon,COA,an,BRG,MITRA,docs,SA,TX,PPNKB,SETOR,ASET,susut,engine,cutOf,EM,MON,SPT,BUPOT,DRAFT,laporRows,bayarRows,ekual,badan,finalBln,omzetBln,persAwal:0,KMK,dueEnd,due20,dueSPT,
  ppnRate,ppnPar,ppnHitung,ppnTgl,uniPpnK,kodeDariPar,uniMesin,uniDari,jurnalUni,jurnalDocLama,UNI_CFG,calc,jurnalDoc,asetJual,PPH_AK,PAJAK_AK,PRS,genSeed,emptyState,setState,commit,save,rebuild,logAct,clone,rawLine,get S(){return S}};
 window.SIM=SIM;
 const SS=()=>S;
