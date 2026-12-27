@@ -112,6 +112,24 @@
     return { baris, laba: j(b => b.hasil, 'buku') - j(b => !b.hasil, 'buku'), pos: j(semua, 'pos'), neg: j(semua, 'neg'), fiskal: j(b => b.hasil, 'fiskal') - j(b => !b.hasil, 'fiskal') };
   }
 
+  /* Laba rugi komersial sampai fiskal dari hasil kertasKerja. Pos HPP dan beban ditulis positif, jadi koreksi positif menguranginya;
+     di baris laba, penjualan, dan pos lain-lain koreksi positif menambah. k komersial, p positif, m negatif, f fiskal. */
+  function labaRugi(K) {
+    const out = [], T = { k: 0, p: 0, m: 0, f: 0 };
+    const bagian = (L, judul, biaya, atas) => {
+      const B = L.map(b => { const s = !biaya && !b.hasil ? -1 : 1; return { t: b.n, a: b.a, k: s * b.buku || 0, p: b.pos, m: b.neg, f: s * b.fiskal || 0, kode: b.kode }; }), j = q => B.reduce((s, b) => s + b[q], 0);
+      const J = { g: 'sub', t: judul, k: j('k'), p: j('p'), m: j('m'), f: j('f') }, s = biaya ? -1 : 1;
+      T.k += s * J.k; T.p += J.p; T.m += J.m; T.f += s * J.f;
+      if (B.length || atas) out.push(...(atas ? [J, ...B] : [...B, J]));
+    };
+    const laba = (t, g) => out.push({ g, t, ...T }), P = re => K.baris.filter(b => re.test(b.a));
+    bagian(P(/^40/), 'Penjualan bersih', false, true); bagian(P(/^50/), 'Harga pokok penjualan', true); laba('Laba kotor', 'sub');
+    bagian(P(/^53/), 'Jumlah beban usaha', true); laba('Laba usaha', 'sub');
+    bagian(P(/^(4[1-9]|5[124-9])/), 'Pendapatan (beban) lain-lain', false); bagian(K.baris.filter(b => !b.a), 'Koreksi di luar akun', false);
+    laba('Laba (rugi) sebelum pajak', 'tot');
+    return out;
+  }
+
   /* ---------- keputusan ---------- */
   const terkunci = putusan => ((putusan || {})[SAH] || {}).st === SAH;
   const cek = (syarat, pesan) => { if (!syarat) throw new Error(pesan); };
@@ -179,5 +197,5 @@
     return ['laba', 'pos', 'neg'].some(k => Math.abs((dulu[k] || 0) - kini[k]) > batas) ? { dulu, kini } : null;
   }
 
-  root.RekonFiskal = Object.freeze({ KODE, SIFAT, STATUS, SAH, kodeDari, kodeArah, umurFiskal, susutBulan, susut, terapkan, perlu, ringkas, koreksi, andai, kertasKerja, putuskan, putuskanBanyak, bisaSekaligus, manual, daftarManual, idManual, setujui, buka, berubah, terkunci });
+  root.RekonFiskal = Object.freeze({ KODE, SIFAT, STATUS, SAH, kodeDari, kodeArah, umurFiskal, susutBulan, susut, terapkan, perlu, ringkas, koreksi, andai, kertasKerja, labaRugi, putuskan, putuskanBanyak, bisaSekaligus, manual, daftarManual, idManual, setujui, buka, berubah, terkunci });
 })(typeof window !== 'undefined' ? window : globalThis);

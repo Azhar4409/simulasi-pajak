@@ -25,6 +25,7 @@ function langkah(B){const pos=jml(B.kor.filter(k=>k[1]>0),k=>k[1]),neg=jml(B.kor
  if(B.op)L.push(['PPh tarif progresif, sebelum PTKP',B.pph,1]);
  else{if(B.fas)L.push([persenT(B.tarif/2)+' × '+rp(B.fas),R(B.fas*B.tarif/2)]);if(B.pkp>B.fas)L.push([persenT(B.tarif)+' × '+rp(B.pkp-B.fas),R((B.pkp-B.fas)*B.tarif)]);L.push(['PPh terutang',B.pph,1])}
  L.push(['Pajak yang sudah dibayar dan dipotong',-B.kredit],[nama29(B),Math.abs(B.p29),1]);return L}
+window.__langkahPph=langkah;
 const barisL=L=>L.map(([t,v,b])=>`<div><span>${b?'<b>'+esc(t)+'</b>':esc(t)}</span><b>${rpS(v)}</b></div>`).join('');
 function catatan(B,l){const N=[],F=SS().fiskal||{},BP=badan(POS),L=window.__usulanFiskal(BP.E),n=RF.perlu(L).length;
  if(B.op)N.push(['',B.skema==='final'?'Ini usaha orang pribadi, jadi PPh Badan tidak berlaku. Yang dihitung PPh final 0,5% dari omzet.':'Ini usaha orang pribadi, jadi PPh Badan tidak berlaku. Angka di bawah memakai tarif progresif dan belum dikurangi penghasilan tidak kena pajak (PTKP).']);

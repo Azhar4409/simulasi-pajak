@@ -3013,7 +3013,7 @@ ACT['go-jual']=()=>{ST.tl='Jual / hapus aset'};
 /* ---------- menu ---------- */
 const addMenu=(grp,after,item)=>{const g=MENU.find(x=>x[0]===grp);if(!g||g[1].some(i=>i[0]===item[0]))return;const i=g[1].findIndex(x=>x[0]===after);g[1].splice(i<0?g[1].length:i+1,0,item);
  const j=ALL.findIndex(x=>x.k===after);ALL.splice(j<0?ALL.length:j+1,0,{k:item[0],l:item[1],ic:item[2],tag:item[3],ak:item[4],g:grp})};
-addMenu('Laporan & review','lk',['arus-kas','Arus kas','chart','baru']);
+addMenu('Laporan & review','lk',['arus-kas','Arus kas','chart','baru']);addMenu('Laporan & review','arus-kas',['lr-fiskal','Laba rugi fiskal','scale','baru']);PG['lr-fiskal']=()=>'';/* layarnya dipasang addon */
 addMenu('Laporan & review','arus-kas',['neraca-lajur','Neraca lajur','gl','baru',1]);
 addMenu('Pembukuan','koreksi',['jurnal-berulang','Jurnal berulang & balik','jur','baru',1]);
 
@@ -4710,7 +4710,7 @@ const FAM=[
  ['aset','Aset tetap','truck','Kas, aset & persediaan',null],
  ['persediaan','Persediaan','box','Kas, aset & persediaan',null],
  ['kurs-valas','Kurs & selisih valas','swap','Kas, aset & persediaan',null],
- ['lk','Laporan keuangan','chart','Laporan & review',[['lk','Laba rugi & neraca'],['arus-kas','Arus kas']]],
+ ['lk','Laporan keuangan','chart','Laporan & review',[['lk','Laba rugi & neraca'],['arus-kas','Arus kas'],['lr-fiskal','Laba rugi fiskal']]],
  ['jurnal-umum','Buku besar','gl','Laporan & review',[['jurnal-umum','Jurnal umum'],['buku-besar','Buku besar & neraca saldo',1],['neraca-lajur','Neraca lajur',1]]],
  ['umur','Umur piutang & utang','clock','Laporan & review',null],
  ['review','Review LK','shield','Laporan & review',null],
@@ -6552,7 +6552,7 @@ const hitungan=(X,B,r)=>[['Laba di pembukuan',B.L.laba],['Ditambah koreksi posit
 PG['rekon-fiskal']=()=>{const X=data(),{B,r}=X,s=F()[RF.SAH]||{};
  if(!Object.keys(B.E.bal).some(a=>/^[45]/.test(a)&&Math.abs(B.E.bal[a])>.5)&&!X.L.length)return ph('Pajak','Rekonsiliasi fiskal','Dari laba di pembukuan ke laba menurut pajak.')+'<div class="card"><p class="note i" style="margin:0">Belum ada pendapatan atau biaya di tahun buku ini. Catat transaksi dulu, lalu buka lagi halaman ini.</p></div>';
  const an=RF.ringkas(RF.andai(X.L));
- return ph('Pajak','Rekonsiliasi fiskal','Tidak semua biaya dan pendapatan di buku diakui pajak. Aplikasi mengusulkan koreksinya, Anda yang memutuskan.',`<button type="button" class="btn o" data-rf="excel">Unduh Excel</button><a class="btn" href="#rekap-pph">Lihat PPh Badan</a>`)+
+ return ph('Pajak','Rekonsiliasi fiskal','Tidak semua biaya dan pendapatan di buku diakui pajak. Aplikasi mengusulkan koreksinya, Anda yang memutuskan.',`<button type="button" class="btn o" data-rf="excel">Unduh Excel</button><a class="btn o" href="#lr-fiskal">Laba rugi fiskal</a><a class="btn" href="#rekap-pph">Lihat PPh Badan</a>`)+
  `<div class="grid g4 rfKpi">${kpi('chart','c1','Laba di pembukuan',rpS(B.L.laba),'sampai '+fds(POS))}${kpi('plus','c4','Koreksi positif',rp(r.pos),'menambah laba')}${kpi('swap','c2','Koreksi negatif',rp(r.neg),'mengurangi laba')}${kpi('scale','c3','Laba fiskal',rpS(B.fiskal),r.perlu?r.perlu+' usulan belum diputuskan':X.L.length?'semua usulan sudah diputuskan':'tidak ada usulan koreksi')}</div>
  ${X.kunci?`<div class="card" style="margin-top:16px"><div class="rfAtas"><div><b>Disetujui oleh ${esc(s.oleh)}</b><br><span class="hint">${esc(s.waktu)}, memakai pembukuan sampai ${fd(s.sampai)}</span></div>${st0()&&ub()?'<button type="button" class="btn o" data-rf="f-buka">Buka kembali</button>':''}</div>${X.beda?`<p class="note" style="margin:12px 0 0">Angkanya berubah sejak disetujui. Laba fiskal dari koreksi yang disetujui Rp${rpS(X.beda.dulu.fiskal)}, sekarang Rp${rpS(X.beda.kini.fiskal)}. Buka kembali dan periksa koreksinya.</p>`:''}</div>`
   :r.perlu?`<p class="note" style="margin-top:16px">${r.perlu} usulan belum diputuskan. Bila semuanya dikoreksi, laba fiskal menjadi Rp${rpS(X.BA.fiskal)} dan perkiraan PPh Badan ${X.BA.pph===B.pph?'tetap':(X.BA.pph>B.pph?'bertambah':'berkurang')+' Rp'+rp(Math.abs(X.BA.pph-B.pph))}.</p>`
@@ -6563,6 +6563,20 @@ PG['rekon-fiskal']=()=>{const X=data(),{B,r}=X,s=F()[RF.SAH]||{};
  <div class="card"><h3>Sifat koreksi</h3><div class="rows"><div><span>Beda tetap</span><b>${rpS(r.tetap)}</b></div><div><span>Beda waktu</span><b>${rpS(r.waktu)}</b></div></div><p class="hint">Beda waktu berbalik di tahun lain, misalnya penyusutan. Beda tetap tidak pernah berbalik.</p>${s.riwayat?riwayat(s.riwayat):''}</div></div>
  ${kartuSusut(X)}
  <details style="margin-top:16px"${ST.rfKata?' open':''} id="rfKata"><summary style="cursor:pointer;font-weight:600">Kata yang dicari di keterangan transaksi</summary>${window.__kwCard()}</details>`};
+/* ---------- laba rugi komersial, koreksi, dan fiskal. Mengikuti periode di atas layar, sama dengan PPh Badan ---------- */
+function lrFiskal(){const e=E(),B=badan(e.cut),L=window.__usulanFiskal(B.E),K=RF.kertasKerja(B.E.bal,L,namaAkun),P=window.__langkahPph(B),i=P.findIndex(x=>x[0]==='Laba fiskal');
+ return {cut:e.cut,B,K,baris:RF.labaRugi(K),pph:[...(B.pre?[['Laba sampai tanggal saldo awal',B.pre]]:[]),...P.slice(i)],perlu:RF.perlu(L).length,sah:RF.terkunci(F()),cocok:Math.abs(K.fiskal+(B.pre||0)-B.fiskal)<1}}
+const statusLR=X=>X.sah?'Rekonsiliasi fiskal sudah disetujui':'Rekonsiliasi fiskal belum disetujui'+(X.perlu?', '+X.perlu+' usulan belum diputuskan':'');
+PG['lr-fiskal']=()=>{const X=lrFiskal(),n0=v=>v?rp(v):'',kepala=ph('Laporan & review','Laba rugi fiskal','Laba rugi komersial, koreksi fiskal, dan laba menurut pajak, sampai '+fd(X.cut)+'.','<a class="btn" href="#rekon-fiskal">Atur koreksi</a>');
+ if(!X.K.baris.length)return kepala+'<div class="card"><p class="note i" style="margin:0">Belum ada pendapatan atau biaya di periode ini.</p></div>';
+ return kepala+(X.B.skema==='final'?'<p class="note i" style="margin:0 0 16px">Perusahaan ini memakai PPh final 0,5% dari omzet, jadi koreksi fiskal tidak mengubah pajaknya.</p>':'')+
+ (X.sah?'<p class="note i" style="margin:0 0 16px">Rekonsiliasi fiskal sudah disetujui.</p>':`<p class="note" style="margin:0 0 16px"><b>Belum final untuk SPT.</b> ${X.perlu?X.perlu+' usulan koreksi belum diputuskan dan belum masuk ke tabel ini.':'Semua usulan sudah diputuskan, tinggal disetujui.'} <a href="#rekon-fiskal">Buka Rekonsiliasi fiskal</a></p>`)+
+ (X.cocok?'':'<p class="note" style="margin:0 0 16px"><b>Laba fiskal di tabel tidak sama dengan hitungan PPh.</b> Jangan dipakai untuk SPT dulu, laporkan ke pengembang.</p>')+
+ `<div class="card">${tbl(['Pos','>Komersial','>Koreksi positif','>Koreksi negatif','>Fiskal','Kode'],X.baris.map(b=>`<tr class="${b.g||''}"${b.a?` data-tla="${b.a}"`:''}><td>${b.g?'':'&nbsp;&nbsp;'}${esc(b.t)}</td><td class="r">${rp(b.k)}</td><td class="r">${n0(b.p)}</td><td class="r">${n0(b.m)}</td><td class="r">${rp(b.f)}</td><td><small>${esc(b.kode||'')}</small></td></tr>`))}<p class="hint">Koreksi positif menambah laba, koreksi negatif mengurangi laba. Klik akun untuk melihat jurnalnya.</p></div>
+ <div class="card" style="margin-top:16px"><h3>Dari laba fiskal ke PPh</h3><div class="rows">${X.pph.map(([t,v,b])=>`<div><span>${b?'<b>'+esc(t)+'</b>':esc(t)}</span><b>${rpS(v)}</b></div>`).join('')}</div></div>`};
+window.__lrFiskal=()=>{const X=lrFiskal(),n0=v=>v||'';return {nama:'Laba rugi fiskal',judul:'Laporan Laba Rugi Komersial dan Fiskal',status:statusLR(X),kosong:!X.K.baris.length,kolom:[{t:'Pos'},{t:'Komersial',r:1},{t:'Koreksi positif',r:1},{t:'Koreksi negatif',r:1},{t:'Fiskal',r:1},{t:'Kode',p:1}],
+ baris:[...X.baris.map(b=>({g:b.g||'',i:b.g?0:1,s:[b.t,b.k,n0(b.p),n0(b.m),b.f,b.kode||'']})),{g:'hd',s:['Dari laba fiskal ke PPh']},...X.pph.map(([t,v,b])=>({g:b?'sub':'',s:[t,'','','',R(v),'']}))]}};
+
 /* ---------- unduhan ---------- */
 async function unduh(){let W;try{W=await loadXLSX()}catch(e){toast('Excel gagal: '+e.message);return}
  const X=data(),K=RF.kertasKerja(X.B.E.bal,X.L,namaAkun),wb=W.utils.book_new(),add=(n,rows,w)=>{const ws=W.utils.aoa_to_sheet(rows);ws['!cols']=w.map(wch=>({wch}));W.utils.book_append_sheet(wb,ws,n)},s=F()[RF.SAH]||{},nm=SS().setup.nama||'';
@@ -6637,6 +6651,7 @@ function langkah(B){const pos=jml(B.kor.filter(k=>k[1]>0),k=>k[1]),neg=jml(B.kor
  if(B.op)L.push(['PPh tarif progresif, sebelum PTKP',B.pph,1]);
  else{if(B.fas)L.push([persenT(B.tarif/2)+' × '+rp(B.fas),R(B.fas*B.tarif/2)]);if(B.pkp>B.fas)L.push([persenT(B.tarif)+' × '+rp(B.pkp-B.fas),R((B.pkp-B.fas)*B.tarif)]);L.push(['PPh terutang',B.pph,1])}
  L.push(['Pajak yang sudah dibayar dan dipotong',-B.kredit],[nama29(B),Math.abs(B.p29),1]);return L}
+window.__langkahPph=langkah;
 const barisL=L=>L.map(([t,v,b])=>`<div><span>${b?'<b>'+esc(t)+'</b>':esc(t)}</span><b>${rpS(v)}</b></div>`).join('');
 function catatan(B,l){const N=[],F=SS().fiskal||{},BP=badan(POS),L=window.__usulanFiskal(BP.E),n=RF.perlu(L).length;
  if(B.op)N.push(['',B.skema==='final'?'Ini usaha orang pribadi, jadi PPh Badan tidak berlaku. Yang dihitung PPh final 0,5% dari omzet.':'Ini usaha orang pribadi, jadi PPh Badan tidak berlaku. Angka di bawah memakai tarif progresif dan belum dikurangi penghasilan tidak kena pajak (PTKP).']);
@@ -7145,7 +7160,7 @@ V.addEventListener('click',e=>{const b=e.target.closest('[data-rkb]');if(!b||b.d
 
 /* laporan ditandai belum final, dan rekonsiliasi fiskal tidak bisa disetujui, selama selisih rekap belum nol */
 const PH=/(<div class="ph">[\s\S]*?<\/div>(?:<div class="acts">[\s\S]*?<\/div>)?<\/div>)/;
-['lk','rekon-fiskal','rekap-pph'].forEach(k=>{const f=PG[k];PG[k]=()=>{const h=f(),s=selisih();return s?h.replace(PH,m=>m+`<p class="note" style="margin-bottom:16px"><b>Belum final.</b> Masih ada selisih rekap Rp${rpS(s)}, jadi angka ini jangan dipakai untuk SPT. <a href="#upload-rekap">Lihat yang harus dibenahi</a></p>`):h}});
+['lk','lr-fiskal','rekon-fiskal','rekap-pph'].forEach(k=>{const f=PG[k];PG[k]=()=>{const h=f(),s=selisih();return s?h.replace(PH,m=>m+`<p class="note" style="margin-bottom:16px"><b>Belum final.</b> Masih ada selisih rekap Rp${rpS(s)}, jadi angka ini jangan dipakai untuk SPT. <a href="#upload-rekap">Lihat yang harus dibenahi</a></p>`):h}});
 V.addEventListener('submit',e=>{if(e.target.matches('.rfForm[data-aksi="setuju"]')&&selisih()){e.preventDefault();e.stopImmediatePropagation();toast('Selisih rekap belum nol. Benahi dulu sebelum menyetujui.')}},true);
 const css=document.createElement('style');css.textContent='#rkTabel input{min-width:min(360px,34vw);width:100%}.rkSheet{display:flex;gap:8px;align-items:flex-start;padding:6px 0}@media(max-width:700px){#rkTabel input{min-width:0}}';document.head.appendChild(css);
 })();
@@ -7245,7 +7260,7 @@ function lajur(){const L=window.__lajur(),DK=v=>[ada(v)&&v>0?R(v):'',ada(v)&&v<0
  return {nama:'Neraca lajur',judul:'Neraca Lajur',lebar:1,periode:sampai(),kolom:[{t:'Kode',p:1},{t:'Nama akun'},...['Neraca saldo','Penyesuaian','Disesuaikan','Laba rugi','Neraca'].flatMap(n=>[{t:n+' D',r:1},{t:n+' K',r:1}])],baris}}
 
 /* halaman: [laporan yang diunduh, nama berkas, tombol Excel bawaan sudah ada] */
-const HAL={lk:[()=>[lr(),nrc(),kas(metode())],'Laporan keuangan'],'arus-kas':[()=>[kas(metode())],'Arus kas'],'neraca-lajur':[()=>[lajur()],'Neraca lajur',1],'jurnal-umum':[()=>[jurnal()],'Jurnal umum',1],
+const HAL={lk:[()=>[lr(),nrc(),kas(metode())],'Laporan keuangan'],'arus-kas':[()=>[kas(metode())],'Arus kas'],'lr-fiskal':[()=>{const r=window.__lrFiskal();return [{...r,periode:sampai()+(r.status?'. '+r.status:''),ttd:ttd()}]},'Laba rugi fiskal'],'neraca-lajur':[()=>[lajur()],'Neraca lajur',1],'jurnal-umum':[()=>[jurnal()],'Jurnal umum',1],
  'buku-besar':[()=>[tabv('bb',['Neraca saldo','Buku besar'])==='Buku besar'?besar(!!ST.unSemua):nsaldo()]],umur:[()=>[window.__umUnduh()]]};
 const tombol=k=>(k==='buku-besar'&&tabv('bb',['Neraca saldo','Buku besar'])==='Buku besar'?`<label class="unSemua"><input type="checkbox" id="unSemua"${ST.unSemua?' checked':''}> Semua akun</label>`:'')+(HAL[k][2]?'':`<button type="button" class="btn o" data-un="xlsx" data-hal="${k}">Unduh Excel</button>`)+`<button type="button" class="btn o" data-un="pdf" data-hal="${k}">Unduh PDF</button>`;
 Object.keys(HAL).forEach(k=>{const lama=PG[k];PG[k]=()=>lama().replace(/^(<div class="ph"><div>[\s\S]*?<\/div>)(<div class="acts">)?/,(_,a,b)=>a+'<div class="acts">'+tombol(k)+(b?'':'</div>'))});

@@ -75,7 +75,7 @@
         if (b.g === 'tot') { garis(y, .8); garis(y - 1.8, .8); y -= 5; }
       });
       if (R.ttd) {
-        if (y - 118 < BAWAH) baru(false);
+        if (y - 114 < TEPI) baru(false);
         const x = PW - TEPI - 200, w = 200, T = (s, d, b) => { const p = potong(bersih(s), w, 9.5, b)[0]; tulis(p, x + (w - lebarTeks(p, 9.5, b)) / 2, y - d, 9.5, b); };
         T('.........................., ..........................', 28, 0); T(R.usaha, 42, 1); T(R.ttd.nama || '(.......................................)', 100, 1); T(R.ttd.jabatan, 113, 0);
       }

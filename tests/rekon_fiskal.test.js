@@ -90,6 +90,18 @@ test('kertas kerja per akun menjumlah ke laba buku dan laba fiskal', () => {
   assert.equal(k.baris.find(b => b.a === '4511-01').fiskal, 0);
 });
 
+test('laba rugi komersial ke fiskal: tiap baris laba konsisten dengan koreksinya', () => {
+  const bal = { '4002-01': -10000000, '5001-01': 6000000, '5311-01': 1500000, '5321-01': 1000000, '4511-01': -200000, '5409-01': 300000 };
+  const L = RF.terapkan([usul({ pasti: true }), usul({ id: 'kor:5409-01', a: '5409-01', v: 300000, pasti: true }), usul({ id: 'kor:4511-01', a: '4511-01', v: 200000, arah: -1, kode: 'FNE-01', pasti: true }), usul({ id: 'jual', a: '', v: 50000, pasti: true })], {});
+  const K = RF.kertasKerja(bal, L, a => a), B = RF.labaRugi(K), c = t => { const b = B.find(x => x.t === t); return [b.k, b.p, b.m, b.f]; };
+  assert.deepEqual(c('Laba kotor'), [4000000, 0, 0, 4000000]);
+  assert.deepEqual(c('Jumlah beban usaha'), [2500000, 1000000, 0, 1500000]);
+  assert.deepEqual(c('5409-01'), [-300000, 300000, 0, 0]);
+  assert.deepEqual(c('4511-01'), [200000, 0, 200000, 0]);
+  assert.deepEqual(c('Laba (rugi) sebelum pajak'), [K.laba, K.pos, K.neg, K.fiskal]);
+  for (const t of ['Laba kotor', 'Laba usaha', 'Laba (rugi) sebelum pajak']) { const [k, p, m, f] = c(t); assert.equal(f, k + p - m); }
+});
+
 /* ---------- keputusan ---------- */
 test('keputusan butuh alasan, nilai wajar, dan kode yang sesuai arah', () => {
   const p = d => () => RF.putuskan({}, usul(), { ...T, ...d }, O);
