@@ -38,21 +38,24 @@ function periksa(p){const stop=[],cek=[],S=SS(),npwp=S.setup.npwp,thn=p.jenis===
   else if(ada)cek.push('SPT Tahunan ini sudah tercatat dengan BPE '+(ada.bpe||'–')+'. Kalau disimpan, catatan lamanya diganti.')}
  return {stop,cek,sudah:false}}
 
-function kartu(p,i){const q=periksa(p),J=nmJ(p),thn=p.jenis===BADAN,b=thn||!p.masa?{}:fromBuku(J,p.masa),n=q.stop.length;
+const rinciSah=p=>p.rinci&&window.__rinciCocok(p.rinci,p.nilai)?p.rinci:null,lampN=p=>Object.entries(p.lamp||{}).map(([f,L])=>f+' '+L.length+' baris');
+const susul=(p,q)=>{if(!q.sudah)return false;const s=SPT.find(x=>x.jenis===nmJ(p)&&x.masa===p.masa);return !!s&&(lampN(p).length>0||!window.__rinciSpt(s)&&!!p.rinci&&window.__rinciCocok(p.rinci,s.nilai))};
+function kartu(p,i){const q=periksa(p),ls=lampN(p),sl=susul(p,q),J=nmJ(p),thn=p.jenis===BADAN,b=thn||!p.masa?{}:fromBuku(J,p.masa),n=q.stop.length;
  const isi=SPTJ[J].map(([k,l])=>{const v=p.nilai[k],bk=thn||!p.masa?null:Math.round(+b[k]||0),d=v==null||bk==null?null:bk-v;
   return `<tr><td>${esc(l)}</td><td class="r"><input type="number" step="any" data-bs="${i}|${k}" value="${v==null?'':v}" placeholder="${OPSI(k)?'tidak ada di induk':'isi'}" aria-label="${esc(l)}" style="max-width:170px;text-align:right"></td>${thn?'':`<td class="r">${bk==null?'–':rp(bk)}</td><td>${d==null?pill('Belum bisa dibandingkan','p-mute'):Math.abs(d)<=window.__ambang()?pill('Cocok','p-ok'):pill('Beda '+rp(d),'p-warn')}</td>`}</tr>`});
  return `<div class="card bsK" style="margin-bottom:16px"><h3>${esc(J)}${thn?'':' '+(p.masa?BLNL[p.masa-1]:'(masa?)')+' '+(p.tahun||Y)}${p.pb?' '+pill('Pembetulan '+p.pb,'p-info'):''} <span class="m">${q.sudah?pill('Sudah tercatat','p-ok'):n?pill('Belum bisa disimpan','p-warn'):q.cek.length?pill('Periksa dulu','p-warn'):pill('Siap disimpan','p-ok')}</span></h3>
  <p class="hint" style="margin-top:0">${p.files.map(f=>esc(H.F[f]?H.F[f].name:'')).join(' + ')}</p>
- ${q.stop.map(t=>`<p class="note w" style="margin:0 0 8px">${esc(t)}</p>`).join('')}${q.cek.map(t=>`<p class="note" style="margin:0 0 8px">${esc(t)}</p>`).join('')}${q.sudah?'':(p.catatan||[]).map(t=>`<p class="note i" style="margin:0 0 8px">${esc(t)}</p>`).join('')}
+ ${rinciSah(p)||ls.length?`<p class="note g" style="margin:0 0 8px">Terbaca juga: ${[rinciSah(p)?'semua baris Induk':'',...ls].filter(Boolean).join(', ')}.</p>`:''}${q.stop.map(t=>`<p class="note w" style="margin:0 0 8px">${esc(t)}</p>`).join('')}${q.cek.map(t=>`<p class="note" style="margin:0 0 8px">${esc(t)}</p>`).join('')}${q.sudah?'':(p.catatan||[]).map(t=>`<p class="note i" style="margin:0 0 8px">${esc(t)}</p>`).join('')}
  ${q.sudah?'':`<div class="form" style="margin-bottom:10px">${!thn&&(!p.masa||p.pilih)?`<label>Masa<select data-bs="${i}|masa"><option value="0">pilih masa</option>${BLNL.map((x,m)=>`<option value="${m+1}"${p.masa===m+1?' selected':''}>${x}</option>`).join('')}</select></label>`:''}<label>Nomor BPE<input data-bs="${i}|bpe" value="${esc(p.bpe||'')}" autocomplete="off"></label><label>Tanggal lapor<input type="date" max="${SIM.HARI}" data-bs="${i}|lapor" value="${esc(p.lapor||'')}"></label></div>
  ${tbl(thn?['Isian','>Menurut SPT']:['Isian','>Menurut SPT','>Menurut pembukuan','Hasil'],isi,'stack')}`}
- <div class="acts" style="margin-top:12px">${q.sudah?'':`<button type="button" class="btn" data-bsa="simpan" data-i="${i}"${n?' disabled':''}>Simpan SPT ini</button>`}<button type="button" class="btn o" data-bsa="buang" data-i="${i}">${q.sudah?'Tutup':'Batal'}</button></div></div>`}
+ <div class="acts" style="margin-top:12px">${sl?`<button type="button" class="btn" data-bsa="susul" data-i="${i}">Simpan rincian formulirnya</button>`:''}${q.sudah?'':`<button type="button" class="btn" data-bsa="simpan" data-i="${i}"${n?' disabled':''}>Simpan SPT ini</button>`}<button type="button" class="btn o" data-bsa="buang" data-i="${i}">${q.sudah?'Tutup':'Batal'}</button></div></div>`}
 function layar(){const h=st(),siap=h.L.filter(p=>{const q=periksa(p);return !q.sudah&&!q.stop.length&&!q.cek.length}).length;
  return `<div class="card" style="margin-bottom:16px"><h3>Unggah PDF SPT dari Coretax</h3><p class="hint" style="margin-top:0">Pilih PDF SPT dan BPE-nya sekaligus, boleh beberapa masa. Angkanya terbaca sendiri, lalu periksa sebelum disimpan. Untuk PPN, PPh Unifikasi, PPh 21/26, dan PPh Badan.</p>
  <div class="acts" style="justify-content:flex-start"><label class="btn" style="cursor:pointer">${h.sibuk?'Membaca…':'Pilih PDF'}<input type="file" id="bsIn" multiple accept=".pdf,application/pdf" style="display:none"${h.sibuk?' disabled':''}></label>${siap>1?`<button type="button" class="btn o" data-bsa="semua">Simpan ${siap} yang siap</button>`:''}</div>
  ${h.gagal.map(t=>`<p class="note w" style="margin:10px 0 0">${esc(t)}</p>`).join('')}
  <p class="hint">Pakai PDF asli hasil unduh dari Coretax. Hasil scan atau foto tidak bisa dibaca, jadi isi manual di bawah.</p></div>${h.L.map(kartu).join('')}`}
-const lama=PG['upload-spt'];PG['upload-spt']=()=>{const h=lama(),i=h.indexOf('<div class="grid g21">');return i<0?h:h.slice(0,i)+'<div id="bsHasil">'+layar()+'</div>'+h.slice(i)};
+window.__bsLayar=()=>'<div id="bsHasil">'+layar()+'</div>';
+const lama=PG['upload-spt'];PG['upload-spt']=()=>{const h=lama(),i=h.indexOf('<div class="grid g21">');return i<0?h:h.slice(0,i)+window.__bsLayar()+h.slice(i)};
 
 async function terima(files,simpanan){const h=st();h.sibuk=1;h.gagal=[];rerender();const daftar=[];
  for(const f of files){const n=h.F.push(f)-1;f.__simpan=!!simpanan;
@@ -65,7 +68,7 @@ async function terima(files,simpanan){const h=st();h.sibuk=1;h.gagal=[];rerender
 window.__bacaSpt=terima;
 
 function catat(p){const J=nmJ(p),thn=p.jenis===BADAN,nilai={...p.nilai};SPTJ[J].forEach(([k])=>{if(nilai[k]==null)delete nilai[k]});
- if(!thn){window.__catatSpt(J,p.masa,{tgl:p.lapor,bpe:p.bpe,nilai});return}
+ if(!thn){window.__catatSpt(J,p.masa,{tgl:p.lapor,bpe:p.bpe,nilai});if(rinciSah(p))window.__taruhRinci({bpe:p.bpe},p.rinci);window.__lampPpn(p.masa,p.lamp,'PDF SPT dari Coretax');return}
  CoreLS.harus('tax:update');const S=SS(),no=String(p.bpe).trim().toUpperCase(),ada=S.spt.find(s=>s.jenis===J&&s.masa===0);
  if(p.lapor>SIM.HARI)throw new Error('Tanggal lapor masih di depan.');if(S.spt.some(s=>s!==ada&&String(s.bpe||'').toUpperCase()===no))throw new Error('Nomor BPE '+no+' sudah dipakai SPT lain.');
  S.spt=S.spt.filter(s=>s!==ada);S.spt.push({id:Math.max(0,...S.spt.map(s=>s.id||0))+1,jenis:J,masa:0,lapor:p.lapor,nilai,bpe:no,file:'Dibaca dari PDF Coretax',due:TAHUN.Y+'-04-30'});logAct(ada?'Mengganti SPT':'Mencatat SPT',J)}
@@ -78,6 +81,6 @@ V.addEventListener('change',e=>{const t=e.target;if(t.id==='bsIn'){if(t.files.le
  if(!t.dataset||!t.dataset.bs)return;const [i,k]=t.dataset.bs.split('|'),p=st().L[+i];if(!p)return;if(k==='masa')p.masa=+t.value;else if(k==='bpe'||k==='lapor')p[k]=t.value.trim();else if(t.value==='')delete p.nilai[k];else p.nilai[k]=nv(t.value);rerender()});
 V.addEventListener('click',e=>{const b=e.target.closest('[data-bsa]');if(!b)return;const h=st(),p=h.L[+b.dataset.i],a=b.dataset.bsa;
  if(a==='semua'){simpan(h.L.filter(x=>{const q=periksa(x);return !q.sudah&&!q.stop.length&&!q.cek.length}));return}
- if(!p)return;if(a==='buang'){h.L.splice(+b.dataset.i,1);rerender();return}if(a==='simpan')simpan([p])});
+ if(!p)return;if(a==='buang'){h.L.splice(+b.dataset.i,1);rerender();return}if(a==='susul'){CoreLS.harus('tax:update');const s=SPT.find(x=>x.jenis===nmJ(p)&&x.masa===p.masa);if(!window.__rinciSpt(s)&&p.rinci&&window.__rinciCocok(p.rinci,s.nilai))window.__taruhRinci(s,p.rinci);window.__lampPpn(p.masa,p.lamp,'PDF SPT dari Coretax');h.L.splice(+b.dataset.i,1);logAct('Melengkapi rincian SPT',nmJ(p)+' '+BLNL[p.masa-1]);SIM.commit();rerender();toast('Rincian formulir disimpan');return}if(a==='simpan')simpan([p])});
 const css=document.createElement('style');css.textContent='#bsHasil{scroll-margin-top:90px}.bsK .note{font-size:14px}';document.head.appendChild(css);
 })();

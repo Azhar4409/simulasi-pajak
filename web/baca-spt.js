@@ -127,7 +127,87 @@
     cek(h, 'III.C = II.G', f.c, pm);
     if (f.a != null && f.c != null) cek(h, 'III.E = III.A - III.B - III.C - III.D', f.a - (f.b || 0) - f.c - (f.d || 0), f.e);
     h.kb = f.e;
+    bacaRinci(h, L, kolom);
+    bacaLampiran(h, L);
     return h;
+  }
+
+  /* seluruh sel Induk halaman 1 dan 2: bagian dikenali dari judulnya, baris dari nomor di depannya */
+  const BAGIAN = [['I', /PENYERAHAN BARANG DAN JASA/], ['II', /PEROLEHAN BARANG DAN JASA/], ['III', /PENGHITUNGAN PPN KURANG/], ['IV', /KEGIATAN MEMBANGUN SENDIRI/], ['V', /PEMBAYARAN KEMBALI PAJAK MASUKAN/], ['VI', /PAJAK PENJUALAN ATAS BARANG MEWAH/], ['VII', /PEMUNGUTAN PPN.*OLEH PEMUNGUT PPN/], ['VIII', /PEMUNGUTAN PPN.*OLEH PIHAK LAIN/], ['IX', /KELENGKAPAN/]];
+  function bacaRinci(h, L, kolom) {
+    const F = root.FormSpt, K = ['dpp', 'nl', 'ppn', 'bm'].map(k => kolom[k]);
+    if (!F) return;
+    const r = {}, hal = [L[0].p, (L.find(b => b.p !== L[0].p && BAGIAN[3][1].test(b.t)) || {}).p].filter(p => p != null);
+    hal.forEach(p => {
+      const B = L.filter(b => b.p === p), mulai = BAGIAN.map(([k, q]) => { const b = B.find(z => q.test(z.t)); return b && { k, y: b.y }; }).filter(Boolean).sort((a, b) => a.y - b.y);
+      mulai.forEach((s, i) => {
+        if (s.k === 'IX') return;
+        const D = B.filter(b => b.y > s.y + 2 && b.y < (mulai[i + 1] ? mulai[i + 1].y - 2 : 1e9)), jangkar = [];
+        let diA = s.k === 'I';
+        D.forEach(b => {
+          const no = (b.t.match(/^([A-J]|\d)\.(?:\s|$)/) || [])[1]; let k = '';
+          if (s.k === 'IV') k = /^PPN terutang/i.test(b.t) ? 'IV' : ''; else if (s.k === 'V') k = /wajib dibayar kembali/i.test(b.t) ? 'V' : '';
+          else if (s.k === 'I' && /^Jumlah \(I\.A\.1/i.test(b.t)) k = 'IAJ';
+          else if (no && s.k === 'I') { if (/\d/.test(no)) k = diA ? `IA${no}` : ''; else { diA = no === 'A'; k = no === 'A' ? '' : `I${no}`; } } else if (no && !/\d/.test(no)) k = s.k + no;
+          if (F.BARIS.some(q => q[0] === k) && !jangkar.some(j => j.k === k)) jangkar.push({ k, y: b.y });
+        });
+        if (jangkar.length) D.forEach(b => angkaBaris(b).filter(a => a.x > kolom.dpp - 45).forEach(a => {
+          const j = jangkar.reduce((m, q) => (Math.abs(q.y - b.y) < Math.abs(m.y - b.y) ? q : m)), c = K.reduce((m, x, n) => (x != null && Math.abs(x - a.c) < Math.abs(K[m] - a.c) ? n : m), 0);
+          if (Math.abs(j.y - b.y) <= 8 && F.BARIS.find(q => q[0] === j.k)[3].includes(c)) (r[j.k] = r[j.k] || [null, null, null, null])[c] = a.v;
+        }));
+      });
+    });
+    const n = F.nilai(r), sama = k => h.nilai[k] == null || Math.abs(n[k] - h.nilai[k]) <= 2;
+    if (['dppK', 'ppnK', 'dppM', 'ppnM'].every(sama) && Object.keys(r).length > 5) h.rinci = r; else h.catatan.push('Rincian per baris di Induk tidak terbaca utuh, jadi hanya angka utamanya yang diambil.');
+  }
+
+  /* Formulir A1, A2, B1, B2, B3, C. Batas kolom diambil dari judul kolomnya; hanya dipakai bila jumlah barisnya sama dengan baris JUMLAH */
+  function bacaLampiran(h, L) {
+    const F = root.FormSpt;
+    if (!F) return;
+    const T = {}; let f = '', batas = null;
+    [...new Set(L.map(b => b.p))].forEach(p => {
+      const B = L.filter(b => b.p === p), k = (B.slice(0, 8).map(b => b.t).join(' ').match(/FORMULIR\s*(A1|A2|B1|B2|B3|C)\b/i) || [])[1];
+      if (k) { if (k.toUpperCase() !== f) batas = null; f = k.toUpperCase(); } else if (/INDUK/.test(B.slice(0, 8).map(b => b.t).join(' '))) f = '';
+      if (!f) return;
+      const kol = F.LAMPIRAN[f].kolom, t = T[f] = T[f] || { rows: [], jumlah: null, gagal: false };
+      const iNo = B.findIndex(b => b.i.some(i => /^No\.?$/i.test(i.s))), no = iNo >= 0 && B[iNo].i.find(i => /^No\.?$/i.test(i.s)), y0 = iNo >= 0 ? B[iNo].y : -1;
+      const tepi = no ? no.x + no.w + 6 : batas ? batas[0][1] + 6 : 0, jml = B.find(b => b.y > y0 && /^JUMLAH\b/i.test(b.t)), habis = jml ? jml.y : 1e9;
+      const J = B.filter(b => b.y > y0 + 2 && b.y < habis - 2 && /^\d{1,6}\.?$/.test(b.i[0].s) && b.i[0].x <= tepi);
+      /* batas judul dan baris pertama = jarak antarbaris terlebar di antara "No." dan nomor 1 */
+      let judulBawah = 0;
+      if (no) {
+        const akhir = (J[0] || jml || { y: y0 + 40 }).y, Q = B.filter(b => b.y >= y0 && b.y <= akhir).map(b => b.y);
+        judulBawah = Q.slice(1).reduce((m, y, i) => (y - Q[i] >= m.d ? { d: y - Q[i], y: (y + Q[i]) / 2 } : m), { d: 0, y: akhir - 1 }).y;
+        const S = B.filter(b => b.y > y0 - 26 && b.y < judulBawah && !/NAMA PKP|NPWP\s*:|MASA\s*:|NORMAL\s*\/\s*PEMBETULAN|FORMULIR/i.test(b.t)).flatMap(b => b.i).map(i => [i.x, i.x + i.w]).sort((a, b) => a[0] - b[0]), G = [];
+        S.forEach(s => { const g = G[G.length - 1]; if (g && s[0] <= g[1] + 0.5) g[1] = Math.max(g[1], s[1]); else G.push([...s]); });
+        batas = G.length === kol.length + 1 ? G : null;
+      }
+      if (!batas) { t.gagal = true; return; }
+      /* lebar kolom tidak tertulis di PDF: teks rata kiri mulai sesudah judul kolom sebelumnya, angka rata kanan berakhir sebelum judul kolom berikutnya */
+      const kolomDari = i => {
+        const kiri = batas.findIndex(b => i.x < b[1]), kanan = batas.reduce((n, b, k2) => (i.x + i.w > b[0] ? k2 : n), 0) - 1;
+        return angka(i.s) !== null && kanan >= 0 && kol[kanan][2] === 'rp' ? kanan : (kiri < 0 ? batas.length : kiri) - 1;
+      };
+      const sel = J.map(() => kol.map(() => []));
+      B.filter(b => b.y > judulBawah && b.y < habis - 2 && J.length).forEach(b => {
+        const n = J.reduce((m, q, i) => (Math.abs(q.y - b.y) < Math.abs(J[m].y - b.y) ? i : m), 0);
+        b.i.forEach(i => { const c = kolomDari(i); if (c >= 0) sel[n][c].push(i.s); });
+      });
+      sel.forEach(s => {
+        const o = {};
+        kol.forEach(([k2, , j], c) => { const v = s[c].join(' '); o[k2] = j === 'rp' ? (v ? angka(v) : 0) : j === 'tgl' ? tanggal(v) : j === 'npwp' ? v.replace(/[.\-\s]/g, '') : j === 'nomor' ? v.replace(/\s/g, '') : v; if (j === 'rp' && o[k2] === null) t.gagal = true; });
+        t.rows.push(o);
+      });
+      if (jml) { t.jumlah = {}; angkaBaris(jml).forEach(a => { const c = kolomDari(a.i); if (c >= 0 && kol[c][2] === 'rp') t.jumlah[kol[c][0]] = a.v; }); }
+    });
+    h.lamp = {};
+    Object.entries(T).forEach(([k, t]) => {
+      const J = t.jumlah && Object.entries(t.jumlah), pas = J && J.length && J.every(([c, v]) => Math.abs(t.rows.reduce((s, r) => s + (r[c] || 0), 0) - v) <= 2);
+      if (!t.gagal && !t.rows.length) return;
+      if (!t.gagal && pas) h.lamp[k] = t.rows;
+      else h.catatan.push(`Formulir ${k} ada di PDF, tetapi ${J && !t.gagal ? 'jumlah barisnya tidak sama dengan baris JUMLAH' : 'susunan kolomnya tidak terbaca'}. Isi lampiran ini lewat Excel.`);
+    });
   }
 
   const PASAL = [['42', /PPh Pasal 4/i], ['15', /PPh Pasal 15/i], ['22', /PPh Pasal 22/i], ['23', /PPh Pasal 23/i], ['26', /PPh Pasal 26/i]];

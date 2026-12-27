@@ -3,6 +3,7 @@
 const { test, before } = require('node:test');
 const assert = require('node:assert/strict');
 const C = require('./contoh-spt.js');
+require('../web/form-spt.js');
 require('../web/baca-spt.js');
 const B = global.BacaSpt, NPWP = '0012345678901000', D = { npwp: NPWP, tahun: 2026 };
 let pdfjs;
@@ -126,4 +127,33 @@ test('pembetulan tanpa nomor: ikut nomor di BPE, dan tidak ditebak bila ada bebe
 test('SPT Tahunan Badan: nomor urut yang menempel di label NPWP tidak mengganggu', async () => {
   const [h] = (await baca(C.badan({ npwp: NPWP, label: '1. . NPWP', tahun: 2025, neto: 1000, pph: 0 }))).hasil;
   assert.equal(h.npwp, NPWP);
+});
+
+const FK1 = [['PT LAWAN SATU', '0021911488424000', '04002600000000009', '05-10-2026', 120000000, 110000000, 13200000, 0, ''], [['PT NAMA PANJANG SEKALI', 'ABADI SENTOSA'], '0021911488424111', '01002600000000010', '11-10-2026', 5000000, 5000000, 600000, 0, '']];
+const FK2 = [['CV TIGA', '0021911488424222', '02002600000000011', '12-10-2026', 10000000, 9166667, 1100000, 0, ''], ['CV EMPAT', '0021911488424333', '07002600000000012', '13-10-2026', 3000000, 2750000, 330000, 0, ''], ['CV LIMA', '0021911488424444', '08002600000000013', '14-10-2026', 2000000, 1833333, 220000, 0, '']];
+test('SPT PPN: semua baris Induk halaman 1 dan 2 dibaca menurut nomor formulirnya', async () => {
+  const [h] = (await baca(C.ppn({ ...D, masa: 'Oktober', status: 'Normal', a: A, m: M, komp: 500000 }), C.ppn2({ VIIIA: [7000000, 6416667, 770000, 0] }))).hasil;
+  assert.deepEqual(h.rinci.IA1, [1000000, null, null, null]);
+  assert.deepEqual(h.rinci.IA2, [120000000, 110000000, 13200000, 0]);
+  assert.deepEqual(h.rinci.IA5.slice(0, 3), [24000000, 22000000, 2640000]);
+  assert.deepEqual(h.rinci.IIB.slice(0, 3).filter((_, i) => i !== 1), [M[1][0], M[1][2]]);
+  assert.equal(h.rinci.IIE[2], 500000);
+  assert.deepEqual(h.rinci.VIIIA, [7000000, 6416667, 770000, 0]);
+  assert.equal(h.rinci.VIA[3], 0);
+  assert.deepEqual(global.FormSpt.rumus(h.rinci), []);
+});
+test('SPT PPN: lampiran A1, A2 (dua halaman), dan B1 dibaca per baris dan cocok dengan Induk', async () => {
+  const [h] = (await baca(C.ppn({ ...D, masa: 'Oktober', status: 'Normal', a: A, m: M }), C.ppn2(), C.lampiran('A1', [['BUYER LTD', '010999#07010000000120261019000100', '19-10-2026', 1000000, '01-Ekspor BKP']]), C.lampiran('A2', FK1, { lanjut: true }), C.lampiran('A2', FK2, { mulai: 2, total: [...FK1, ...FK2] }), C.lampiran('B1', []))).hasil;
+  assert.deepEqual(h.lamp.A1, [{ nama: 'BUYER LTD', no: '010999#07010000000120261019000100', tgl: '2026-10-19', dpp: 1000000, ket: '01-Ekspor BKP' }]);
+  assert.equal(h.lamp.A2.length, 5);
+  assert.deepEqual(h.lamp.A2.map(r => r.nfp), [...FK1, ...FK2].map(r => r[2]), 'judul kolom tidak ikut terbaca');
+  assert.deepEqual(h.lamp.A2[1], { nama: 'PT NAMA PANJANG SEKALI ABADI SENTOSA', npwp: '0021911488424111', nfp: '01002600000000010', tgl: '2026-10-11', dpp: 5000000, nl: 5000000, ppn: 600000, bm: 0, ganti: '' });
+  assert.equal(h.lamp.B1, undefined);
+  const c = Object.fromEntries(global.FormSpt.cocokkan(h.rinci, h.lamp).map(x => [x.f, x.st]));
+  assert.deepEqual([c.A1, c.A2, c.B1, c.B2], ['cocok', 'cocok', 'nihil', 'lampiran']);
+});
+test('SPT PPN: lampiran yang jumlahnya tidak pas tidak dipakai dan disebutkan', async () => {
+  const [h] = (await baca(C.ppn({ ...D, masa: 'Oktober', status: 'Normal', a: A, m: M }), C.lampiran('A2', FK1, { salah: 1000 }))).hasil;
+  assert.equal(h.lamp.A2, undefined);
+  assert.match(h.catatan.join(' '), /Formulir A2 ada di PDF, tetapi jumlah barisnya tidak sama/);
 });
