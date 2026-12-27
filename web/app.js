@@ -3177,6 +3177,8 @@ ACT['lajur-xlsx']=async b=>{let X;try{X=await loadXLSX()}catch(err){toast(err.me
  const wb=X.utils.book_new();const ws=X.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:10},{wch:40},...Array(10).fill({wch:15})];X.utils.book_append_sheet(wb,ws,'Neraca lajur');X.writeFile(wb,'Neraca_Lajur_'+cutTxt().replace(/ /g,'_')+'.xlsx');toast('Neraca lajur diunduh')};
 
 /* ---------- Arus kas ---------- */
+const PINDAH=/(antar|antara)[ -]*(rekening|rek\b|bank|kas)|ayat silang|pindah[ -]*(dana|buku|rekening)|overbooking/i,LPINDAH='Selisih pindah dana antar rekening';
+const akunPindah=j=>{const K=SS().coaKlien||{},L=(j.src&&j.src.kl||[]).filter(z=>z[1]===j.a);return L.length?L.every(z=>PINDAH.test((K[z[0]]||{}).n||'')):PINDAH.test(nm(j.a))};
 const awalJurnal=e=>{const B=new Map();e.J.forEach(j=>{if(j.vch!=='SA'&&j.tgl===TAHUN.Y+'-01-01'&&j.src&&typeof j.src==='object')B.set(j.vch,[...(B.get(j.vch)||[]),j])});return new Set([...B].filter(([,L])=>/saldo[\s_-]*awal/i.test(L[0].src.no+' '+L[0].src.ket)&&L.every(j=>/^[123]/.test(j.a))).map(([v])=>v))};
 const saldoAwal=e=>{const o={...SA},W=awalJurnal(e);e.J.forEach(j=>{if(W.has(j.vch))o[j.a]=(o[j.a]||0)+j.d-j.k});return o};
 function arusKas(e){const SA=saldoAwal(e),W=awalJurnal(e),by=new Map();e.J.forEach(j=>{if(j.vch==='SA'||W.has(j.vch))return;if(!by.has(j.vch))by.set(j.vch,[]);by.get(j.vch).push(j)});
@@ -3192,9 +3194,10 @@ function arusKas(e){const SA=saldoAwal(e),W=awalJurnal(e),by=new Map();e.J.forEa
   const dom=nk.slice().sort((x,y)=>Math.abs(y.d-y.k)-Math.abs(x.d-x.k))[0];const a=dom?dom.a:'';let k;
   if(cls==='fx')X+=c;
   else if(bg){if(cls==='fin')F+=c;else I+=c;put(cat[cls],bg,c,dom)}
-  else if(cls==='op'){O+=c;k=/^(40|1122|1123|2203|2186)/.test(a)?'Penerimaan dari pelanggan':/^(2102|2103|140|1422|50)/.test(a)?'Pembayaran kepada pemasok':/^(53|2195|1421)/.test(a)?'Pembayaran beban usaha & gaji':/^(2191|1423)/.test(a)?'Pembayaran pajak':/^(4[1-9]|5[4-9])/.test(a)?(c>0?'Penerimaan lain-lain (bunga, dll.)':'Pembayaran lain-lain'):(c>0?'Penerimaan operasi lain':'Pengeluaran operasi lain');put(cat.op,k,c,dom||L[0])}
+  else if(cls==='op'){O+=c;k=nk.length&&nk.every(akunPindah)?LPINDAH:/^(40|1122|1123|2203|2186)/.test(a)?'Penerimaan dari pelanggan':/^(2102|2103|140|1422|50)/.test(a)?'Pembayaran kepada pemasok':/^(53|2195|1421)/.test(a)?'Pembayaran beban usaha & gaji':/^(2191|1423)/.test(a)?'Pembayaran pajak':/^(4[1-9]|5[4-9])/.test(a)?(c>0?'Penerimaan lain-lain (bunga, dll.)':'Pembayaran lain-lain'):(c>0?'Penerimaan operasi lain':'Pengeluaran operasi lain');put(cat.op,k,c,dom||L[0])}
   else if(cls==='inv'){I+=c;const ia=nk.find(j=>isInv(j.a)).a;k=/^15(2[1-9]|30)/.test(ia)?(c<0?'Pembelian aset tetap':'Penjualan aset tetap'):(c<0?'Penempatan investasi':'Pencairan investasi');put(cat.inv,k,c,dom||L[0])}
   else{F+=c;const fa=nk.find(j=>isFin(j.a)).a;k=/^3/.test(fa)?(c>0?'Setoran modal':'Prive / pembagian laba'):(c>0?'Penerimaan pinjaman':'Pembayaran pinjaman & bunga');put(cat.fin,k,c,dom||L[0])}});
+ if(cat.op.has(LPINDAH)&&Math.abs(cat.op.get(LPINDAH).n)<0.5)cat.op.delete(LPINDAH);
  const kas=Object.keys(e.bal).filter(isKas);const awal=Object.keys(SA).filter(isKas).reduce((s,a)=>s+(SA[a]||0),0),akhir=kas.reduce((s,a)=>s+(e.bal[a]||0),0);
  /* metode tidak langsung PSAK 118 mulai dari laba operasi: pos di luar operasi tidak lagi ikut di angka awal */
  let mulai=e.L.laba;if(p118){const q=lr118(e);mulai=q.T.op;q.it.filter(i=>i.k!=='op').forEach(i=>adj.set(i.a,(adj.get(i.a)||0)+i.n))}
