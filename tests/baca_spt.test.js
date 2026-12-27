@@ -4,6 +4,7 @@ const { test, before } = require('node:test');
 const assert = require('node:assert/strict');
 const C = require('./contoh-spt.js');
 require('../web/form-spt.js');
+require('../web/spt-badan.js');
 require('../web/baca-spt.js');
 const B = global.BacaSpt, NPWP = '0012345678901000', D = { npwp: NPWP, tahun: 2026 };
 let pdfjs;
@@ -208,4 +209,30 @@ test('SPT PPh 21/26: daftar yang jumlahnya tidak sama dengan TOTAL tidak dipakai
   const [h] = (await baca(C.induk21({ ...M21, b: [900000, 0, 0, 900000, 0, 0] }), C.daftar21('L-IA', M21, [P21(1, 20000000, 4.5, 900000)], KK(0, 0, 21000000, 900000)))).hasil;
   assert.deepEqual(h.lamp, {});
   assert.match(h.catatan.join(' '), /L-IA ada di PDF, tetapi jumlah barisnya tidak sama/);
+});
+
+const LB = s => { const F = global.SptBadan.L1[s], lr = Object.fromEntries(F.LR.akun.map((a, i) => [a, /^4/.test(a) && a !== '4013' && !['4011', '4012'].includes(a) ? [900000000 + i, 0, 0, null, 0, 0, null, null] : [1000000 + i, null, null, null, i % 5 ? 0 : 20000, i % 7 ? 0 : 3000, i % 5 ? null : 'FPO-05', null]]));
+  lr['4511'] = [7000000, 0, 5000000, null, 0, 0, null, null]; lr['4599'] = [4000000, 1500000, 0, null, 100000, 0, 'FPO-13', null];
+  const nr = Object.fromEntries(F.NR.akun.map((a, i) => [a, [1000000 * (i + 1)]])), t = F.NR.hitung(nr); nr['3200'] = [nr['3200'][0] + t['1700'][0] - t['3300'][0]]; return { F, lr: F.LR.hitung(lr), nr: F.NR.hitung(nr) }; };
+for (const s of ['A', 'B', 'C', 'D']) test(`SPT Badan: Induk dua halaman dan Lampiran 1${s} dibaca lengkap`, async () => {
+  const S = global.SptBadan, { F, lr, nr } = LB(s), n4 = lr['4800'][7], pkp = n4 - 50000000, pph = Math.round(Math.floor(pkp / 1000) * 1000 * 0.22);
+  const v = { C2: 5000000, C3: 1500000, 4: n4, 5: 0, 6: 0, 7: n4, 8: 50000000, 9: pkp, 10: 0, 12: pph, 13: 12000000, 14: 24000000, 15: 0, 16: 0, '17a': pph - 36000000, '17b': 0, '17c': pph - 36000000, '18a': 0, '18b': 0, 20: 3000000, '21j': 0 };
+  const [h] = (await baca(...C.indukBadan({ npwp: NPWP, tahun: 2025, sektor: S.SEKTOR.find(x => x[0] === s)[1], tarif: 'a', v, ya: ['C2', 'C3', '8', '13', '21e'] }), C.lampiran1(s, { npwp: NPWP }, F, lr, nr))).hasil;
+  assert.deepEqual([h.jenis, h.tahun, h.npwp, h.catatan], ['SPT Tahunan PPh Badan', 2025, NPWP, []]);
+  assert.deepEqual(h.nilai, { pkp, pph });
+  assert.ok(h.cek.every(c => c.ok), JSON.stringify(h.cek));
+  Object.entries(v).forEach(([k, x]) => assert.equal(h.rinci[k][1], x, `angka ${k}`));
+  assert.deepEqual(['B1', '11', 'C1a', 'C1b', 'C2', '5', '8', '16', '17b', '21a', '21e'].map(k => h.rinci[k][0]), ['ABCD'.indexOf(s) + 1, 1, 0, 0, 1, 0, 1, 0, 0, 0, 1]);
+  assert.equal(h.rinci['11p'], undefined);
+  F.LR.semua.forEach(a => assert.deepEqual(h.l1.LR[a], lr[a], `akun ${a}`));
+  F.NR.semua.forEach(a => assert.deepEqual(F.NR.hitung(h.l1.NR)[a].map(Math.abs), nr[a].map(Math.abs), `akun ${a}`));
+  assert.deepEqual(S.cocokkan(h.rinci, h.l1).map(x => x.st), ['cocok', 'cocok', 'cocok', 'cocok']);
+});
+test('SPT Badan: Lampiran 1 yang jumlahnya tidak cocok tidak dipakai, tarif lainnya dan rugi terbaca', async () => {
+  const { F, lr, nr } = LB('C'); lr['5400'] = lr['5400'].map(x => (x == null ? x : x + 5000));
+  const v = { 4: -70000000, 7: -70000000, 8: 0, 9: 0, 12: 0, 13: 0, 14: 1000000, 15: 0, 16: 0, '17a': -1000000, '17b': 0, '17c': -1000000 };
+  const [h] = (await baca(...C.indukBadan({ npwp: NPWP, tahun: 2025, sektor: 'Dagang', tarif: 'd', persen: 25, v }), C.lampiran1('C', { npwp: NPWP }, F, lr, nr))).hasil;
+  assert.deepEqual([h.l1.LR, !!h.l1.NR], [undefined, true]);
+  assert.match(h.catatan.join(' '), /Lampiran 1C bagian laba rugi ada di PDF, tetapi jumlahnya tidak cocok/);
+  assert.deepEqual([h.rinci['4'][1], h.rinci['11'][0], h.rinci['11p'][1], h.rinci['17a'][1], h.cek.every(c => c.ok)], [-70000000, 4, 25, -1000000, true]);
 });

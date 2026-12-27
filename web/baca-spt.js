@@ -387,6 +387,68 @@
     return h;
   }
 
+  /* Induk PPh Badan: tiap angka milik butir terakhir yang judulnya ada di atas atau sebaris dengannya, karena judul satu butir bisa dua sampai tiga baris */
+  const BUTIR = [['C1a', /memperoleh penghasilan dari usaha/], ['C1b', /semata-mata/], ['C2', /memperoleh penghasilan yang dikenakan/], ['C3', /memperoleh penghasilan yang tidak termasuk/], ['4', /Neto Fiskal Sebelum/], ['5', /Fasilitas Perpajakan dalam rangka/], ['6', /Pengurangan Penghasilan Bruto atas/], ['7', /Neto Fiskal Setelah/], ['8', /kerugian fiskal yang dapat/], ['9', /Penghasilan Kena Pajak/], ['10', /Fasilitas Pengurangan Penghasilan Bruto(?! atas)/], ['11', /Tarif Pajak\s*:/], ['12', /PPh Terutang\b/], ['13', /kredit pajak yang dibayarkan/], ['14', /Angsuran PPh Pasal 25\s*(?:$|[\d.]+$)/], ['15', /STP PPh Pasal 25/], ['16', /Fasilitas Pengurangan PPh Badan/], ['17a', /PPh yang Kurang\/Lebih Bayar(?! pada| karena)/], ['17b', /Surat Keputusan Persetujuan/], ['17c', /masih harus dibayar/], ['18', /Pembetulan \(diisi/], ['18a', /Lebih Bayar pada SPT/], ['18b', /karena pembetulan/]];
+  const BUTIR2 = [['19', /Lebih Bayar pada Angka/], ['20', /harus menyampaikan/], ['21a', /dipengaruhi hubungan istimewa/], ['21b', /Dokumen Penentuan/], ['21c', /penanaman modal pada perusahaan/], ['21d', /utang dari pemilik/], ['21e', /biaya penyusutan/], ['21f', /biaya promosi/], ['21g', /fasilitas perpajakan dalam rangka penanaman/], ['21h', /sisa lebih/], ['21i', /dividen dari luar negeri/], ['21j', /Kelebihan PPh/], ['I', /LAMPIRAN LAINNYA/]];
+  function bacaRinciBadan(h, L) {
+    const F = root.SptBadan;
+    if (!F) return;
+    const r = {}, taruh = (k, c, v) => { (r[k] = r[k] || [null, null])[c] = v; }, ada = Object.fromEntries(F.bagian({}).flatMap(b => b.baris.map(q => [q[0], q[3]])));
+    const hal = [...new Set(L.map(b => b.p))].slice(0, 2).filter((q, n) => !n || L.some(b => b.p === q && /HALAMAN 2/i.test(b.t)));
+    hal.forEach((q, n) => {
+      let k = '';
+      L.filter(b => b.p === q).forEach(b => {
+        const j = (n ? BUTIR2 : BUTIR).find(x => x[1].test(b.t)); if (j) k = j[0];
+        const s = b.t.match(/Lampiran 1\s+(.+)$/); if (!n && /Sektor Usaha/i.test(b.t) && s) { const i = F.SEKTOR.findIndex(x => x[1].toLowerCase() === s[1].trim().toLowerCase()); if (i >= 0) taruh('B1', 0, i + 1); }
+        const m = b.i.find(i => /^[xXvV✓✔√☒☑]$/.test(i.s) && b.i.some(t => /^(TIDAK|YA)$/i.test(t.s))), t = m && b.i.find(i => /^(TIDAK|YA)$/i.test(i.s) && i.x >= m.x);
+        if (t && ada[k] && ada[k].includes(0)) taruh(k, 0, /^YA$/i.test(t.s) ? 1 : 0);
+        const kiri = b.i.reduce((v, i) => ((/\)$/.test(i.s) && angka(i.s) === null) || /[a-z]{2}/i.test(i.s) ? Math.max(v, i.x + i.w) : v), 0), a = angkaBaris(b).filter(x => x.x >= kiri - 1 && x.x > b.i[0].x + 200);
+        if (k === '11') { const w = b.i.find(i => /^[a-d]\.?$/i.test(i.s) && i.x > b.i[0].x + 200); if (w) taruh('11', 0, 'abcd'.indexOf(w.s[0].toLowerCase()) + 1); if (a.length && /Persentase/i.test(b.t)) taruh('11p', 1, a[a.length - 1].v); return; }
+        if (a.length && ada[k] && ada[k].includes(1)) taruh(k, 1, a[a.length - 1].v);
+      });
+    });
+    /* jawaban yang kotaknya tidak terbaca: pasti Ya bila jumlahnya terisi */
+    Object.keys(r).forEach(k => { if (k !== '11' && k !== '20' && (ada[k] || []).length === 2 && r[k][0] == null && r[k][1]) r[k][0] = 1; });
+    if (['4', '7', '9', '12', '17a'].every(k => r[k] && r[k][1] != null)) { h.rinci = r; F.rumus(r).filter(x => x.k !== '9').forEach(x => h.cek.push({ nama: x.nama, ok: false, kiri: x.tertulis, kanan: x.seharusnya })); } else h.catatan.push('Baris Induk tidak terbaca semuanya, jadi hanya angka utamanya yang diambil.');
+  }
+  /* Lampiran 1A sampai 1D: baris dikenali dari kode akun empat angka, kolom dari baris (1) (2) (3) di bawah judul. Angka diambil hanya bila semua jumlahnya cocok */
+  function bacaL1(h, L) {
+    const F = root.SptBadan;
+    if (!F) return;
+    let s = '', D = null, kepalaL = [], kepalaN = []; const isi = { LR: {}, NR: {} };
+    [...new Set(L.map(b => b.p))].slice(1).forEach(p => {
+      const B = L.filter(b => b.p === p), j = B.slice(0, 14).map(b => (b.t.match(/LAMPIRAN\s+(\d{1,2})\s*([A-L])?\b/) || [])).find(m => m[1]);
+      if (j) { if (j[1] !== '1') { D = null; return; } if (!F.L1[j[2]]) { h.catatan.push(`Lampiran 1${j[2] || ''} belum bisa dibaca. Yang bisa baru Lampiran 1A sampai 1D.`); D = null; return; } s = j[2]; D = F.L1[s]; }
+      if (!D) return;
+      const no = i => +(i.s.match(/^\((\d{1,2})\)/) || [])[1];
+      B.forEach(b => { const K = b.i.filter(i => no(i)); if (K.length >= 8) kepalaL = K; else if (K.length >= 5 && K.filter(i => no(i) === 1).length === 2) kepalaN = K; });
+      const I = B.flatMap(b => b.i), kode = I.filter(i => /^\d{4}$/.test(i.s) && (D.LR.semua.includes(i.s) || D.NR.semua.includes(i.s)));
+      const kiri = kode.length ? Math.min(...kode.map(i => i.x)) : 0, kanan = kepalaN.length ? kepalaN.filter(i => no(i) === 1)[1].x - 14 : Infinity;
+      const N = kode.filter(i => i.x < kiri + 14 || (D.NR.semua.includes(i.s) && i.x > kanan && i.x < kanan + 40)).map(i => ({ i, t: D.LR.semua.includes(i.s) ? 'LR' : 'NR' })), milik = N.map(q => q.i);
+      const urut = {}; if (kepalaL.length) { let n = 3; kepalaL.forEach(i => { if (no(i) === n) urut[n++] = i; }); }
+      I.filter(i => !milik.includes(i)).forEach(i => {
+        const v = angka(i.s), kod = /^F[PN]O|^\d{3}$|^[A-Z]{1,4}[-. ]?\d/i.test(i.s);
+        if (v === null && !kod) return;
+        const d = N.filter(q => q.t === 'LR' || (q.i.x > kanan) === (i.x > kanan)).filter(q => i.x > q.i.x + 20).map(q => [Math.abs(q.i.y - i.y), q]).sort((a, b) => a[0] - b[0])[0];
+        if (!d || d[0] > 5) return;
+        const q = d[1], T = isi[q.t][q.i.s] = isi[q.t][q.i.s] || [];
+        if (q.t === 'NR') { if (v !== null) T[0] = q.i.s === '1611' ? Math.abs(v) : v; return; }
+        const akhir = i.x + i.w, c = Object.keys(urut).map(Number).filter(n => urut[n].x < akhir).pop(); if (!c) return;
+        const tengah = Object.keys(urut).map(Number).reduce((m, n) => (Math.abs(urut[n].x + urut[n].w / 2 - i.x - i.w / 2) < Math.abs(urut[m].x + urut[m].w / 2 - i.x - i.w / 2) ? n : m), 3);
+        if (tengah === 9 && (kod || v === null)) T[6] = T[6] ? `${T[6]}, ${i.s}` : i.s; else if (v !== null) T[c - 3] = v;
+      });
+    });
+    if (!s) return;
+    const l1 = { s }, D1 = F.L1[s], rapat = (j, n) => Object.fromEntries(Object.entries(isi[j]).map(([a, v]) => [a, Array.from({ length: n }, (_, c) => v[c] ?? null)]));
+    [['LR', 8, ['4800'], 'laba rugi'], ['NR', 1, ['1700', '3300'], 'posisi keuangan']].forEach(([j, n, wajib, nama]) => {
+      const r = rapat(j, n);
+      if (!Object.keys(r).length) return;
+      /* jumlah yang tertulis harus sama dengan hitungan dari akunnya, dan akunnya sendiri harus terbaca */
+      const hit = D1[j].hitung(r), utuh = wajib.every(a => r[a] && r[a][0] != null) && D1[j].semua.filter(a => !D1[j].akun.includes(a)).every(a => !r[a] || r[a].every((v, c) => typeof v !== 'number' || (hit[a][c] == null ? !v : Math.abs(hit[a][c] - v) <= 2)));
+      if (utuh && !D1[j].rumus(r).length) l1[j] = r; else h.catatan.push(`Lampiran 1${s} bagian ${nama} ada di PDF, tetapi jumlahnya tidak cocok dengan rincian akunnya. Isi bagian ini lewat Excel.`);
+    });
+    if (l1.LR || l1.NR) h.l1 = l1;
+  }
   function bacaBadan(L) {
     const h = kepala(L, 'SPT Tahunan PPh Badan'), satu = L.filter(b => b.p === L[0].p);
     h.masa = 0;
@@ -397,8 +459,11 @@
     const n7 = nilai(/Penghasilan Neto Fiskal Setelah/i), n9 = nilai(/Penghasilan Kena Pajak/i), n12 = nilai(/PPh Terutang\b(?!.*PENGURANG)/), n8 = nilai(/kerugian fiskal yang dapat/i);
     if (n9 != null) h.nilai.pkp = n9;
     if (n12 != null) h.nilai.pph = n12;
-    if (n7 != null) cek(h, 'Penghasilan kena pajak = neto fiskal - kompensasi rugi', n7 - (n8 || 0), n9);
+    /* rugi menjadi nol, dan pembulatan ke bawah dalam ribuan boleh sudah dipakai di angka 9 */
+    if (n7 != null) { const v = n7 - (n8 || 0), b = v < 0 && n9 === 0 ? 0 : v; cek(h, 'Penghasilan kena pajak = neto fiskal - kompensasi rugi', n9 != null && b - n9 > 0 && b - n9 < 1000 ? n9 : b, n9); }
     if (n9 != null && n12 != null) h.cek.push({ nama: 'PPh terutang tidak lebih dari 22% penghasilan kena pajak', ok: n12 <= Math.max(0, n9) * 0.22 + 2, kiri: n12, kanan: Math.max(0, n9) * 0.22 });
+    bacaRinciBadan(h, L);
+    bacaL1(h, L);
     return h;
   }
 
