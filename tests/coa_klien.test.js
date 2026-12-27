@@ -91,3 +91,19 @@ test('akumulasi dan beban penyusutan dipisah per kelompok aset', () => {
     '6501 Beban Penyusutan Peralatan Kantor': '5314-02', '6502 Biaya Depresiasi Kendaraan': '5314-03', '6503 Beban Penyusutan Mesin': '5314-04', '6504 Penyusutan Gedung': '5314-05', '6505 Beban Penyusutan': '5314-01' };
   for (const [k, a] of Object.entries(cek)) { const i = k.indexOf(' '); assert.equal(S.saran(k.slice(0, i), k.slice(i + 1)).a, a, k); }
 });
+test('perjalanan dinas punya akun sendiri', () => {
+  for (const [k, n] of [['717', 'Biaya Perjalanan Dinas'], ['6120', 'Beban Perjalanan Dinas'], ['5210', 'Perjalanan Dinas']]) assert.equal(S.saran(k, n).a, '5399-05', n);
+  assert.equal(S.saran('1205', 'Uang Muka Perjalanan Dinas').a, '1422-02');
+  assert.equal(S.saran('1125', 'Persediaan Barang Dalam Perjalanan').a, '1401-02');
+  assert.equal(S.saran('719', 'Biaya Transportasi').a === '5399-05', false);
+});
+test('kode 7 sampai 9 mengikuti nama akun: beban atau pendapatan', () => {
+  const uji = L => { for (const [k, a] of Object.entries(L)) { const i = k.indexOf(' '), s = S.saran(k.slice(0, i), k.slice(i + 1)); assert.equal(s.a, a, k); assert.ok(s.c >= 60, k + ' ' + s.c); } };
+  uji({ '701 Gaji Karyawan': '5311-01', '702 THR Karyawan': '5311-02', '705 Biaya BPJS': '5312-01', '712 Biaya Listrik': '5322-01', '713 Biaya Alat Tulis Kantor': '5322-03', '717 Biaya Perjalanan Dinas': '5399-05', '719 Biaya Transportasi': '5313-01',
+    '753 Beban Penyusutan Kendaraan Kantor': '5314-03', '766 Biaya Administrasi Bank': '5322-05', '771 Pajak Bunga': '5399-02', '773 Biaya Perbaikan Peralatan': '5322-04', '775 Biaya Keamanan': '5322-08',
+    '901 Biaya Lain-lain': '5399-03', '801 Pendapatan Lain-lain': '4599-02', '802 Bunga Bank': '4511-01', '7100 Pendapatan Bunga': '4511-01', '7200 Beban Bunga': '5316-01' });
+  for (const n of ['Gaji Satpam', 'Upah Kebersihan']) assert.match(S.saran('6101', n).a, /^5311-/, n);
+  assert.ok(S.saran('706', 'Biaya Entertainment').c < 80, 'entertainment harus dicek orang');
+  assert.ok(S.saran('723', 'Biaya PPN').c < 80, 'PPN harus dicek orang');
+  assert.ok(S.saran('802', 'Bunga Bank').c < 80, 'bunga bank bisa pendapatan atau beban');
+});
