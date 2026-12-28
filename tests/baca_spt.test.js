@@ -329,3 +329,18 @@ test('SPT Badan: Lampiran 2 dengan satu angka jumlah, kosong, dan salah', async 
   const [d] = (await baca(...IND(), C.lampiran2(D25, [], [], [null, null, null, null]))).hasil;
   assert.deepEqual([d.lb, d.catatan], [undefined, []]);
 });
+const L10A = [['PT INDUK', '0098765432105000', 'Indonesia', ['Kepemilikan', 'saham/penyertaan'], 'Perdagangan besar', ['Penjualan barang', 'berwujud (bahan', 'baku, barang jadi)'], 9000000000, ['Comparable', 'Uncontrolled Price'], ['Ada pembanding', 'internal']], ['ABC LTD', 'T-99887', 'Hong Kong', ['Penguasaan'], 'Jasa', ['Biaya bunga'], 120000000, ['Metode Lainnya'], 'Suku bunga pasar']];
+test('SPT Badan: Lampiran 10A sampai 10D terbaca', async () => {
+  const b = { '1a': 1, '1b': 1, '1c': 0, '1d': 0, '2a': 1, '2b': 1, '2c': 1, '3a': 0, '3b': 1, '3c': 0, '3d': 0, '3e': 0, '4a': 1, '4b': 1, '4c': 0 }, dok = { m1: 1, m2: 1, m3: 1, m5: 1, k1: 1, k2: 1, k3: 1, k4: 1, k5: 1 };
+  const [h] = (await baca(...IND(), C.lampiran10a(D25, L10A), C.lampiran10b(D25, b), C.lampiran10c(D25, [['ABC LTD', 'Biaya bunga', 'Hong Kong', 120000000]], 1), C.lampiran10d(D25, { ...dok, tgl1: '28042026', tgl2: '05052026' }))).hasil, L = h.lb.L10;
+  assert.deepEqual(h.catatan, ['Lampiran 10A dan 10C tidak punya baris jumlah di formulirnya, jadi bandingkan isinya dengan PDF.']);
+  assert.deepEqual(L.A, [{ nama: 'PT INDUK', npwp: '0098765432105000', negara: 'Indonesia', hub: 'Kepemilikan saham/penyertaan', usaha: 'Perdagangan besar', jenis: 'Penjualan barang berwujud', nilai: 9000000000, metode: 'Perbandingan harga antarpihak independen (CUP)', alasan: 'Ada pembanding internal' }, { nama: 'ABC LTD', npwp: 'T99887', negara: 'Hong Kong', hub: 'Penguasaan', usaha: 'Jasa', jenis: 'Biaya bunga', nilai: 120000000, metode: 'Metode lainnya', alasan: 'Suku bunga pasar' }]);
+  assert.deepEqual(L.C, [{ nama: 'ABC LTD', jenis: 'Biaya bunga', negara: 'Hong Kong', nilai: 120000000 }]);
+  assert.deepEqual(L.B, { ...b, h: 1, ...dok, tgl1: '2026-04-28', tgl2: '2026-05-05' });
+});
+test('SPT Badan: Lampiran 10 kosong diabaikan, centang yang tidak terbaca diberi catatan', async () => {
+  const [k] = (await baca(...IND(), C.lampiran10a(D25, []), C.lampiran10b(D25, {}), C.lampiran10c(D25, [], null), C.lampiran10d(D25, {}))).hasil;
+  assert.deepEqual([k.lb, k.catatan], [undefined, []]);
+  const [h] = (await baca(...IND(), C.lampiran10a(D25, L10A), C.lampiran10b(D25, {}), C.lampiran10d(D25, {}))).hasil;
+  assert.match(h.catatan.join(' '), /Kotak centang Lampiran 10B dan 10D tidak terbaca/);
+});

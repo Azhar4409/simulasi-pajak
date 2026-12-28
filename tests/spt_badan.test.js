@@ -131,7 +131,7 @@ test('Lampiran 4 dan 11A: pengisi Induk dan pemeriksaan daftar nominatif', () =>
   assert.deepEqual(S.cekNominatif(null, null), {});
 });
 test('Semua daftar lampiran: judul di format dibaca balik', () => {
-  const N = { teks: 'x', npwp: '1', nomor: '2', tgl: '05-01-2025', bln: '01/2025', thn: 2024, rp: 9, pct: 2, va: 3, kel: 'Kelompok 1', mk: 1, mf: 1, mp: 'Beban langsung' };
+  const N = { teks: 'x', npwp: '1', nomor: '2', tgl: '05-01-2025', bln: '01/2025', thn: 2024, rp: 9, pct: 2, va: 3, kel: 'Kelompok 1', mk: 1, mf: 1, mp: 'Beban langsung', bh: 'saham', jt: 'Biaya bunga', mt: 'CUP' };
   Object.entries(S.DAFTAR).forEach(([f, D]) => { const h = S.daftarDari(f, [D.kolom.map(k => k[1]), D.kolom.map(k => N[k[2]])]); assert.deepEqual([f, h.salah, h.rows.length], [f, [], 1]); D.kolom.forEach(([k, , j]) => assert.ok(h.rows[0][k], f + ' ' + k + ' ' + j)); });
 });
 test('Lampiran 2: persentase, neraca Lampiran 1, dan jawaban Induk', () => {
@@ -146,4 +146,22 @@ test('Lampiran 2: persentase, neraca Lampiran 1, dan jawaban Induk', () => {
   assert.equal(S.cocokkan({}, l1, {}).filter(x => x.belum === 'Lampiran 2 Bagian B belum diisi').length, 3);
   const { rinci } = S.dariLampiran(null, { L2 }); assert.deepEqual([rinci['21c'], rinci['21d']], [[1, null], [1, null]]);
   const d = S.daftarDari('L2A', [['Nama', 'Persentase', 'Nilai modal'], ['A', 0.6, 6], ['B', 0.4, 4]]); assert.deepEqual(d.rows.map(x => [x.persen, x.modal]), [[60, 6], [40, 4]]);
+});
+test('Lampiran 10: pilihan baku dikenali dari teks bebas', () => {
+  Object.entries(S.BAKU).forEach(([j, L]) => L.forEach(([t]) => assert.equal(S.baku(j, t), t)));
+  assert.equal(S.baku('bh', 'Penguasaan dan hubungan keluarga'), 'Penguasaan; Hubungan keluarga');
+  assert.equal(S.baku('mt', 'Metode dalam Penilaian Harta Berwujud'), 'Penilaian harta berwujud/tidak berwujud');
+  assert.equal(S.baku('jt', 'Penjualan barang modal'), 'Penjualan barang modal, termasuk aktiva tetap');
+  assert.deepEqual([S.baku('jt', 'entah'), S.baku('jt', '')], [null, '']);
+  const h = S.daftarDari('L10C', [['Nama mitra', 'Jenis transaksi', 'Negara', 'Nilai'], ['X', 'entah', 'Y', 1]]); assert.equal(h.rows.length, 0); assert.match(h.salah[0], /jenis transaksi/);
+});
+test('Lampiran 10: pemeriksaan silang', () => {
+  const a = { nama: 'PT A', hub: 'Kepemilikan saham/penyertaan', jenis: 'Biaya bunga', nilai: 5, metode: 'x' }, ya = Object.fromEntries(['m', 'k'].flatMap(h => [1, 2, 3, 4, 5].map(i => [h + i, 1]))), rapi = { A: [a], C: [], B: { '1a': 1, '1b': 0, '3a': 1, '4a': 1, '4b': 1, ...ya, tgl1: '2026-04-30', tgl2: '2026-04-01' } }, cek = (l, r, L2) => S.cek10(l, r, L2, 2025).join('|');
+  assert.equal(cek(rapi, { '21a': [1], '21b': [1] }, { B: [{ nama: 'PT. A', utang: 1, ub: 5 }] }), '');
+  assert.equal(cek({ A: [], C: [], B: {} }, {}), '');
+  assert.match(cek({ A: [], C: [], B: {} }, { '21a': [1] }), /21a dijawab Ya/);
+  assert.match(cek({ ...rapi, B: {} }, {}), /10B belum dijawab/);
+  const x = cek({ A: [{ ...a, metode: '', hub: 'Penguasaan' }], C: [{ nama: 'PT A' }], B: { '1a': 1, '1b': 0, '3b': 1, '3e': 1, '4a': 1, m1: 1, tgl1: '2026-05-01' } }, { '21b': [0] }, { B: [{ nama: 'PT B', piutang: 1, pb: 2 }] });
+  [/"Penguasaan", jadi 10B angka 1b seharusnya Ya/, /1a dijawab Ya, tetapi/, /1 transaksi di Lampiran 10A belum/, /PT B punya utang/, /periksa jawaban 10B angka 3d/, /Bagian II belum dijawab/, /angka 3b dijawab Ya.*21b seharusnya Ya/, /4b \(dokumen lokal\) belum/, /laporan per negara/, /Bagian I: 4 dari 5/, /Bagian II: 5 dari 5/, /Dokumen induk tersedia lewat dari 4 bulan/, /tersedianya dokumen lokal/].forEach(re => assert.match(x, re));
+  const { rinci } = S.dariLampiran(null, { L10: rapi }); assert.deepEqual([rinci['21a'], rinci['21b']], [[1, null], [1, null]]);
 });

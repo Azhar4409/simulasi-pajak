@@ -449,7 +449,7 @@
     });
     if (l1.LR || l1.NR) h.l1 = l1;
   }
-  /* Lampiran 2 (kepemilikan), 3 (kredit pajak), 4 (final dan bukan objek), 6 (angsuran), 7 (kompensasi rugi), 8 (Pasal 31E), 9 (penyusutan), dan 11A (biaya tertentu). Diambil hanya bila jumlah barisnya sama dengan baris JUMLAH di formulir */
+  /* Lampiran 2 (kepemilikan), 3 (kredit pajak), 4 (final dan bukan objek), 6 (angsuran), 7 (kompensasi rugi), 8 (Pasal 31E), 9 (penyusutan), 10A sampai 10D (hubungan istimewa), dan 11A (biaya tertentu). Diambil hanya bila jumlah barisnya sama dengan baris JUMLAH di formulir */
   function bacaLampiranBadan(h, L) {
     const F = root.SptBadan;
     if (!F) return;
@@ -463,6 +463,7 @@
       t.gagal = t.gagal || H.gagal;
       H.rows.forEach((r, i) => {
         if (f === 'L9') { const a = H.awal[i]; Object.assign(r, { kode: F.kodeHarta(a.s), kel: tanda(a.y), harta: r.harta.replace(/^\d+\.\s*/, ''), peroleh: F.bulanTahun(r.peroleh), mk: F.metode(r.mk, F.METODE) || '', mf: F.metode(r.mf, F.METODEF) || '' }); } else if (kol.every(([k]) => !r[k])) return;
+        F.DAFTAR[f].kolom.forEach(([k, , j]) => { if (F.BAKU[j]) r[k] = F.baku(j, r[k]) ?? r[k]; });
         if (r.tahun != null) r.tahun = +(/(?:19|20)\d{2}/.exec(r.tahun) || [0])[0];
         if (F.kurangIsi(f, r).length) t.gagal = true;
         t.rows.push(r);
@@ -504,6 +505,19 @@
           const kiri = b.i.reduce((m, i) => (/[a-z]/i.test(i.s) || (/\)$/.test(i.s) && angka(i.s) === null) ? Math.max(m, i.x) : m), 0), a = angkaBaris(b).filter(x => x.x > kiri && !(k === 7 && x.i.s === '7'));
           if (k && a.length && J['s' + k] == null && !(a.length === 1 && a[0].i === b.i[0])) J['s' + k] = a[a.length - 1].v;
           return false;
+        });
+      } else if (lam === '10A') olah('L10A', B);
+      else if (lam === '10B' || lam === '10C' || lam === '10D') {
+        const D = J.nyata = J.nyata || {}, tanda = b => b.i.find(i => /^[xXvV✓✔√☒☑]$/.test(i.s)), n = lam === '10C' ? B.findIndex(b => /^II\.\s*PENENTUAN HARGA/i.test(b.t)) : -1;
+        if (lam === '10C') olah('L10C', n < 0 ? B : B.slice(0, n)); else J['hal' + lam] = true;
+        (lam === '10C' ? (n < 0 ? [] : B.slice(n)) : B).forEach(b => {
+          const m = tanda(b), yt = m && b.i.find(i => /^(TIDAK|YA)$/i.test(i.s) && i.x >= m.x), v = yt ? (/^YA$/i.test(yt.s) ? 1 : 0) : null;
+          if (lam === '10C') { if (v != null) D.h = v; return; }
+          if (lam === '10B') { const a = b.t.match(/^([1-4])\.\s*Mengenai/i), h = b.t.match(/^([a-e])\.?\s/); if (a) { bag = a[1]; kel = ''; return; } if (h) kel = h[1]; if (v != null && bag && kel) D[bag + kel] = v; return; }
+          const a = b.t.match(/^(III|II|I)\.\s*(?:IKHTISAR|PERNYATAAN)/i); if (a) { bag = a[1].toUpperCase(); return; }
+          if (bag === 'III') { const d = b.t.match(/dokumen (Induk|Lokal) telah tersedia pada tanggal\s*(.*)$/i), q = d && d[2].replace(/\D/g, ''); if (q && q.length === 8) D[/induk/i.test(d[1]) ? 'tgl1' : 'tgl2'] = tanggal(`${q.slice(0, 2)}-${q.slice(2, 4)}-${q.slice(4)}`); return; }
+          const P = { I: [/Struktur dan Bagan/i, /Kegiatan Usaha yang Dilakukan oleh/i, /Harta Tidak Berwujud/i, /Aktivitas Keuangan/i, /Laporan Keuangan Konsolidasi/i], II: [/Identitas dan Kegiatan/i, /Informasi Transaksi Afiliasi/i, /Penerapan Prinsip Kewajaran dan Kelaziman Usaha$/i, /Informasi Keuangan/i, /Peristiwa/i] }[bag];
+          const c = m && P ? P.findIndex(x => x.test(b.t)) : -1; if (c >= 0) D[(bag === 'I' ? 'm' : 'k') + (c + 1)] = 1;
         });
       } else if (lam === '11A') {
         let isi = []; const tutup = () => { if (bag && bag !== 'B') olah('L11' + bag, isi); isi = []; };
@@ -573,6 +587,15 @@
       if (l.A.length || l.B.length || rusak || J.mA || J.dA || J.uB || J.pB) {
         if (!rusak && sama(n.modal, J.mA) && sama(n.dividen, J.dA) && sama(n.utang, J.uB) && sama(n.piutang, J.pB)) { lb.L2 = l; if (n.sertaan) h.catatan.push('Jumlah penyertaan modal di Lampiran 2 Bagian B tidak ada di formulirnya, jadi bandingkan kolom itu dengan PDF.'); } else tolak('Lampiran 2', rusak);
       }
+    }
+    if (T.L10A || T.L10C || J.nyata) {
+      const R = ['L10A', 'L10C'].map(f => { const t = T[f] || { rows: [] }; if (t.gagal && t.rows.length) { tolak(F.DAFTAR[f].label, true); return []; } return t.rows; }), D = J.nyata || {};
+      if (R[0].length || R[1].length || Object.keys(D).length) {
+        lb.L10 = { A: R[0], C: R[1], B: D };
+        if (R[0].length || R[1].length) h.catatan.push('Lampiran 10A dan 10C tidak punya baris jumlah di formulirnya, jadi bandingkan isinya dengan PDF.');
+      }
+      const buta = [['10B', k => /^[1-4][a-e]$/.test(k)], ['10D', k => /^[mk][1-5]$/.test(k)]].filter(([n, re]) => J['hal' + n] && !Object.keys(D).some(re)).map(x => x[0]);
+      if (buta.length && R[0].length) h.catatan.push(`Kotak centang Lampiran ${buta.join(' dan ')} tidak terbaca. Isi jawabannya sendiri.`);
     }
     if (T.L4A || T.L4B) {
       const l = { A: (T.L4A || { rows: [] }).rows, B: (T.L4B || { rows: [] }).rows }, n = F.jumlah4(l), rusak = (T.L4A || {}).gagal || (T.L4B || {}).gagal;
