@@ -144,3 +144,9 @@ test('premi menambah bruto setahun, masuk kolom Asuransi di BPA1, dan bukan dasa
   const h = salin(PI.bpa1({ orang: o, cari: () => PEG[0], npwp: '0012345678901234', tahun: 2026 })), v = h.baris[0].v;
   assert.deepEqual([v.SalaryPensionJhtTht, v.InsurancePaidByEmployer, h.baris[0].bruto, h.galat.length], [60e6, 2904000, 62904000, 0]);
 });
+
+test('Betulkan semua mengubah transaksi asli dan melewati periode terkunci', () => {
+  const app = fs.readFileSync(path.join(__dirname, '../web/app.js'), 'utf8');
+  assert.match(app, /const siapBetul=[^\n]*!locked\(r\.x\.tgl\)/);
+  assert.match(app, /if\(a==='betulsemua'\)[\s\S]{0,1100}S\(\)\.docs\.find\(d=>d\.id===r\.id\)/);
+});
