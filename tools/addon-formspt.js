@@ -31,6 +31,7 @@ const kunciD=(k,f,m)=>(f==='D1B'?f:k.tb[f]||f)+'|'+m,semuaL=(k,m)=>Object.fromEn
 const idBaru=()=>{const C=B.CK();C.n=(C.n||0)+1;return 'r'+C.n},taruhIsi=(k,f,L)=>{const C=B.CK();if(k.tb[f])C[k.tb[f]]=L;else C[k.sim][f]=L};
 function taruhL(k,f,m,rows,dari,tambah){const C=B.CK(),L=simpanan(k,f),sisa=tambah?L:L.filter(r=>!(milik(r,m)&&tabelnya(f,r)));
  taruhIsi(k,f,[...sisa,...rows.map(r=>({...r,...(f==='D1B'?{tb:'B'}:{}),id:idBaru(),m}))]);if(dari!=null){if(f==='B2')C.fmUp[m]=dari;else C.lmp[kunciD(k,f,m)]=dari}}
+window.__isiLamp=(j,m)=>{const k=SK[kunciS(j)];return k?semuaL(k,m):{}};
 window.__lampSpt=(j,m,lamp,dari)=>{const k=SK[kunciS(j)];if(k)Object.entries(lamp||{}).forEach(([f,L])=>taruhL(k,f,m,L,dari))};
 const bpeK=s=>String(s&&s.bpe||'').trim().toUpperCase().replace(/\s+/g,' '),rinciOf=window.__rinciSpt=s=>bpeK(s)&&(B.CK().ppnI||{})[bpeK(s)]||null;
 const taruhR=window.__taruhRinci=(s,r)=>{const C=B.CK();(C.ppnI=C.ppnI||{})[bpeK(s)]=Object.fromEntries(Object.entries(r).filter(([,v])=>v.some(x=>x!=null)))};

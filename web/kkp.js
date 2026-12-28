@@ -61,6 +61,34 @@
     return { omzet, luar, tanpa, beda, nilai: { ...v, lain: Math.abs(lain) < 1 ? 0 : lain }, penelaah: dppPenelaah, spt: kosong(dppSpt) ? null : dppSpt, koreksi: koreksi(dppSpt, dppPenelaah) };
   }
 
-  root.Kkp = Object.freeze({ koreksi, ppn, jumlah, hasil, ekualisasi });
+  /* PPh 21 per orang: hitungan buku disandingkan dengan lampiran SPT.
+     buku = [{n, id, ptkp, st, b, p, t}], spt = [{n, id, st, b, p}]; satu orang boleh muncul berkali-kali, dijumlahkan dulu.
+     Dicocokkan lewat NIK/NPWP, lalu lewat nama bila orang bernama itu hanya satu di tiap sisi. */
+  function pegawai(buku, spt) {
+    const nama = s => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const nomor = s => { const d = /[*x]/i.test(String(s || '')) ? '' : String(s || '').replace(/\D/g, ''); return d.length >= 15 ? d.replace(/^0(?=\d{15}$)/, '') : ''; };
+    const satu = L => {
+      const M = new Map();
+      L.forEach(x => {
+        const id = nomor(x.id), k = (id || nama(x.n)) + '|' + (x.st === 'Bukan pegawai' ? 1 : 0), o = M.get(k);
+        if (!o) M.set(k, { ...x, kunci: id, nm: nama(x.n), b: +x.b || 0, p: +x.p || 0 });
+        else { o.b += +x.b || 0; o.p += +x.p || 0; if (x.t !== o.t) o.t = null; }
+      });
+      return [...M.values()];
+    };
+    const B = satu(buku || []), T = satu(spt || []), pakai = new Set();
+    const ambil = f => { const C = T.filter(s => !pakai.has(s) && f(s)); return C.length === 1 ? C[0] : null; };
+    const pasang = new Map();
+    B.forEach(o => { const s = o.kunci && ambil(z => z.kunci === o.kunci); if (s) { pakai.add(s); pasang.set(o, s); } });
+    B.forEach(o => {
+      if (pasang.has(o) || !o.nm || B.filter(z => !pasang.has(z) && z.nm === o.nm).length !== 1) return;
+      const s = ambil(z => z.nm === o.nm); if (s) { pakai.add(s); pasang.set(o, s); }
+    });
+    const isi = x => (x ? { b: x.b, p: x.p } : null);
+    return [...B.map(o => ({ n: o.n, id: o.id || '', ptkp: o.ptkp || '', st: o.st, t: o.t == null ? null : o.t, th: !!o.th, buku: isi(o), spt: isi(pasang.get(o)) })),
+      ...T.filter(s => !pakai.has(s)).map(s => ({ n: s.n, id: s.id || '', ptkp: '', st: s.st, t: null, th: false, buku: null, spt: isi(s) }))];
+  }
+
+  root.Kkp = Object.freeze({ koreksi, ppn, jumlah, hasil, ekualisasi, pegawai });
   if (typeof module !== 'undefined') module.exports = root.Kkp;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -55,3 +55,12 @@ test('ekualisasi: peredaran usaha dijembatani sampai DPP, jumlahnya selalu pas',
   assert.equal(e.omzet + e.nilai.luar - e.nilai.tanpa + e.nilai.beda, 185); assert.equal(e.koreksi, 35);
   assert.equal(K.ekualisasi(D, 200, null).nilai.lain, 15); assert.equal(K.ekualisasi(D, 200, null).koreksi, null);
 });
+test('PPh 21 per orang: cocok lewat NIK, lalu nama; yang hanya ada di satu sisi tetap tampil', () => {
+  const R = K.pegawai([{ n: 'Andi', id: '3273010101900001', st: 'Tetap', b: 8000, p: 120, t: 1.5 }, { n: 'Andi', id: '3273010101900001', st: 'Tetap', b: 2000, p: 30, t: 1.5 }, { n: 'Rina, S.E.', st: 'Tetap', b: 6000, p: 45 }, { n: 'Doni', st: 'Bukan pegawai', b: 1000, p: 25 }],
+    [{ n: 'ANDI P', id: '3273010101900001', st: 'Tetap', b: 10000, p: 150 }, { n: 'RINA S.E', id: '32********0002', st: 'Tetap', b: 5000, p: 25 }, { n: 'Sari', st: 'Bukan pegawai', b: 700, p: 10 }]);
+  assert.deepEqual(R.map(r => [r.n, r.buku, r.spt]), [['Andi', { b: 10000, p: 150 }, { b: 10000, p: 150 }], ['Rina, S.E.', { b: 6000, p: 45 }, { b: 5000, p: 25 }], ['Doni', { b: 1000, p: 25 }, null], ['Sari', null, { b: 700, p: 10 }]]);
+});
+test('PPh 21 per orang: dua orang bernama sama tidak dipasangkan lewat nama', () => {
+  const R = K.pegawai([{ n: 'Budi', id: '3273010101900001', st: 'Tetap', b: 1, p: 1 }, { n: 'Budi', id: '3273010101900002', st: 'Tetap', b: 2, p: 2 }], [{ n: 'Budi', st: 'Tetap', b: 1, p: 1 }]);
+  assert.equal(R.length, 3); assert.equal(R.filter(r => r.buku && r.spt).length, 0);
+});
