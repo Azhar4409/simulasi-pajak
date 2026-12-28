@@ -28,3 +28,9 @@ test('huruf di luar Latin dan kata tanpa spasi tidak merusak berkas', () => {
   const s = isi([lap({ baris: [{ s: ['Café – “uji” → 中 ' + 'A'.repeat(300), 1] }] })]);
   assert.ok(s.includes('Caf\u00e9 - "uji" -> ?')); assert.equal((s.match(/A/g) || []).length >= 300, true);
 });
+
+test('kata di judul kolom dan isi tidak terpotong di tengah', () => {
+  const s = isi([lap({ lebar: 1, kolom: [{ t: 'No.', p: 1 }, { t: 'Nomor keputusan pemanfaatan' }, { t: 'Tanggal keputusan pemanfaatan' }, { t: 'Fasilitas yang diberikan' }, ...['Jangka waktu (tahun)', 'Pemanfaatan tahun ke-', 'Pengurangan PPh (Rp)', 'Modal disetujui dalam rupiah (Rp)', 'Realisasi saat mulai produksi (Rp)', 'Pengurangan penghasilan neto (Rp)'].map(t => ({ t, r: 1 }))], baris: [{ s: ['1', 'KEP-1/KM.3/2022', '10/01/2022', 'Pengurangan penghasilan neto; Penyusutan dipercepat', 5, 2, 118800000, 6e10, 6e10, 3e9] }] })]);
+  const T = [...s.matchAll(/\((.*?)\) Tj/g)].flatMap(m => m[1].split(' '));
+  ['Jangka', 'Pemanfaatan', 'pemanfaatan', 'Pengurangan', 'penghasilan', 'Penyusutan'].forEach(k => assert.ok(T.includes(k), k)); assert.ok(!T.includes('n') && !T.includes('a'));
+});

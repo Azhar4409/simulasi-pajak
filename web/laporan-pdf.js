@@ -13,7 +13,7 @@
   const angka = v => { const n = Math.round(v), t = String(Math.abs(n)).replace(/\B(?=(\d{3})+$)/g, '.'); return n < 0 ? '(' + t + ')' : t; };
   const teks = v => typeof v === 'number' ? angka(v) : bersih(v).trim();
   function potong(s, lebar, z, b) {
-    const L = []; let k = '';
+    const L = []; let k = ''; lebar += 0.01; /* lebar kolom sering persis sama dengan katanya */
     for (let w of s.split(' ')) {
       if (k && lebarTeks(k + ' ' + w, z, b) <= lebar) { k += ' ' + w; continue; }
       if (k) L.push(k);
@@ -30,7 +30,19 @@
     for (let z = 9; ; z -= .5) {
       const alami = R.kolom.map((k, c) => { let m = Math.max(...(R.kolom.length < 4 ? [bersih(k.t)] : bersih(k.t).split(' ')).map(w => lebarTeks(w, z, 1))); for (const b of R.baris) if (b.g !== 'hd' && b.g !== 'ket') m = Math.max(m, lebarTeks(teks(b.s[c]), z, tebal(b.g)) + (c === 0 && b.i ? 10 : 0)); return m + 2 * PAD; });
       const pas = R.kolom.map(k => k.r || k.p), bebas = alami.filter((_, c) => !pas[c]), sisa = ruang - alami.reduce((s, a, c) => s + (pas[c] ? a : 0), 0), jml = bebas.reduce((s, a) => s + a, 0);
-      if (z > 5.5 && sisa < Math.min(jml, 90 * bebas.length)) continue;
+      /* kolom teks paling sempit selebar kata terpanjangnya, supaya kata tidak terpotong di tengah */
+      const kata = R.kolom.map((k, c) => (pas[c] ? 0 : Math.min(100, 2 * PAD + Math.max(...bersih(k.t).split(' ').map(w => lebarTeks(w, z, 1)), ...R.baris.filter(b => b.g !== 'hd' && b.g !== 'ket').flatMap(b => teks(b.s[c]).split(' ').map(w => lebarTeks(w, z, tebal(b.g))))) + (c === 0 ? 10 : 0)))), muat = kata.reduce((s, a) => s + a, 0) <= sisa;
+      if (z > 5.5 && (sisa < Math.min(jml, 90 * bebas.length) || !muat)) continue;
+      if (muat && jml > sisa) {
+        const rata = Math.min(60, sisa / bebas.length), D = kata.map((a, c) => (pas[c] ? 0 : Math.max(a, Math.min(rata, alami[c])))), pakai = D.reduce((s, a) => s + a, 0) <= sisa ? D : kata, luang = sisa - pakai.reduce((s, a) => s + a, 0), butuh = alami.reduce((s, a, c) => s + (pas[c] ? 0 : Math.max(0, a - pakai[c])), 0) || 1;
+        return { z, lebar: alami.map((a, c) => (pas[c] ? a : pakai[c] + Math.max(0, a - pakai[c]) / butuh * luang)) };
+      }
+      if (!muat && sisa > 0) {
+        /* ruang tetap kurang: kolom dengan kata terpanjang yang dipersempit lebih dulu */
+        const U = kata.filter((_, c) => !pas[c]).sort((a, b) => a - b); let ruas = sisa, batas = 0;
+        U.some((a, i) => { batas = ruas / (U.length - i); if (a > batas) return true; ruas -= a; return false; });
+        return { z, lebar: alami.map((a, c) => (pas[c] ? a : Math.min(kata[c], batas))) };
+      }
       const dasar = Math.min(60, sisa / Math.max(1, bebas.length));
       const lebih = bebas.reduce((s, a) => s + Math.max(0, a - dasar), 0) || 1;
       const lebar = alami.map((a, c) => pas[c] ? a : jml <= sisa ? a + (sisa - jml) / bebas.length : dasar + Math.max(0, a - dasar) / lebih * (sisa - dasar * bebas.length));

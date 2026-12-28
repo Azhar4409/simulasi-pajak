@@ -184,7 +184,10 @@
     }
     if (!batas) return { batas: null, rows: [], gagal: true };
     /* lebar kolom tidak tertulis di PDF: teks rata kiri mulai sesudah judul kolom sebelumnya, angka rata kanan berakhir sebelum judul kolom berikutnya */
+    const thn = kol.map((k, c) => (k[2] === 'thn' ? c : -1)).filter(c => c >= 0), tengah = c => (batas[c + 1][0] + batas[c + 1][1]) / 2;
     const kolomDari = i => {
+      /* tahun ditulis tanpa titik, jadi tidak tertukar dengan rupiah: cari kolom tahun yang terdekat */
+      if (thn.length && /^(?:19|20)\d{2}$/.test(i.s)) return thn.reduce((m, c) => (Math.abs(tengah(c) - i.x - i.w / 2) < Math.abs(tengah(m) - i.x - i.w / 2) ? c : m));
       const kiri = batas.findIndex(b => i.x < b[1]), kanan = batas.reduce((n, b, k2) => (i.x + i.w > b[0] ? k2 : n), 0) - 1;
       return angka(i.s.replace('%', '')) !== null && kanan >= 0 && /^(rp|pct)$/.test(kol[kanan][2]) ? kanan : (kiri < 0 ? batas.length : kiri) - 1;
     };
@@ -449,7 +452,7 @@
     });
     if (l1.LR || l1.NR) h.l1 = l1;
   }
-  /* Lampiran 2 (kepemilikan), 3 (kredit pajak), 4 (final dan bukan objek), 5 (peredaran bruto), 6 (angsuran), 7 (kompensasi rugi), 8 (Pasal 31E), 9 (penyusutan), 10A sampai 10D (hubungan istimewa), 11A (biaya tertentu), 11B (biaya pinjaman), dan 11C (utang luar negeri). Diambil hanya bila jumlah barisnya sama dengan baris JUMLAH di formulir */
+  /* Lampiran 2 (kepemilikan), 3 (kredit pajak), 4 (final dan bukan objek), 5 (peredaran bruto), 6 (angsuran), 7 (kompensasi rugi), 8 (Pasal 31E), 9 (penyusutan), 10A sampai 10D (hubungan istimewa), 11A (biaya tertentu), 11B (biaya pinjaman), 11C (utang luar negeri), dan 13A sampai 13C (fasilitas). Diambil hanya bila jumlah barisnya sama dengan baris JUMLAH di formulir */
   function bacaLampiranBadan(h, L) {
     const F = root.SptBadan;
     if (!F) return;
@@ -457,21 +460,21 @@
     const akhir = b => { const k = b.i.reduce((m, i) => (/[a-z]/i.test(i.s) ? Math.max(m, i.x) : m), 0), a = angkaBaris(b).filter(x => x.x > k); return a.length ? a[a.length - 1].v : null; };
     const olah = (f, B, tanda, kolX) => {
       if (!B.length) return;
-      const t = T[f] = T[f] || { rows: [], gagal: false }, kol = (kolX || F.DAFTAR[f].kolom).filter(k => k[0] !== 'kel' && k[0] !== 'kode').map(k => [k[0], k[1], k[2] === 'va' ? 'rp' : k[2] === 'thn' ? 'teks' : k[2]]);
-      const H = bacaKolom(B, kol, batas[f], 0, /^\(\d{1,2}\)\.?$/);
+      const t = T[f] = T[f] || { rows: [], gagal: false }, kol = (kolX || F.DAFTAR[f].kolom).filter(k => k[0] !== 'kel' && k[0] !== 'kode').map(k => [k[0], k[1], k[2] === 'va' ? 'rp' : k[2]]);
+      const H = bacaKolom(B, kol, batas[f], 0, /^\(\d{1,2}\)\s*\.?$/);
       batas[f] = H.batas; if (!H.batas) { t.gagal = true; return; }
       t.gagal = t.gagal || H.gagal;
       H.rows.forEach((r, i) => {
         if (f === 'L9') { const a = H.awal[i]; Object.assign(r, { kode: F.kodeHarta(a.s), kel: tanda(a.y), harta: r.harta.replace(/^\d+\.\s*/, ''), peroleh: F.bulanTahun(r.peroleh), mk: F.metode(r.mk, F.METODE) || '', mf: F.metode(r.mf, F.METODEF) || '' }); } else if (kol.every(([k]) => !r[k])) return;
         F.DAFTAR[f].kolom.forEach(([k, , j]) => { if (F.BAKU[j]) r[k] = F.baku(j, r[k]) ?? r[k]; });
-        if (r.tahun != null) r.tahun = +(/(?:19|20)\d{2}/.exec(r.tahun) || [0])[0];
+        F.DAFTAR[f].kolom.forEach(([k, , j]) => { if (j === 'thn' && r[k] != null) r[k] = +(/(?:19|20)\d{2}/.exec(r[k]) || [0])[0]; });
         if (F.kurangIsi(f, r).length) t.gagal = true;
         t.rows.push(r);
       });
     };
     /* tabel tanpa kolom nomor (Lampiran 11B): baris yang berisi angka diberi nomor sendiri supaya bisa dibaca bacaKolom */
     const kiri0 = {}, beriNo = (f, B, lipat, awalBaris) => {
-      const KD = /^\(\d{1,2}\)\.?$/, n = B.findIndex(b => b.i.filter(i => KD.test(i.s)).length >= 5), X = B.slice(n + 1);
+      const KD = /^\(\d{1,2}\)\s*\.?$/, n = B.findIndex(b => b.i.filter(i => KD.test(i.s)).length >= 5), X = B.slice(n + 1);
       if (n >= 0) kiri0[f] = Math.min(B[n].i[0].x, ...X.map(b => b.i[0].x)) - 14;
       if (kiri0[f] == null) return [];
       const no = (b, t) => ({ ...b, i: [{ s: t, x: kiri0[f], y: b.y, w: 2 }, ...b.i] }); let k = 0;
@@ -562,6 +565,28 @@
           isi.push(b);
         });
         tutup();
+      } else if (lam === '13A' || lam === '13C') {
+        const n = B.findIndex(b => /^JUMLAH FASILITAS/i.test(b.t)), v = n < 0 ? null : akhir(B[n]);
+        olah('L' + lam, n < 0 ? B : B.slice(0, n)); if (v != null) J['f' + lam] = v;
+      } else if (lam === '13B') {
+        /* kotak nilainya di tengah judul dua baris, jadi angka diambil dari judul yang paling dekat */
+        const D = J.f13B = J.f13B || {}; let isi = [], nilai = null, P = [];
+        const tutup = () => {
+          if (bag === 'A') olah('L13P', isi);
+          if (bag === 'C') { const Q = beriNo('L13R', isi, true); if (Q.length) olah('L13R', Q); }
+          if (/^[BD]$/.test(bag) && nilai != null && P.length) isi.forEach(b => angkaBaris(b).filter(a => a.x > nilai).forEach(a => { D[P.reduce((m, q) => (Math.abs(q[1] - b.y) < Math.abs(m[1] - b.y) ? q : m))[0]] = a.v; }));
+          isi = []; nilai = null; P = [];
+        };
+        B.forEach(b => {
+          const m = [[/^A\.?\s*DALAM HAL PERUSAHAAN/i, 'A'], [/^B\.?\s*REKAPITULASI BIAYA/i, 'B'], [/^C\.?\s*DALAM HAL PERUSAHAAN/i, 'C'], [/^D\.?\s*PENGHITUNGAN TAMBAHAN/i, 'D']].find(x => x[0].test(b.t));
+          if (m) { tutup(); bag = m[1]; return; }
+          const q = /^[BD]$/.test(bag) && b.i.find(i => /^NILAI \(Rp\)$/i.test(i.s)); if (q) { nilai = q.x - q.w * 2.2; return; }
+          if (bag === 'B') { const t = b.t.replace(/^[a-e2]\s+/i, ''), k = [/^BIAYA PENYEDIAAN/i, /^BIAYA INSTRUKTUR/i, /^BARANG DAN/i, /^HONORARIUM/i, /^BIAYA SERTIFIKASI/i].findIndex(x => x.test(t)); if (k >= 0) P.push(['abcde'[k], b.y + 4]); else if (/^JUMLAH BIAYA TERKAIT/i.test(t)) P.push(['jml', b.y + 15]); }
+          if (bag === 'D' && /^(?:[1-6]\s+)?(?:JUMLAH TAMBAHAN|40\s*%|TAMBAHAN PENG|SISA TAMBAHAN)/i.test(b.t)) P.push(['d' + (P.length + 1), b.y + 4]);
+          if (bag === 'C' && /^JUMLAH TAMBAHAN/i.test(b.t)) { const v = akhir(b); if (v != null) J.f13R = v; tutup(); bag = '-'; return; }
+          isi.push(b);
+        });
+        tutup();
       } else if (lam === '11C') {
         const n = B.findIndex(b => /^JUMLAH\b/i.test(b.t) && b.i[0].x < 400);
         olah('LUC', n < 0 ? B : B.slice(0, n)); if (n >= 0) { const a = angkaBaris(B[n]).map(x => x.v).filter(Boolean); if (a.length) J.pjC = a; }
@@ -642,6 +667,19 @@
       }
       const buta = [['10B', k => /^[1-4][a-e]$/.test(k)], ['10D', k => /^[mk][1-5]$/.test(k)]].filter(([n, re]) => J['hal' + n] && !Object.keys(D).some(re)).map(x => x[0]);
       if (buta.length && R[0].length) h.catatan.push(`Kotak centang Lampiran ${buta.join(' dan ')} tidak terbaca. Isi jawabannya sendiri.`);
+    }
+    if (T.L13A || T.L13P || T.L13R || T.L13C || J.f13B) {
+      const l = { A: [], P: [], R: [], C: [], B: {} }, D = J.f13B || {}, satu = (f, k, j, n) => { const t = T[f] || { rows: [] }; if (!t.rows.length && !t.gagal && !j) return []; if (t.gagal || j == null || !pas(S(f, k), j)) { tolak(n, t.gagal); return []; } return t.rows; };
+      l.A = satu('L13A', 'jumlah', J.f13A, 'Lampiran 13A'); l.R = satu('L13R', 'tambahan', J.f13R, 'Lampiran 13B Bagian C'); l.C = satu('L13C', 'fasil', J.f13C, 'Lampiran 13C');
+      if ((T.L13P || {}).gagal) tolak('Lampiran 13B Bagian A', true); else l.P = (T.L13P || { rows: [] }).rows;
+      const v = F.VOKASI.reduce((t, [k]) => t + (D[k] || 0), 0);
+      if (v || D.jml) { if (pas(v, D.jml ?? null) && D.jml != null) F.VOKASI.forEach(([k]) => { if (D[k]) l.B[k] = D[k]; }); else tolak('Lampiran 13B Bagian B'); }
+      if (l.R.length) {
+        if (D.d2) l.B.lalu = D.d2;
+        const p = ((h.rinci || {})['9'] || [])[1]; if (D.d4 != null && (p == null || Math.abs(Math.max(0, p) * 0.4 - D.d4) > 400)) l.B.d4 = D.d4;
+        const n = F.hitung13(l, h.rinci); if (D.d5 != null && Math.abs((n.d5 ?? D.d5) - D.d5) > 400) h.catatan.push('Lampiran 13B Bagian D angka 5 tidak sesuai rumus formulir. Yang dipakai hitungan aplikasi.');
+      }
+      if (l.A.length || l.P.length || l.R.length || l.C.length || Object.keys(l.B).length) lb.L13 = l;
     }
     if (T.L5A || T.L5B || J.lima) {
       const R = f => (T[f] || { rows: [] }).rows, rusak = k => (T[k] || {}).gagal, D = J.lima || {}, dekat = (a, b, n = 2) => Math.abs((a || 0) - (b || 0)) <= n, jml = k => (D[k] || {})[13], jb = k => F.NAMA_BULAN.reduce((t, _, i) => t + ((D[k] || {})[i + 1] || 0), 0);

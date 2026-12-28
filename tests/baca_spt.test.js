@@ -395,3 +395,24 @@ test('SPT Badan: Lampiran 5 kosong, salah jumlah, dan tarif lain', async () => {
   const b = await satu(lima({ setor: x.setor.map((v, i) => (i === 3 ? v + 5000 : v)) })); assert.match(b.catatan.join(), /Isi PPh final/); assert.deepEqual([b.lb.L5.T.length, b.lb.L5.P.length], [2, 0]);
   const t = x.terutang.map(v => v * 2), c = await satu(lima({ terutang: t, setor: t, potong: Array(13).fill(0), selisih: Array(13).fill(0) })); assert.match(c.catatan.join(), /tidak sama dengan 0,5%/); assert.equal(c.lb.L5.P.length, 12);
 });
+const M13 = 1e6, A13 = [['KEP-1/KM.3/2022', '10-01-2022', 'KEP-2/KM.3/2024', '10-01-2024', null, null, 60000 * M13, 60000 * M13, 'Baru', '24101', ['Pengurangan', 'penghasilan neto;', 'penyusutan dipercepat'], 30, null, 60000 * M13, 60000 * M13, '01-02-2024', 2, 3000 * M13], ['KEP-9/KM.3/2023', '11-01-2023', 'KEP-8/KM.3/2025', '10-01-2025', 1000000, 16000 * M13, null, 16000 * M13, 'Perluasan', '10101', ['Pengurangan', 'penghasilan neto'], 60, 2, 12000 * M13, 12000 * M13, '15-03-2025', 1, 1200 * M13]];
+const B13 = { A: [['PKS-01/2025', '05-01-2025', 'SMK CONTOH', 'Magang siswa'], ['PKS-02/2025', '06-02-2025', 'BLK KOTA', 'Pelatihan las']], b: [100, 50, 25, 20, 5, 200].map(v => v * M13), C: [['PROP-001', '2021', '2025', 900 * M13, '2025', 100, 900 * M13], ['PROP-002', '2022', '2025', 100 * M13, '2025', 150, 150 * M13]], jC: 1050 * M13, d: [1050, 50, 1000, 428, 428, 572].map(v => v * M13) };
+const C13 = [['KEP-3/KM.3/2022', '10-01-2022', 'KEP-4/KM.3/2024', '10-01-2024', 5, 2, 50, 500 * M13, 110 * M13, 55 * M13]];
+test('SPT Badan: Lampiran 13A, 13B, dan 13C terbaca', async () => {
+  const S = global.SptBadan, [h] = (await baca(...IND(), C.lampiran13a(D25, A13, 4200 * M13), C.lampiran13b(D25, B13), C.lampiran13c(D25, C13, 55 * M13))).hasil, L = h.lb.L13;
+  assert.deepEqual(h.catatan, []);
+  assert.deepEqual(L.A.map(r => [r.no1, r.tgl1, r.no2, r.asing, r.ekui, r.rupiah, r.setuju, r.bentuk, r.bidang, r.fas, r.persen, r.tambah, r.real, r.mulai, r.ke, r.jumlah]), [['KEP-1/KM.3/2022', '2022-01-10', 'KEP-2/KM.3/2024', 0, 0, 60000 * M13, 60000 * M13, 'Baru', '24101', 'Pengurangan penghasilan neto; Penyusutan/amortisasi dipercepat', 30, 0, 60000 * M13, '2024-02-01', 2, 3000 * M13], ['KEP-9/KM.3/2023', '2023-01-11', 'KEP-8/KM.3/2025', 1000000, 16000 * M13, 0, 16000 * M13, 'Perluasan', '10101', 'Pengurangan penghasilan neto', 60, 2, 12000 * M13, '2025-03-15', 1, 1200 * M13]]);
+  assert.deepEqual(L.P, [{ no1: 'PKS-01/2025', tgl1: '2025-01-05', mitra: 'SMK CONTOH', ket: 'Magang siswa' }, { no1: 'PKS-02/2025', tgl1: '2025-02-06', mitra: 'BLK KOTA', ket: 'Pelatihan las' }]);
+  assert.deepEqual(L.R, [{ no1: 'PROP-001', dari: 2021, sampai: 2025, biaya: 900 * M13, haki: 2025, persen: 100, tambahan: 900 * M13 }, { no1: 'PROP-002', dari: 2022, sampai: 2025, biaya: 100 * M13, haki: 2025, persen: 150, tambahan: 150 * M13 }]);
+  assert.deepEqual(L.C, [{ no1: 'KEP-3/KM.3/2022', tgl1: '2022-01-10', no2: 'KEP-4/KM.3/2024', tgl2: '2024-01-10', lama: 5, ke: 2, persen: 50, pkp: 500 * M13, pph: 110 * M13, fasil: 55 * M13 }]);
+  const p = h.rinci['9'][1]; assert.deepEqual(L.B, { a: 100 * M13, b: 50 * M13, c: 25 * M13, d: 20 * M13, e: 5 * M13, lalu: 50 * M13, ...(Math.abs(p * 0.4 - 428 * M13) > 400 ? { d4: 428 * M13 } : {}) });
+  const n = S.hitung13(L, h.rinci); assert.deepEqual([n.neto, n.vokasi, n.d1, n.d2, n.d3, n.d4, n.d5, n.d6, n.pph].map(v => v / M13), [4200, 200, 1050, 50, 1000, 428, 428, 572, 55]);
+  assert.deepEqual(S.cek13({ ...L, C: [] }, null, 2025), []);
+});
+test('SPT Badan: Lampiran 13 kosong dan salah jumlah', async () => {
+  const [k] = (await baca(...IND(), C.lampiran13a(D25, []), C.lampiran13b(D25, {}), C.lampiran13c(D25, []))).hasil;
+  assert.deepEqual([k.lb, k.catatan], [undefined, []]);
+  const [s] = (await baca(...IND(), C.lampiran13a(D25, A13, 5), C.lampiran13b(D25, { ...B13, b: [1, 2, 3, 4, 5, 99], jC: 7 }), C.lampiran13c(D25, C13, 5))).hasil;
+  ['13A ada', '13B Bagian C ada', '13C ada', '13B Bagian B ada'].forEach(t => assert.match(s.catatan.join('|'), new RegExp('Lampiran ' + t)));
+  assert.deepEqual([s.lb.L13.A, s.lb.L13.R, s.lb.L13.C, s.lb.L13.B, s.lb.L13.P.length], [[], [], [], {}, 2]);
+});

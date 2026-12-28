@@ -123,6 +123,10 @@
   const BULAN12 = Array.from({ length: 12 }, (_, i) => [`s${i + 1}`, `Bulan ke-${i + 1}`, 'rp', 0, new RegExp(`^bulan ke-?\\s*${i + 1}$`)]);
   const NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   const DAFTAR = {
+    L13A: { label: 'Lampiran 13A', judul: 'Fasilitas penanaman modal', kolom: [['no1', 'Nomor keputusan pemberian', 'nomor', 1, /^nomor.*pemberi/], ['tgl1', 'Tanggal keputusan pemberian', 'tgl', 0, /^tanggal.*pemberi/], ['no2', 'Nomor keputusan pemanfaatan', 'nomor', 0, /^nomor.*pemanfaat/], ['tgl2', 'Tanggal keputusan pemanfaatan', 'tgl', 0, /^tanggal.*pemanfaat/], ['asing', 'Modal disetujui dalam mata uang asing', 'va', 0, /mata uang asing/], ['ekui', 'Ekuivalen rupiahnya (Rp)', 'rp', 0, /ekuivalen/], ['rupiah', 'Modal disetujui dalam rupiah (Rp)', 'rp', 0, /dalam rupiah/], ['setuju', 'Jumlah modal disetujui (Rp)', 'rp', 0, /^jumlah modal|disetujui \(rp\)$/], ['bentuk', 'Bentuk penanaman modal', 'bm', 0, /^bentuk/], ['bidang', 'Bidang (KBLI) dan/atau daerah', 'teks', 0, /^bidang|^di bidang/], ['fas', 'Fasilitas yang diberikan', 'fm', 1, /^fasilitas.*diberi/], ['persen', 'Persentase pengurangan neto (%)', 'pct', 0, /persentase/], ['tambah', 'Tambahan kompensasi rugi (tahun)', 'va', 0, /kompensasi/], ['akum', 'Realisasi s.d. tahun ini (Rp)', 'rp', 0, /akumulasi|realisasi s/], ['real', 'Realisasi saat mulai produksi (Rp)', 'rp', 0, /^realisasi.*(produksi|komersial)/], ['mulai', 'Tanggal mulai produksi komersial', 'tgl', 0, /mulai/], ['ke', 'Pemanfaatan tahun ke-', 'va', 0, /tahun ke/], ['jumlah', 'Pengurangan penghasilan neto (Rp)', 'rp', 0, /^pengurangan penghasilan|^jumlah \(rp\)$/]] },
+    L13P: { label: 'Lampiran 13B Bagian A', judul: 'Perjanjian praktik kerja, pemagangan, dan/atau pembelajaran', kolom: [['no1', 'Nomor perjanjian kerja sama', 'nomor', 1, /^nomor/], ['tgl1', 'Tanggal perjanjian', 'tgl', 0, /^tanggal/], ['mitra', 'Mitra kegiatan', 'teks', 1, /mitra/], ['ket', 'Keterangan', 'teks', 0, /keterangan/]] },
+    L13R: { label: 'Lampiran 13B Bagian C', judul: 'Fasilitas penelitian dan pengembangan', kolom: [['no1', 'Nomor proposal', 'nomor', 1, /^nomor|proposal/], ['dari', 'Dari tahun', 'thn', 0, /^dari/], ['sampai', 'Sampai tahun', 'thn', 0, /^sampai/], ['biaya', 'Jumlah biaya (Rp)', 'rp', 1, /biaya/], ['haki', 'Tahun HAKI/komersialisasi', 'thn', 0, /haki|komersialisasi/], ['persen', 'Persentase fasilitas (%)', 'pct', 0, /persentase/], ['tambahan', 'Tambahan pengurangan (Rp)', 'rp', 0, /^tambahan/]] },
+    L13C: { label: 'Lampiran 13C', judul: 'Fasilitas pengurangan PPh badan', kolom: [['no1', 'Nomor keputusan pemberian', 'nomor', 1, /^nomor.*pemberi/], ['tgl1', 'Tanggal keputusan pemberian', 'tgl', 0, /^tanggal.*pemberi/], ['no2', 'Nomor keputusan pemanfaatan', 'nomor', 0, /^nomor.*pemanfaat/], ['tgl2', 'Tanggal keputusan pemanfaatan', 'tgl', 0, /^tanggal.*pemanfaat/], ['lama', 'Jangka waktu (tahun)', 'va', 0, /jangka/], ['ke', 'Pemanfaatan tahun ke-', 'va', 0, /tahun ke/], ['persen', 'Persentase pengurangan PPh (%)', 'pct', 0, /persentase/], ['pkp', 'Penghasilan kena pajak (Rp)', 'rp', 0, /penghasilan kena/], ['pph', 'PPh terutang (Rp)', 'rp', 0, /^pph terutang/], ['fasil', 'Pengurangan PPh (Rp)', 'rp', 0, /^pengurangan pph|^besar/]] },
     L5A: { label: 'Lampiran 5 Bagian A', judul: 'Alamat tempat kegiatan usaha', kolom: [['id', 'Nomor identitas tempat usaha (NITKU)', 'nomor', 0, /identitas|nitku/], ['nama', 'Nama tempat usaha', 'teks', 1, /^nama/], ['alamat', 'Alamat', 'teks', 0, /alamat/], ['desa', 'Kelurahan/desa', 'teks', 0, /kelurahan|desa/], ['camat', 'Kecamatan', 'teks', 0, /kecamatan/], ['kota', 'Kota/kabupaten', 'teks', 0, /kota|kabupaten/], ['prov', 'Provinsi', 'teks', 0, /provinsi/]] },
     L5B: { label: 'Lampiran 5 Bagian B', judul: 'Peredaran bruto tiap bulan (Rp)', kolom: [['nama', 'Nama tempat usaha', 'teks', 1, /^nama/], ...NAMA_BULAN.map((b, i) => [`s${i + 1}`, b, 'rp', 0, new RegExp(`^${b.toLowerCase()}`)])] },
     L5P: { label: 'Lampiran 5 Bagian B, PPh final', judul: 'PPh final yang sudah dibayar tiap bulan (Rp)', kolom: [['bl', 'Bulan', 'bl', 1, /^bulan|masa/], ['setor', 'Disetor sendiri (Rp)', 'rp', 0, /setor/], ['potong', 'Dipotong/dipungut pihak lain (Rp)', 'rp', 0, /potong|pungut/]] },
@@ -164,13 +168,15 @@
   }
   /* pilihan baku Lampiran 10 menurut petunjuk PER-11: [teks, pola] */
   const BAKU = {
+    bm: [['Baru', /baru/], ['Perluasan', /perluasan/]],
+    fm: [['Pengurangan penghasilan neto', /penghasilan\s*neto/], ['Penyusutan/amortisasi dipercepat', /dipercepat|penyusutan/], ['Tambahan waktu kompensasi rugi', /kompensasi/], ['PPh dividen luar negeri 10%', /dividen/]],
     bl: NAMA_BULAN.map((b, i) => [b, new RegExp(`^${b.slice(0, 3).toLowerCase()}|^0?${i + 1}$`)]),
     hb: [['Independen', /independen|tidak|bukan/], ['Afiliasi', /afiliasi|istimewa/]],
     bh: [['Kepemilikan saham/penyertaan', /saham|penyertaan|kepemilikan/], ['Penguasaan', /penguasaan/], ['Hubungan keluarga', /keluarga/], ['Lawan dan harga transaksi ditentukan pihak afiliasi', /ditentukan|menentukan|tidak memiliki hubungan/]],
     jt: ['Penjualan barang berwujud', 'Pembelian barang berwujud', 'Penjualan barang modal, termasuk aktiva tetap', 'Pembelian barang modal, termasuk aktiva tetap', 'Penyerahan barang tidak berwujud', 'Pemanfaatan barang tidak berwujud', 'Pendapatan bunga', 'Biaya bunga', 'Penyerahan jasa', 'Pemanfaatan jasa', 'Penyerahan instrumen keuangan', 'Perolehan instrumen keuangan', 'Transaksi penjualan atau penyerahan lainnya', 'Transaksi pembelian atau pemanfaatan lainnya'].map(t => [t, new RegExp('^' + t.toLowerCase().split(',')[0].replace(/ /g, '\\s*'))]),
     mt: [['Perbandingan harga antarpihak independen (CUP)', /uncontrolled\s*price|\bcup\b|perbandingan\s*harga/], ['Biaya-plus (cost plus)', /cost\s*-?\s*plus|biaya\s*-?\s*plus/], ['Harga penjualan kembali (resale price)', /resale|penjualan\s*kembali/], ['Laba bersih transaksional (TNMM)', /net\s*margin|tnmm|laba\s*bersih/], ['Pembagian laba (profit split)', /profit\s*split|pembagian\s*laba/], ['Perbandingan transaksi independen (CUT)', /uncontrolled\s*transaction|\bcut\b|perbandingan\s*transaksi/], ['Penilaian harta berwujud/tidak berwujud', /asset|harta/], ['Penilaian bisnis', /bisnis|business/], ['Metode lainnya', /lainnya/]] };
   /* teks bebas menjadi pilihan baku. Bentuk hubungan boleh lebih dari satu. null berarti tidak dikenali */
-  function baku(j, v) { const t = teks(v).toLowerCase(); if (!t) return ''; const L = BAKU[j].filter(x => x[1].test(t)).map(x => x[0]); return !L.length ? null : j === 'bh' ? L.join('; ') : L[0]; }
+  function baku(j, v) { const t = teks(v).toLowerCase(); if (!t) return ''; const L = BAKU[j].filter(x => x[1].test(t)).map(x => x[0]); return !L.length ? null : j === 'bh' || j === 'fm' ? L.join('; ') : L[0]; }
   /* satu sel menurut jenis kolomnya. undefined berarti tidak terbaca */
   function sel(j, v, kode) {
     const t = teks(v);
@@ -203,6 +209,7 @@
       if (rusak.length) salah.push(`baris ${awal + i + 2} (${rusak.join(', ')})`); else rows.push(r);
     });
     /* sel berformat persen di Excel datang sebagai pecahan: 60% menjadi 0,6 */
+    if (/^L13[ARC]$/.test(f)) rows.forEach(r => { if (r.persen > 0 && r.persen <= 2) r.persen = Math.round(r.persen * 1e6) / 1e4; });
     if (f === 'L2A' && rows.length && Math.abs(rows.reduce((s, r) => s + r.persen, 0) - 1) < 0.005) rows.forEach(r => { r.persen = Math.round(r.persen * 1e6) / 1e4; });
     return { rows, salah };
   }
@@ -372,6 +379,58 @@
     if (c === 1 && !ada) X.push('Induk C angka 1a dijawab Ya, tetapi peredaran bruto di Lampiran 5 masih kosong.');
     return X;
   }
+  /* Lampiran 13: {A: 13A, P: perjanjian 13B, R: litbang 13B, C: 13C, B: {a..e: biaya vokasi, lalu: litbang yang sudah dipakai, d4}} */
+  const VOKASI = [['a', 'Fasilitas fisik khusus: workshop atau tempat pelatihan'], ['b', 'Instruktur atau pengajar'], ['c', 'Barang dan/atau bahan'], ['d', 'Honorarium atau pembayaran sejenis untuk peserta'], ['e', 'Sertifikasi, listrik, air, dan bahan bakar']];
+  const neto13 = r => (+r.persen && (!r.ke || (r.ke >= 1 && r.ke <= 6)) ? Math.round(r.real * r.persen / 600) : 0);
+  /* kolom hasil hitungan yang dikosongkan diisi menurut rumus di petunjuk PER-11 */
+  function lengkapi(f, r) {
+    if (f === 'L13A') return { ...r, setuju: r.setuju || (+r.ekui || 0) + (+r.rupiah || 0), jumlah: r.jumlah || neto13(r) };
+    if (f === 'L13R') return { ...r, tambahan: r.tambahan || Math.round(r.biaya * r.persen / 100) };
+    if (f === 'L13C') { const pph = r.pph || Math.round(ribuan(r.pkp) * 0.22); return { ...r, pph, fasil: r.fasil || Math.round(pph * r.persen / 100) }; }
+    return r;
+  }
+  /* 40% x penghasilan kena pajak diambil dari Induk angka 9 selama d4 tidak diisi sendiri */
+  function hitung13(l, r) {
+    const b = l.B || {}, p = ambil(r || {}, '9', RP), kosong = b.d4 == null || b.d4 === '', d1 = total(l.R, 'tambahan'), d2 = +b.lalu || 0, d3 = Math.max(0, d1 - d2), d4 = kosong ? (p == null ? null : Math.round(Math.max(0, p) * 0.4)) : +b.d4, d5 = d4 == null ? null : Math.min(d3, d4);
+    return { neto: total(l.A, 'jumlah'), vokasi: VOKASI.reduce((t, [k]) => t + (+b[k] || 0), 0), d1, d2, d3, d4, d5, d6: d5 == null ? null : d3 - d5, pph: total(l.C, 'fasil') };
+  }
+  function cek13(l, r, tahun) {
+    const X = [], b = l.B || {}, h = hitung13(l, r), u = v => 'Rp' + Math.round(v || 0).toLocaleString('id-ID'), ya = k => ambil(r || {}, k, YT), beda = (p, q, n = 1000) => Math.abs((+p || 0) - (+q || 0)) > n;
+    l.A.forEach(q => {
+      const n = `Lampiran 13A nomor ${q.no1}`, thn = +String(q.mulai || '').slice(0, 4), ke = thn && tahun ? tahun - thn + 1 : 0;
+      if (+q.jumlah && (q.ke < 1 || q.ke > 6)) X.push(`${n}: pengurangan penghasilan neto hanya untuk tahun ke-1 sampai ke-6.`);
+      else if (+q.persen && beda(q.jumlah, neto13(q))) X.push(`${n}: pengurangannya ${u(q.jumlah)}, sedangkan menurut rumus (persentase x realisasi : 6) ${u(neto13(q))}.`);
+      if (ke > 0 && +q.ke && +q.ke !== ke) X.push(`${n}: tertulis tahun ke-${q.ke}, padahal menurut tanggal mulai produksi tahun ke-${ke}.`);
+      if (ke < 0 || (thn && tahun && ke === 0)) X.push(`${n}: tanggal mulai produksinya sesudah tahun pajak ${tahun}.`);
+      if (+q.jumlah && !/penghasilan neto/i.test(q.fas)) X.push(`${n}: ada pengurangan penghasilan neto, tetapi fasilitas itu tidak dipilih.`);
+      if ((+q.ekui || +q.rupiah) && beda(q.setuju, (+q.ekui || 0) + (+q.rupiah || 0), 2)) X.push(`${n}: jumlah modal disetujui tidak sama dengan ekuivalen + rupiah.`);
+    });
+    if (h.vokasi && !l.P.length) X.push('Biaya vokasi di Lampiran 13B Bagian B terisi, tetapi perjanjian kerja samanya di Bagian A kosong.');
+    if (l.P.length && !h.vokasi) X.push('Perjanjian kerja sama di Lampiran 13B Bagian A terisi, tetapi biayanya di Bagian B kosong.');
+    l.R.forEach(q => {
+      const n = `Lampiran 13B proposal ${q.no1}`;
+      if (beda(q.tambahan, q.biaya * q.persen / 100)) X.push(`${n}: tambahan pengurangannya ${u(q.tambahan)}, sedangkan biaya x persentase ${u(q.biaya * q.persen / 100)}.`);
+      if (![25, 50, 75, 100, 125, 150, 175, 200].includes(+q.persen)) X.push(`${n}: persentasenya ${(+q.persen || 0).toLocaleString('id-ID')}%, tidak ada di daftar PER-11 (25% sampai 200%, kelipatan 25%).`);
+      if (q.dari && q.sampai && (q.sampai < q.dari || q.sampai - q.dari > 4)) X.push(`${n}: jangka waktu biayanya ${q.dari} sampai ${q.sampai}, seharusnya paling lama 5 tahun.`);
+    });
+    if (h.d2 > h.d1) X.push('Litbang yang sudah dimanfaatkan tahun sebelumnya lebih besar dari jumlah tambahan pengurangannya.');
+    const t = tarif(r || {}) ?? 0.22;
+    l.C.forEach(q => {
+      const n = `Lampiran 13C nomor ${q.no1}`;
+      if (+q.lama && +q.ke > +q.lama) X.push(`${n}: dimanfaatkan tahun ke-${q.ke}, melebihi jangka waktu ${q.lama} tahun.`);
+      if (+q.pkp && beda(q.pph, ribuan(q.pkp) * t)) X.push(`${n}: PPh terutangnya ${u(q.pph)}, sedangkan penghasilan kena pajak x ${(t * 100).toLocaleString('id-ID')}% = ${u(ribuan(q.pkp) * t)}.`);
+      if (beda(q.fasil, q.pph * q.persen / 100)) X.push(`${n}: pengurangan PPh-nya ${u(q.fasil)}, sedangkan PPh terutang x persentase ${u(q.pph * q.persen / 100)}.`);
+    });
+    const p = ambil(r || {}, '9', RP), w = ambil(r || {}, '12', RP);
+    if (l.C.length && p != null && total(l.C, 'pkp') - p > 1000) X.push('Penghasilan kena pajak di Lampiran 13C lebih besar dari Induk angka 9.');
+    if (l.C.length && w != null && h.pph - w > 222) X.push('Pengurangan PPh di Lampiran 13C lebih besar dari PPh terutang di Induk angka 12.');
+    const lainnya = l.A.some(q => /dipercepat|kompensasi|dividen/i.test(q.fas));
+    [['5', h.neto, '13A'], ['6', h.vokasi, '13B Bagian A dan B'], ['10', l.R.length, '13B Bagian C dan D'], ['16', h.pph, '13C'], ['21g', lainnya, '13A']].forEach(([k, isi, n]) => {
+      if (ya(k) === 1 && !isi) X.push(`Induk angka ${k} dijawab Ya, tetapi Lampiran ${n} ${k === '21g' ? 'belum memuat fasilitas selain pengurangan penghasilan neto' : 'masih kosong'}.`);
+      if (ya(k) === 0 && isi) X.push(`Induk angka ${k} dijawab Tidak, padahal Lampiran ${n} ada isinya.`);
+    });
+    return X;
+  }
   const jumlah4 = l => ({ dpp: total(l.A, 'dpp'), pph: total(l.A, 'pph'), bruto: total(l.B, 'bruto') });
   /* baris yang PPh-nya tidak sama dengan dasar pengenaan x tarif */
   const cekFinal = l => l.A.filter(r => r.tarif && Math.abs(r.dpp * r.tarif / 100 - r.pph) > 1000);
@@ -386,7 +445,7 @@
     return out;
   }
 
-  /* Induk dibandingkan dengan lampirannya. l1: {s, LR, NR}, lain: {L2, L3, L4, L5, L6, L7, L8, L9, L10, L11, LU} */
+  /* Induk dibandingkan dengan lampirannya. l1: {s, LR, NR}, lain: {L2, L3, L4, L5, L6, L7, L8, L9, L10, L11, L13, LU} */
   function cocokkan(r, l1, lain) {
     const d = l1 && L1[l1.s], h = d && l1.LR ? d.LR.hitung(l1.LR) : null, n = d && l1.NR ? d.NR.hitung(l1.NR) : null, ada = h && ambil(h, '4800', FIS) != null, lap = c => (ada ? ambil(h, '4800', c) || 0 : null);
     const st = (a, b) => (a == null && b == null ? 'kosong' : a == null ? 'induk' : b == null ? 'lampiran' : Math.abs(a - b) <= 2 ? (a || b ? 'cocok' : 'nihil') : 'beda');
@@ -409,6 +468,8 @@
       const h5 = lain.L5 && lain.L5.T.length ? hitung5(lain.L5) : null, r21 = ambil(r, '21j', RP);
       if (h5 && ambil(r, 'C1b', YT) === 1) X.push(['Peredaran bruto', 'Lampiran 1, semua penghasilan sesudah retur', brutoL1(l1), 'Lampiran 5 Bagian B, jumlah peredaran bruto', h5.bruto, '', 'Lampiran 1 belum diisi']);
       if (r21 || h5 && h5.lebih > 2) X.push(['Kelebihan PPh final', 'Induk angka 21j', r21, 'Lampiran 5 Bagian B, selisih lebih', h5 ? h5.lebih : null, 'Lampiran 5 belum diisi']);
+      const h13 = lain.L13 ? hitung13(lain.L13, r) : null;
+      [['5', 'neto', 'Fasilitas penanaman modal', '13A, jumlah pengurangan penghasilan neto'], ['6', 'vokasi', 'Fasilitas vokasi', '13B Bagian B, angka 2'], ['10', 'd5', 'Fasilitas litbang', '13B Bagian D, angka 5'], ['16', 'pph', 'Pengurangan PPh badan', '13C, jumlah pengurangan PPh']].forEach(([k, q, n, b]) => { const v = ambil(r, k, RP), y = h13 ? h13[q] : null; if (v || y) X.push([n, `Induk angka ${k}`, v, `Lampiran ${b}`, y, `Lampiran ${b.slice(0, 3)} belum diisi`]); });
       const L4 = lain.L4, L6 = lain.L6, j4 = L4 ? jumlah4(L4) : null, r20 = ambil(r, '20', RP);
       [['C2', 'dpp', 'final', 'C angka 2', 'A, jumlah dasar pengenaan pajak'], ['C3', 'bruto', 'bukan objek', 'C angka 3', 'B, jumlah penghasilan bruto']].forEach(([k, q, n, a, b]) => { const v = ambil(r, k, RP); if (v || j4) X.push([`Rincian penghasilan ${n}`, `Induk ${a}`, v, `Lampiran 4 Bagian ${b}`, j4 ? j4[q] : null, 'Lampiran 4 belum diisi']); });
       if (L6 || r20) X.push(['Angsuran PPh Pasal 25', 'Induk angka 20', r20, 'Lampiran 6, angka 7', L6 ? hitung6(L6, r, lain).angsuran : null, 'Lampiran 6 belum diisi']);
@@ -429,6 +490,12 @@
     if (L3) { const k = jumlah3(L3).kredit; r['13'] = [k ? 1 : 0, k]; }
     if ((lain || {}).L7) { const k = jumlah7(lain.L7).k0; r['8'] = [k ? 1 : 0, k]; }
     if ((lain || {}).L5 && lain.L5.T.length) { r.C1a = [1, null]; r['21j'] = [null, hitung5(lain.L5).lebih]; }
+    if ((lain || {}).L13) {
+      const l = lain.L13, k = hitung13(l, null);
+      if (l.A.length) { r['5'] = [k.neto ? 1 : 0, k.neto]; r['21g'] = [l.A.some(q => /dipercepat|kompensasi|dividen/i.test(q.fas)) ? 1 : 0, null]; }
+      if (k.vokasi) r['6'] = [1, k.vokasi];
+      if (l.C.length) r['16'] = [k.pph ? 1 : 0, k.pph];
+    }
     if (L9 && L9.rows.length) r['21e'] = [1, null];
     if ((lain || {}).L10) { const l = lain.L10; if (l.A.length || l.C.length) r['21a'] = [1, null]; if (ada10D(l.B)) r['21b'] = [1, null]; }
     if ((lain || {}).L2) { const j = jumlah2(lain.L2); if (j.sertaan) r['21c'] = [1, null]; if (j.utang || j.piutang) r['21d'] = [1, null]; }
@@ -464,5 +531,5 @@
     });
     return { rows: Object.keys(isi).length ? Object.entries(isi) : [], isi, salah };
   }
-  root.SptBadan = Object.freeze({ kolom: ['Jawaban', 'Jumlah'], jenis: ['yt', 'rp'], PILIHAN, SEKTOR, bagian: INDUK, LAMPIRAN: {}, KET: {}, L1, hitung, nilai, rumus, tol, cocokkan, dariLampiran, dariTabel, DAFTAR, KEL, METODE, METODEF, HARTA, daftarDari, kurangIsi, kodeHarta, bulanTahun, metode, jumlah3, jumlah9, susutWajar, jumlah7, cekRugi, hitung8, pkpInduk, brutoL1, hitung6, jumlah2, cekPemilik, BAKU, baku, NYATA, IKHTISAR, ada10D, cek10, BULAN12, hitungLU, jumlahLU, isiEbitda, cekLU, NAMA_BULAN, hitung5, cek5, jumlah4, cekFinal, DAERAH, jumlahDaerah, cekNominatif });
+  root.SptBadan = Object.freeze({ kolom: ['Jawaban', 'Jumlah'], jenis: ['yt', 'rp'], PILIHAN, SEKTOR, bagian: INDUK, LAMPIRAN: {}, KET: {}, L1, hitung, nilai, rumus, tol, cocokkan, dariLampiran, dariTabel, DAFTAR, KEL, METODE, METODEF, HARTA, daftarDari, kurangIsi, kodeHarta, bulanTahun, metode, jumlah3, jumlah9, susutWajar, jumlah7, cekRugi, hitung8, pkpInduk, brutoL1, hitung6, jumlah2, cekPemilik, BAKU, baku, NYATA, IKHTISAR, ada10D, cek10, BULAN12, hitungLU, jumlahLU, isiEbitda, cekLU, NAMA_BULAN, hitung5, cek5, VOKASI, lengkapi, hitung13, cek13, jumlah4, cekFinal, DAERAH, jumlahDaerah, cekNominatif });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -131,7 +131,7 @@ test('Lampiran 4 dan 11A: pengisi Induk dan pemeriksaan daftar nominatif', () =>
   assert.deepEqual(S.cekNominatif(null, null), {});
 });
 test('Semua daftar lampiran: judul di format dibaca balik', () => {
-  const N = { teks: 'x', npwp: '1', nomor: '2', tgl: '05-01-2025', bln: '01/2025', thn: 2024, rp: 9, pct: 2, va: 3, kel: 'Kelompok 1', mk: 1, mf: 1, mp: 'Beban langsung', bh: 'saham', jt: 'Biaya bunga', mt: 'CUP', hb: 'Afiliasi', bl: 'Mar' };
+  const N = { teks: 'x', npwp: '1', nomor: '2', tgl: '05-01-2025', bln: '01/2025', thn: 2024, rp: 9, pct: 2, va: 3, kel: 'Kelompok 1', mk: 1, mf: 1, mp: 'Beban langsung', bh: 'saham', jt: 'Biaya bunga', mt: 'CUP', hb: 'Afiliasi', bl: 'Mar', bm: 'baru', fm: 'Pengurangan penghasilan neto' };
   Object.entries(S.DAFTAR).forEach(([f, D]) => { const h = S.daftarDari(f, [D.kolom.map(k => k[1]), D.kolom.map(k => N[k[2]])]); assert.deepEqual([f, h.salah, h.rows.length], [f, [], 1]); D.kolom.forEach(([k, , j]) => assert.ok(h.rows[0][k], f + ' ' + k + ' ' + j)); });
 });
 test('Lampiran 2: persentase, neraca Lampiran 1, dan jawaban Induk', () => {
@@ -201,4 +201,19 @@ test('Lampiran 5: PPh final, pemeriksaan, dan Induk', () => {
   assert.deepEqual(S.dariLampiran(null, { L5 }).rinci, { C1a: [1, null], '21j': [null, 200000] });
   assert.deepEqual(S.cocokkan({ C1b: [1], '21j': [null, 200000] }, { s: 'C', LR: { 4002: [100e6] } }, { L5 }).filter(q => /Lampiran 5/.test(q.b)).map(q => [q.nama, q.st]), [['Peredaran bruto', 'cocok'], ['Kelebihan PPh final', 'cocok']]);
   const e = S.daftarDari('L5P', [['Bulan', 'Disetor sendiri', 'Dipotong'], [3, 5, 0], ['Okt', 5, 0], ['01', 1, 1]]); assert.deepEqual(e.rows.map(r => r.bl), ['Maret', 'Oktober', 'Januari']);
+});
+test('Lampiran 13: rumus petunjuk PER-11, pemeriksaan, dan Induk', () => {
+  const a = { no1: 'K1', fas: 'Pengurangan penghasilan neto', persen: 30, real: 6e9, ke: 2, mulai: '2024-02-01', ekui: 1e9, rupiah: 5e9 }, A = S.lengkapi('L13A', a), R = S.lengkapi('L13R', { no1: 'P1', dari: 2021, sampai: 2025, biaya: 1e9, persen: 100 }), C = S.lengkapi('L13C', { no1: 'K2', lama: 5, ke: 2, persen: 50, pkp: 1000000999 });
+  assert.deepEqual([A.setuju, A.jumlah, R.tambahan, C.pph, C.fasil], [6e9, 3e8, 1e9, 220e6, 110e6]);
+  assert.equal(S.lengkapi('L13A', { ...a, ke: 7 }).jumlah, 0, 'hanya enam tahun');
+  const l = { A: [A], P: [{ no1: 'x', mitra: 'y' }], R: [R], C: [C], B: { a: 5e6, lalu: 2e8 } }, r = { 5: [1, 3e8], 6: [1, 5e6], 9: [null, 1e9], 10: [1, 4e8], 11: [1], 12: [null, 132e6], 16: [1, 110e6], '21g': [0] }, h = S.hitung13(l, r);
+  assert.deepEqual([h.neto, h.vokasi, h.d1, h.d3, h.d4, h.d5, h.d6, h.pph], [3e8, 5e6, 1e9, 8e8, 4e8, 4e8, 4e8, 110e6]);
+  assert.equal(S.hitung13(l, null).d5, null); assert.equal(S.hitung13({ ...l, B: { d4: 9e8 } }, r).d5, 9e8);
+  assert.deepEqual(S.cek13(l, r, 2025), []);
+  assert.deepEqual(S.cocokkan(r, null, { L13: l }).filter(q => /Lampiran 13/.test(q.b)).map(q => [q.a, q.st]), [['Induk angka 5', 'cocok'], ['Induk angka 6', 'cocok'], ['Induk angka 10', 'cocok'], ['Induk angka 16', 'cocok']]);
+  assert.deepEqual(S.dariLampiran(null, { L13: l }).rinci, { 5: [1, 3e8], '21g': [0, null], 6: [1, 5e6], 16: [1, 110e6] });
+  const x = S.cek13({ A: [{ ...A, ke: 8 }, { ...A, no1: 'K3', jumlah: 1, ke: 1, fas: 'PPh dividen luar negeri 10%', setuju: 1 }], P: [], R: [{ ...R, sampai: 2027, persen: 30 }], C: [{ ...C, ke: 9, pkp: 2e9, fasil: 1e9 }], B: { a: 1, lalu: 2e9 } }, { ...r, 5: [0], 21: [0] }, 2025).join('|');
+  [/K1: pengurangan penghasilan neto hanya/, /K3: pengurangannya Rp1,/, /K3: tertulis tahun ke-1.*ke-2/, /K3: ada pengurangan/, /K3: jumlah modal/, /Bagian A kosong/, /P1: tambahan/, /30%, tidak ada/, /paling lama 5 tahun/, /lebih besar dari jumlah tambahan/, /K2: dimanfaatkan tahun ke-9/, /K2: PPh terutangnya/, /K2: pengurangan PPh-nya/, /lebih besar dari Induk angka 9/, /lebih besar dari PPh terutang/, /angka 5 dijawab Tidak/, /angka 21g dijawab Tidak/].forEach(re => assert.match(x, re));
+  assert.match(S.cek13({ A: [], P: [], R: [], C: [], B: {} }, { 16: [1, 0], '21g': [1] }, 2025).join(), /angka 16 dijawab Ya.*21g dijawab Ya/);
+  assert.equal(S.daftarDari('L13R', [['Nomor proposal', 'Jumlah biaya', 'Persentase fasilitas'], ['P', 10, 1.5]]).rows[0].persen, 150);
 });
