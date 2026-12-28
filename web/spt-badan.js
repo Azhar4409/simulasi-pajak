@@ -123,6 +123,7 @@
   const BULAN12 = Array.from({ length: 12 }, (_, i) => [`s${i + 1}`, `Bulan ke-${i + 1}`, 'rp', 0, new RegExp(`^bulan ke-?\\s*${i + 1}$`)]);
   const NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   const DAFTAR = {
+    L14: { label: 'Lampiran 14', judul: 'Penggunaan sisa lebih untuk sarana dan prasarana', kolom: [['tahun', 'Tahun sisa lebih diperoleh', 'thn', 1, /^tahun (sisa|pajak)|^tahun$/], ['sedia', 'Sisa lebih yang disediakan (Rp)', 'rp', 0, /penyediaan|disediakan/], ['bentuk', 'Bentuk penanaman', 'bs', 0, /^bentuk/], ...[1, 2, 3, 4].map(n => ['t' + n, `Dipakai tahun ke-${n} (Rp)`, 'rp', 0, new RegExp('tahun ke-?\\s*' + n)]), ['lewat', 'Lewat 4 tahun (Rp)', 'rp', 0, /lewat/]] },
     L13A: { label: 'Lampiran 13A', judul: 'Fasilitas penanaman modal', kolom: [['no1', 'Nomor keputusan pemberian', 'nomor', 1, /^nomor.*pemberi/], ['tgl1', 'Tanggal keputusan pemberian', 'tgl', 0, /^tanggal.*pemberi/], ['no2', 'Nomor keputusan pemanfaatan', 'nomor', 0, /^nomor.*pemanfaat/], ['tgl2', 'Tanggal keputusan pemanfaatan', 'tgl', 0, /^tanggal.*pemanfaat/], ['asing', 'Modal disetujui dalam mata uang asing', 'va', 0, /mata uang asing/], ['ekui', 'Ekuivalen rupiahnya (Rp)', 'rp', 0, /ekuivalen/], ['rupiah', 'Modal disetujui dalam rupiah (Rp)', 'rp', 0, /dalam rupiah/], ['setuju', 'Jumlah modal disetujui (Rp)', 'rp', 0, /^jumlah modal|disetujui \(rp\)$/], ['bentuk', 'Bentuk penanaman modal', 'bm', 0, /^bentuk/], ['bidang', 'Bidang (KBLI) dan/atau daerah', 'teks', 0, /^bidang|^di bidang/], ['fas', 'Fasilitas yang diberikan', 'fm', 1, /^fasilitas.*diberi/], ['persen', 'Persentase pengurangan neto (%)', 'pct', 0, /persentase/], ['tambah', 'Tambahan kompensasi rugi (tahun)', 'va', 0, /kompensasi/], ['akum', 'Realisasi s.d. tahun ini (Rp)', 'rp', 0, /akumulasi|realisasi s/], ['real', 'Realisasi saat mulai produksi (Rp)', 'rp', 0, /^realisasi.*(produksi|komersial)/], ['mulai', 'Tanggal mulai produksi komersial', 'tgl', 0, /mulai/], ['ke', 'Pemanfaatan tahun ke-', 'va', 0, /tahun ke/], ['jumlah', 'Pengurangan penghasilan neto (Rp)', 'rp', 0, /^pengurangan penghasilan|^jumlah \(rp\)$/]] },
     L13P: { label: 'Lampiran 13B Bagian A', judul: 'Perjanjian praktik kerja, pemagangan, dan/atau pembelajaran', kolom: [['no1', 'Nomor perjanjian kerja sama', 'nomor', 1, /^nomor/], ['tgl1', 'Tanggal perjanjian', 'tgl', 0, /^tanggal/], ['mitra', 'Mitra kegiatan', 'teks', 1, /mitra/], ['ket', 'Keterangan', 'teks', 0, /keterangan/]] },
     L13R: { label: 'Lampiran 13B Bagian C', judul: 'Fasilitas penelitian dan pengembangan', kolom: [['no1', 'Nomor proposal', 'nomor', 1, /^nomor|proposal/], ['dari', 'Dari tahun', 'thn', 0, /^dari/], ['sampai', 'Sampai tahun', 'thn', 0, /^sampai/], ['biaya', 'Jumlah biaya (Rp)', 'rp', 1, /biaya/], ['haki', 'Tahun HAKI/komersialisasi', 'thn', 0, /haki|komersialisasi/], ['persen', 'Persentase fasilitas (%)', 'pct', 0, /persentase/], ['tambahan', 'Tambahan pengurangan (Rp)', 'rp', 0, /^tambahan/]] },
@@ -168,6 +169,7 @@
   }
   /* pilihan baku Lampiran 10 menurut petunjuk PER-11: [teks, pola] */
   const BAKU = {
+    bs: [['Sarana prasarana dipakai sendiri', /sendiri/], ['Sarana prasarana fasilitas umum', /fasilitas\s*umum|fasum/], ['Diberikan ke badan/lembaga lain', /diberikan|lembaga\s*lain/], ['Dana abadi', /abadi/]],
     bm: [['Baru', /baru/], ['Perluasan', /perluasan/]],
     fm: [['Pengurangan penghasilan neto', /penghasilan\s*neto/], ['Penyusutan/amortisasi dipercepat', /dipercepat|penyusutan/], ['Tambahan waktu kompensasi rugi', /kompensasi/], ['PPh dividen luar negeri 10%', /dividen/]],
     bl: NAMA_BULAN.map((b, i) => [b, new RegExp(`^${b.slice(0, 3).toLowerCase()}|^0?${i + 1}$`)]),
@@ -176,7 +178,8 @@
     jt: ['Penjualan barang berwujud', 'Pembelian barang berwujud', 'Penjualan barang modal, termasuk aktiva tetap', 'Pembelian barang modal, termasuk aktiva tetap', 'Penyerahan barang tidak berwujud', 'Pemanfaatan barang tidak berwujud', 'Pendapatan bunga', 'Biaya bunga', 'Penyerahan jasa', 'Pemanfaatan jasa', 'Penyerahan instrumen keuangan', 'Perolehan instrumen keuangan', 'Transaksi penjualan atau penyerahan lainnya', 'Transaksi pembelian atau pemanfaatan lainnya'].map(t => [t, new RegExp('^' + t.toLowerCase().split(',')[0].replace(/ /g, '\\s*'))]),
     mt: [['Perbandingan harga antarpihak independen (CUP)', /uncontrolled\s*price|\bcup\b|perbandingan\s*harga/], ['Biaya-plus (cost plus)', /cost\s*-?\s*plus|biaya\s*-?\s*plus/], ['Harga penjualan kembali (resale price)', /resale|penjualan\s*kembali/], ['Laba bersih transaksional (TNMM)', /net\s*margin|tnmm|laba\s*bersih/], ['Pembagian laba (profit split)', /profit\s*split|pembagian\s*laba/], ['Perbandingan transaksi independen (CUT)', /uncontrolled\s*transaction|\bcut\b|perbandingan\s*transaksi/], ['Penilaian harta berwujud/tidak berwujud', /asset|harta/], ['Penilaian bisnis', /bisnis|business/], ['Metode lainnya', /lainnya/]] };
   /* teks bebas menjadi pilihan baku. Bentuk hubungan boleh lebih dari satu. null berarti tidak dikenali */
-  function baku(j, v) { const t = teks(v).toLowerCase(); if (!t) return ''; const L = BAKU[j].filter(x => x[1].test(t)).map(x => x[0]); return !L.length ? null : j === 'bh' || j === 'fm' ? L.join('; ') : L[0]; }
+  const GANDA = ['bh', 'fm', 'bs'];
+  function baku(j, v) { const t = teks(v).toLowerCase(); if (!t) return ''; const L = BAKU[j].filter(x => x[1].test(t)).map(x => x[0]); return !L.length ? null : GANDA.includes(j) ? L.join('; ') : L[0]; }
   /* satu sel menurut jenis kolomnya. undefined berarti tidak terbaca */
   function sel(j, v, kode) {
     const t = teks(v);
@@ -431,6 +434,43 @@
     });
     return X;
   }
+  /* Lampiran 14: {rows, B: {sos}}. Satu tahun boleh beberapa baris, satu baris untuk tiap bentuk penanaman.
+     Sisa lebih tahun Y dipakai paling lambat akhir Y+4. Yang tersisa menjadi penghasilan di SPT tahun Y+4
+     (PMK 68/PMK.03/2020 Pasal 7, PMK 18/PMK.03/2021 Pasal 51 dan Lampiran XIII) */
+  const pakai14 = r => ['t1', 't2', 't3', 't4'].reduce((t, k) => t + (+r[k] || 0), 0);
+  function hitung14(l, tahun) {
+    const Y = [...new Set(l.rows.map(r => r.tahun))].sort((a, b) => a - b).map(t => {
+      const R = l.rows.filter(r => r.tahun === t), sedia = total(R, 'sedia'), pakai = R.reduce((s, r) => s + pakai14(r), 0), sisa = sedia - pakai;
+      return { tahun: t, batas: t + 4, sedia, pakai, sisa, lewat: total(R, 'lewat') || (tahun >= t + 4 ? Math.max(0, sisa) : 0), R };
+    }), j = Object.fromEntries(['sedia', 'pakai', 'sisa', 'lewat'].map(k => [k, total(Y, k)]));
+    return { Y, ...j, dapat: j.sisa - j.lewat };
+  }
+  /* baris untuk ditampilkan: angka lewat 4 tahun hasil hitungan ditaruh di baris terakhir tahun itu */
+  function baris14(l, tahun) {
+    const Y = hitung14(l, tahun).Y;
+    return l.rows.map(r => { const y = Y.find(q => q.tahun === r.tahun); return { ...r, lewat: total(y.R, 'lewat') ? +r.lewat || 0 : y.R[y.R.length - 1] === r ? y.lewat : 0 }; });
+  }
+  function cek14(l, r, tahun, l1) {
+    const X = [], h = hitung14(l, tahun), u = v => 'Rp' + Math.round(v).toLocaleString('id-ID'), ya = ambil(r || {}, '21h', YT);
+    h.Y.forEach(y => {
+      const n = `Sisa lebih ${y.tahun}`;
+      if (y.tahun > tahun) X.push(`${n}: tahunnya sesudah tahun pajak ${tahun}.`);
+      if (y.sisa < -2) X.push(`${n}: yang dipakai ${u(y.pakai)}, lebih besar dari yang disediakan ${u(y.sedia)}.`);
+      [1, 2, 3, 4].filter(k => y.tahun <= tahun && y.tahun + k > tahun && total(y.R, 't' + k)).forEach(k => X.push(`${n}: kolom tahun ke-${k} terisi, padahal tahun ${y.tahun + k} belum berjalan di SPT ini.`));
+      if (y.R.some(q => pakai14(q) && !q.bentuk)) X.push(`${n}: bentuk penanamannya belum diisi.`);
+      if (y.lewat && tahun > y.batas) X.push(`${n}: ${u(y.lewat)} seharusnya sudah diakui sebagai penghasilan di SPT tahun ${y.batas}.`);
+      else if (y.lewat) X.push(`${n}: ${u(y.lewat)} tidak ditanamkan sampai batas 4 tahun, jadi harus dilaporkan sebagai penghasilan di SPT tahun ${y.batas} lewat koreksi fiskal positif.`);
+      else if (y.sisa > 0 && y.batas === tahun + 1) X.push(`${n}: sisa ${u(y.sisa)} harus ditanamkan paling lambat akhir ${y.batas}.`);
+      /* lembaga sosial dan keagamaan: sarana prasarana paling sedikit 25%. Baris yang bentuknya campur tidak bisa dipisah */
+      const abadi = y.R.filter(q => pakai14(q) && /abadi/i.test(q.bentuk)), sarana = y.pakai - abadi.reduce((t, q) => t + pakai14(q), 0);
+      if ((l.B || {}).sos === 1 && abadi.length && abadi.every(q => q.bentuk === 'Dana abadi') && y.sedia * 0.25 - sarana > 2 && (tahun >= y.batas || y.sisa <= 2)) X.push(`${n}: untuk sarana prasarana baru ${u(sarana)}, kurang dari syarat 25% (${u(y.sedia * 0.25)}).`);
+    });
+    const d = l1 && l1.LR && L1[l1.s], pos = d ? ambil(d.LR.hitung(l1.LR), '4800', POS) || 0 : null, kini = total(h.Y.filter(y => y.batas === tahun), 'lewat');
+    if (pos != null && kini - pos > 2) X.push(`Sisa lebih yang lewat 4 tahun ${u(kini)}, tetapi jumlah koreksi positif di Lampiran 1 baru ${u(pos)}.`);
+    if (ya === 1 && !l.rows.length) X.push('Induk angka 21h dijawab Ya, tetapi Lampiran 14 masih kosong.');
+    if (ya === 0 && l.rows.length) X.push('Induk angka 21h dijawab Tidak, padahal Lampiran 14 ada isinya.');
+    return X;
+  }
   const jumlah4 = l => ({ dpp: total(l.A, 'dpp'), pph: total(l.A, 'pph'), bruto: total(l.B, 'bruto') });
   /* baris yang PPh-nya tidak sama dengan dasar pengenaan x tarif */
   const cekFinal = l => l.A.filter(r => r.tarif && Math.abs(r.dpp * r.tarif / 100 - r.pph) > 1000);
@@ -496,6 +536,7 @@
       if (k.vokasi) r['6'] = [1, k.vokasi];
       if (l.C.length) r['16'] = [k.pph ? 1 : 0, k.pph];
     }
+    if ((lain || {}).L14 && lain.L14.rows.length) r['21h'] = [1, null];
     if (L9 && L9.rows.length) r['21e'] = [1, null];
     if ((lain || {}).L10) { const l = lain.L10; if (l.A.length || l.C.length) r['21a'] = [1, null]; if (ada10D(l.B)) r['21b'] = [1, null]; }
     if ((lain || {}).L2) { const j = jumlah2(lain.L2); if (j.sertaan) r['21c'] = [1, null]; if (j.utang || j.piutang) r['21d'] = [1, null]; }
@@ -531,5 +572,5 @@
     });
     return { rows: Object.keys(isi).length ? Object.entries(isi) : [], isi, salah };
   }
-  root.SptBadan = Object.freeze({ kolom: ['Jawaban', 'Jumlah'], jenis: ['yt', 'rp'], PILIHAN, SEKTOR, bagian: INDUK, LAMPIRAN: {}, KET: {}, L1, hitung, nilai, rumus, tol, cocokkan, dariLampiran, dariTabel, DAFTAR, KEL, METODE, METODEF, HARTA, daftarDari, kurangIsi, kodeHarta, bulanTahun, metode, jumlah3, jumlah9, susutWajar, jumlah7, cekRugi, hitung8, pkpInduk, brutoL1, hitung6, jumlah2, cekPemilik, BAKU, baku, NYATA, IKHTISAR, ada10D, cek10, BULAN12, hitungLU, jumlahLU, isiEbitda, cekLU, NAMA_BULAN, hitung5, cek5, VOKASI, lengkapi, hitung13, cek13, jumlah4, cekFinal, DAERAH, jumlahDaerah, cekNominatif });
+  root.SptBadan = Object.freeze({ kolom: ['Jawaban', 'Jumlah'], jenis: ['yt', 'rp'], PILIHAN, SEKTOR, bagian: INDUK, LAMPIRAN: {}, KET: {}, L1, hitung, nilai, rumus, tol, cocokkan, dariLampiran, dariTabel, DAFTAR, KEL, METODE, METODEF, HARTA, daftarDari, kurangIsi, kodeHarta, bulanTahun, metode, jumlah3, jumlah9, susutWajar, jumlah7, cekRugi, hitung8, pkpInduk, brutoL1, hitung6, jumlah2, cekPemilik, BAKU, baku, GANDA, NYATA, IKHTISAR, ada10D, cek10, BULAN12, hitungLU, jumlahLU, isiEbitda, cekLU, NAMA_BULAN, hitung5, cek5, VOKASI, lengkapi, hitung13, cek13, hitung14, baris14, cek14, jumlah4, cekFinal, DAERAH, jumlahDaerah, cekNominatif });
 })(typeof window !== 'undefined' ? window : globalThis);

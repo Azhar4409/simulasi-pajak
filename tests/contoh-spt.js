@@ -256,6 +256,12 @@ function lampiran10d(d, b) {
   const L = (T, h, y) => T.flatMap((t, i) => [...(b[h + (i + 1)] ? [[238, y + i * 33.5, 'X', 5, 'tengah']] : []), [273, y + i * 33.5, t, 4.5]]), X = [559, 581, 623, 645, 687, 709, 730, 752];
   return { w: 595, h: 842, t: peta(185, 1062, 199)([...kepala(d, '10D', 'IKHTISAR DOKUMEN INDUK DAN DOKUMEN LOKAL').map(([x, y, ...r]) => [x, y - 28, ...r]), [213, 359, 'I.', 5], [232, 359, 'IKHTISAR DOKUMEN INDUK', 5], [230, 374, 'Bahwasanya kami telah menyelenggarakan dokumen induk yang menjadi dasar penerapan Prinsip Kewajaran dan Kelaziman Usaha', 4], ...L(M, 'm', 424), [211, 595, 'II.', 5], [232, 595, 'IKHTISAR DOKUMEN LOKAL', 5], ...L(K, 'k', 660), [209, 832, 'III.', 5], [232, 832, 'PERNYATAAN PENYELENGGARAAN DAN PENYEDIAAN DOKUMEN INDUK DAN DOKUMEN LOKAL', 5], ...[['Induk', 890, b.tgl1], ['Lokal', 923, b.tgl2]].flatMap(([t, y, v], i) => [[235, y, i + 1 + '.', 5], [252, y, `dokumen ${t} telah tersedia pada tanggal`, 5], ...[...(v || '')].map((c, k) => [X[k], y, c, 6, 'tengah'])])]) };
 }
+/* Lampiran 14: R [tahun, sedia, [baris bentuk], t1..t4, jumlah, belum, lewat], j: [belum, lewat] */
+function lampiran14(d, R, j) {
+  const w = [171, 307, 565, 724, 828, 939, 1050, 1152, 1322, 1490, 1703], y = i => 560 + 51 * (i + 1);
+  return { w: 842, h: 595, t: peta(171, 1703, 171, 842)([...kepala2(d, '14', 'PENGGUNAAN SISA LEBIH UNTUK PEMBANGUNAN DAN PENGADAAN SARANA'), [239, 447, 'TAHUN', 5, 'tengah'], [1237, 447, 'JUMLAH PENGGUNAAN', 4.5, 'tengah'], [1237, 470, 'SISA LEBIH', 4.5, 'tengah'], [776, 493, 'TAHUN KE-1', 4.5, 'tengah'], ...w.slice(1).map((v, i) => [(v + w[i]) / 2, 560, `(${i + 1})`, 4.5, 'tengah']),
+    ...R.flatMap((r, i) => [...selBaris(w, y(i), r.map((v, c) => (c === 2 ? null : v)), 4.5), ...(r[2] || []).map((t, n) => [568, y(i) + (n - (r[2].length - 1) / 2) * 13, t, 4])]), [746, 846, 'JUMLAH', 5, 'tengah'], [1334, 847, 'a', 4, 'tengah'], [1501, 847, 'b', 4, 'tengah'], ...(j ? [[1486, 846, rp(j[0]), 4.5, 'kanan'], [1699, 846, rp(j[1]), 4.5, 'kanan']] : []), [747, 882, 'SISA LEBIH YANG DAPAT DIGUNAKAN KEMBALI', 5, 'tengah'], [1381, 884, 'a', 4, 'tengah'], [1427, 884, 'b', 4, 'tengah'], ...(j ? [[1699, 882, rp(j[0] - j[1]), 4.5, 'kanan']] : [])]) };
+}
 /* Lampiran 13A dan 13C: R baris tanpa nomor, j jumlah */
 function lampiran13a(d, R, j) {
   const w = [185, 211, 289, 367, 446, 524, 602, 680, 759, 837, 915, 1020, 1098, 1202, 1307, 1385, 1463, 1541, 1620, 1698], u = 3.4;
@@ -354,4 +360,4 @@ function bpe(d) {
     ...[['NPWP', d.npwp], ['Nama Wajib Pajak', 'PT CONTOH KARANGAN'], ['Jenis SPT', d.jenis], ['Tahun Pajak', String(d.tahun)], ['Masa Pajak', d.masa], ['Status SPT', d.status], ['Saluran', 'Portal Wajib Pajak'], ['Tanggal Terima SPT', d.terima]].flatMap(([a, v], i) => [[209, 498 + i * 36, a, 9], [408, 498 + i * 36, ':', 9], [420, 498 + i * 36, v, 9]])];
   return { w: 595, h: 842, t: peta(148, 862, 204)(t) };
 }
-module.exports = { lampiran13a, lampiran13b, lampiran13c, lampiran5, lampiran11b, lampiran11c, lampiran10a, lampiran10b, lampiran10c, lampiran10d, lampiran2, lampiran4, lampiran6, lampiran11a, lampiran7, lampiran8, lampiran3, lampiran9, indukBadan, lampiran1, induk21, daftar21, indukUni, daftarUni, ppn2, lampiran, pdf, ppn, unifikasi, pph21, badan, bpe };
+module.exports = { lampiran14, lampiran13a, lampiran13b, lampiran13c, lampiran5, lampiran11b, lampiran11c, lampiran10a, lampiran10b, lampiran10c, lampiran10d, lampiran2, lampiran4, lampiran6, lampiran11a, lampiran7, lampiran8, lampiran3, lampiran9, indukBadan, lampiran1, induk21, daftar21, indukUni, daftarUni, ppn2, lampiran, pdf, ppn, unifikasi, pph21, badan, bpe };

@@ -416,3 +416,16 @@ test('SPT Badan: Lampiran 13 kosong dan salah jumlah', async () => {
   ['13A ada', '13B Bagian C ada', '13C ada', '13B Bagian B ada'].forEach(t => assert.match(s.catatan.join('|'), new RegExp('Lampiran ' + t)));
   assert.deepEqual([s.lb.L13.A, s.lb.L13.R, s.lb.L13.C, s.lb.L13.B, s.lb.L13.P.length], [[], [], [], {}, 2]);
 });
+const J14 = 1e6, R14 = [['2021', 500 * J14, ['Sarana dan prasarana yang', 'digunakan sendiri'], 0, 0, 200 * J14, 0, 0, 0, 0], ['', null, ['Ditanamkan dalam', 'dana abadi'], 0, 0, 200 * J14, 0, 400 * J14, 100 * J14, 100 * J14], ['2022', 600 * J14, ['Sarana dan prasarana untuk', 'fasilitas umum'], 0, 240 * J14, 0, 0, 240 * J14, 360 * J14, 0], ['2025', 100 * J14, [], null, null, null, null, 0, 100 * J14, 0]];
+test('SPT Badan: Lampiran 14 terbaca', async () => {
+  const S = global.SptBadan, [h] = (await baca(...IND(), C.lampiran14(D25, R14, [560 * J14, 100 * J14]))).hasil, L = h.lb.L14, t = { t1: 0, t2: 0, t3: 0, t4: 0, lewat: 0 };
+  assert.deepEqual(h.catatan, []);
+  assert.deepEqual(L.rows, [{ ...t, tahun: 2021, sedia: 500 * J14, bentuk: 'Sarana prasarana dipakai sendiri', t3: 200 * J14 }, { ...t, tahun: 2021, sedia: 0, bentuk: 'Dana abadi', t3: 200 * J14 }, { ...t, tahun: 2022, sedia: 600 * J14, bentuk: 'Sarana prasarana fasilitas umum', t2: 240 * J14 }, { ...t, tahun: 2025, sedia: 100 * J14, bentuk: '' }]);
+  const n = S.hitung14(L, 2025); assert.deepEqual([n.sisa, n.lewat, n.dapat], [560 * J14, 100 * J14, 460 * J14]);
+});
+test('SPT Badan: Lampiran 14 kosong, salah jumlah, dan lewat waktu yang berbeda', async () => {
+  const [k] = (await baca(...IND(), C.lampiran14(D25, [], [0, 0]))).hasil; assert.deepEqual([k.lb, k.catatan], [undefined, []]);
+  const [s] = (await baca(...IND(), C.lampiran14(D25, R14, [5, 100 * J14]))).hasil; assert.match(s.catatan.join(), /Lampiran 14 ada di PDF/); assert.equal(s.lb, undefined);
+  const Q = R14.map((r, i) => (i === 1 ? [...r.slice(0, 9), 70 * J14] : r)), [b] = (await baca(...IND(), C.lampiran14(D25, Q, [560 * J14, 70 * J14]))).hasil;
+  assert.match(b.catatan.join(), /lewat 4 tahun di Lampiran 14 tidak sama/); assert.equal(b.lb.L14.rows[1].lewat, 70 * J14);
+});

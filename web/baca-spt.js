@@ -452,7 +452,7 @@
     });
     if (l1.LR || l1.NR) h.l1 = l1;
   }
-  /* Lampiran 2 (kepemilikan), 3 (kredit pajak), 4 (final dan bukan objek), 5 (peredaran bruto), 6 (angsuran), 7 (kompensasi rugi), 8 (Pasal 31E), 9 (penyusutan), 10A sampai 10D (hubungan istimewa), 11A (biaya tertentu), 11B (biaya pinjaman), 11C (utang luar negeri), dan 13A sampai 13C (fasilitas). Diambil hanya bila jumlah barisnya sama dengan baris JUMLAH di formulir */
+  /* Lampiran 2 (kepemilikan), 3 (kredit pajak), 4 (final dan bukan objek), 5 (peredaran bruto), 6 (angsuran), 7 (kompensasi rugi), 8 (Pasal 31E), 9 (penyusutan), 10A sampai 10D (hubungan istimewa), 11A (biaya tertentu), 11B (biaya pinjaman), 11C (utang luar negeri), 13A sampai 13C (fasilitas), dan 14 (sisa lebih). Diambil hanya bila jumlah barisnya sama dengan baris JUMLAH di formulir */
   function bacaLampiranBadan(h, L) {
     const F = root.SptBadan;
     if (!F) return;
@@ -468,6 +468,7 @@
         if (f === 'L9') { const a = H.awal[i]; Object.assign(r, { kode: F.kodeHarta(a.s), kel: tanda(a.y), harta: r.harta.replace(/^\d+\.\s*/, ''), peroleh: F.bulanTahun(r.peroleh), mk: F.metode(r.mk, F.METODE) || '', mf: F.metode(r.mf, F.METODEF) || '' }); } else if (kol.every(([k]) => !r[k])) return;
         F.DAFTAR[f].kolom.forEach(([k, , j]) => { if (F.BAKU[j]) r[k] = F.baku(j, r[k]) ?? r[k]; });
         F.DAFTAR[f].kolom.forEach(([k, , j]) => { if (j === 'thn' && r[k] != null) r[k] = +(/(?:19|20)\d{2}/.exec(r[k]) || [0])[0]; });
+        if (f === 'L14' && !r.tahun && t.rows.length) r.tahun = t.rows[t.rows.length - 1].tahun;
         if (F.kurangIsi(f, r).length) t.gagal = true;
         t.rows.push(r);
       });
@@ -565,6 +566,10 @@
           isi.push(b);
         });
         tutup();
+      } else if (lam === '14') {
+        const k = B.findIndex(b => b.i.filter(i => /^\(\d{1,2}\)\s*\.?$/.test(i.s)).length >= 5), n = B.findIndex((b, i) => i > k && /^JUMLAH\b/i.test(b.t)), K = F.DAFTAR.L14.kolom, Q = beriNo('L14', n < 0 ? B : B.slice(0, n), true);
+        if (Q.length) olah('L14', Q, null, [...K.slice(0, 7), ['jml', '', 'rp'], ['sisa', '', 'rp'], K[7]]);
+        if (n >= 0) { const a = angkaBaris(B[n]).map(x => x.v); if (a.length) J.j14 = a; }
       } else if (lam === '13A' || lam === '13C') {
         const n = B.findIndex(b => /^JUMLAH FASILITAS/i.test(b.t)), v = n < 0 ? null : akhir(B[n]);
         olah('L' + lam, n < 0 ? B : B.slice(0, n)); if (v != null) J['f' + lam] = v;
@@ -667,6 +672,15 @@
       }
       const buta = [['10B', k => /^[1-4][a-e]$/.test(k)], ['10D', k => /^[mk][1-5]$/.test(k)]].filter(([n, re]) => J['hal' + n] && !Object.keys(D).some(re)).map(x => x[0]);
       if (buta.length && R[0].length) h.catatan.push(`Kotak centang Lampiran ${buta.join(' dan ')} tidak terbaca. Isi jawabannya sendiri.`);
+    }
+    if (T.L14 && (T.L14.rows.length || T.L14.gagal)) {
+      const t = T.L14, R = t.rows.map(({ jml, sisa, ...r }) => r), n = F.hitung14({ rows: R.map(r => ({ ...r, lewat: 0 })) }, h.tahun), b = (J.j14 || [])[1] || 0;
+      if (t.gagal || !J.j14 || !pas(n.sisa, J.j14[0]) || !pas(S('L14', 'jml'), n.pakai) || !pas(S('L14', 'lewat'), b)) tolak('Lampiran 14', t.gagal);
+      else {
+        /* angka lewat 4 tahun disimpan hanya bila berbeda dari hitungan */
+        if (pas(n.lewat, b)) R.forEach(r => { r.lewat = 0; }); else h.catatan.push('Sisa lebih yang lewat 4 tahun di Lampiran 14 tidak sama dengan hitungan aplikasi. Periksa tahun dan jumlahnya.');
+        lb.L14 = { rows: R };
+      }
     }
     if (T.L13A || T.L13P || T.L13R || T.L13C || J.f13B) {
       const l = { A: [], P: [], R: [], C: [], B: {} }, D = J.f13B || {}, satu = (f, k, j, n) => { const t = T[f] || { rows: [] }; if (!t.rows.length && !t.gagal && !j) return []; if (t.gagal || j == null || !pas(S(f, k), j)) { tolak(n, t.gagal); return []; } return t.rows; };

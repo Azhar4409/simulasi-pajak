@@ -131,7 +131,7 @@ test('Lampiran 4 dan 11A: pengisi Induk dan pemeriksaan daftar nominatif', () =>
   assert.deepEqual(S.cekNominatif(null, null), {});
 });
 test('Semua daftar lampiran: judul di format dibaca balik', () => {
-  const N = { teks: 'x', npwp: '1', nomor: '2', tgl: '05-01-2025', bln: '01/2025', thn: 2024, rp: 9, pct: 2, va: 3, kel: 'Kelompok 1', mk: 1, mf: 1, mp: 'Beban langsung', bh: 'saham', jt: 'Biaya bunga', mt: 'CUP', hb: 'Afiliasi', bl: 'Mar', bm: 'baru', fm: 'Pengurangan penghasilan neto' };
+  const N = { teks: 'x', npwp: '1', nomor: '2', tgl: '05-01-2025', bln: '01/2025', thn: 2024, rp: 9, pct: 2, va: 3, kel: 'Kelompok 1', mk: 1, mf: 1, mp: 'Beban langsung', bh: 'saham', jt: 'Biaya bunga', mt: 'CUP', hb: 'Afiliasi', bl: 'Mar', bm: 'baru', fm: 'Pengurangan penghasilan neto', bs: 'dana abadi' };
   Object.entries(S.DAFTAR).forEach(([f, D]) => { const h = S.daftarDari(f, [D.kolom.map(k => k[1]), D.kolom.map(k => N[k[2]])]); assert.deepEqual([f, h.salah, h.rows.length], [f, [], 1]); D.kolom.forEach(([k, , j]) => assert.ok(h.rows[0][k], f + ' ' + k + ' ' + j)); });
 });
 test('Lampiran 2: persentase, neraca Lampiran 1, dan jawaban Induk', () => {
@@ -216,4 +216,24 @@ test('Lampiran 13: rumus petunjuk PER-11, pemeriksaan, dan Induk', () => {
   [/K1: pengurangan penghasilan neto hanya/, /K3: pengurangannya Rp1,/, /K3: tertulis tahun ke-1.*ke-2/, /K3: ada pengurangan/, /K3: jumlah modal/, /Bagian A kosong/, /P1: tambahan/, /30%, tidak ada/, /paling lama 5 tahun/, /lebih besar dari jumlah tambahan/, /K2: dimanfaatkan tahun ke-9/, /K2: PPh terutangnya/, /K2: pengurangan PPh-nya/, /lebih besar dari Induk angka 9/, /lebih besar dari PPh terutang/, /angka 5 dijawab Tidak/, /angka 21g dijawab Tidak/].forEach(re => assert.match(x, re));
   assert.match(S.cek13({ A: [], P: [], R: [], C: [], B: {} }, { 16: [1, 0], '21g': [1] }, 2025).join(), /angka 16 dijawab Ya.*21g dijawab Ya/);
   assert.equal(S.daftarDari('L13R', [['Nomor proposal', 'Jumlah biaya', 'Persentase fasilitas'], ['P', 10, 1.5]]).rows[0].persen, 150);
+});
+test('Lampiran 14: contoh Lampiran XII dan XIII PMK 18/PMK.03/2021', () => {
+  const J = 1e6, b = (tahun, sedia, bentuk, t) => ({ tahun, sedia: sedia * J, bentuk, t1: 0, t2: 0, t3: 0, t4: 0, ...Object.fromEntries(Object.entries(t || {}).map(([k, v]) => [k, v * J])) }), U = 'Sarana prasarana dipakai sendiri', D = 'Dana abadi', q = h => h.Y.map(y => [y.tahun, y.pakai / J, y.sisa / J, y.lewat / J]);
+  const R = [b(2019, 500, U, { t3: 200 }), b(2019, 0, 'Diberikan ke badan/lembaga lain', { t3: 100 }), b(2019, 0, D, { t3: 200 }), b(2020, 600, U, { t2: 240 }), b(2021, 400, U, { t1: 100 }), b(2022, 100, '')];
+  assert.deepEqual(q(S.hitung14({ rows: R }, 2022)), [[2019, 500, 0, 0], [2020, 240, 360, 0], [2021, 100, 300, 0], [2022, 0, 100, 0]]);
+  /* sisa lebih 2020 yang belum dipakai diakui sebagai penghasilan di SPT 2024, tidak lebih awal */
+  assert.deepEqual([2023, 2024].map(t => S.hitung14({ rows: [R[3]] }, t).lewat / J), [0, 360]);
+  const N = [b(2020, 600, U, { t2: 240 }), b(2020, 0, D, { t2: 60 })]; assert.deepEqual(S.baris14({ rows: N }, 2024).map(r => r.lewat / J), [0, 300]);
+  assert.deepEqual(S.baris14({ rows: [{ ...N[0], lewat: 5 * J }, N[1]] }, 2024).map(r => r.lewat / J), [5, 0]);
+  const x = (rows, t, B, r, l1) => S.cek14({ rows, B }, r, t, l1).join('|');
+  assert.equal(x(R, 2022, { sos: 1 }, { '21h': [1] }), '');
+  assert.match(x([R[3]], 2023), /harus ditanamkan paling lambat akhir 2024/);
+  assert.match(x([R[3]], 2024), /360\.000\.000 tidak ditanamkan.*SPT tahun 2024/); assert.match(x([R[3]], 2025), /sudah diakui sebagai penghasilan di SPT tahun 2024/);
+  assert.match(x([R[3]], 2024, {}, null, { s: 'D', LR: { 4003: [1] } }), /koreksi positif di Lampiran 1 baru Rp0/);
+  /* seluruhnya dana abadi: kurang 25% dari 600 juta */
+  const A = [b(2020, 600, D, { t2: 240, t4: 360 })]; assert.match(x(A, 2024, { sos: 1 }), /baru Rp0, kurang dari syarat 25% \(Rp150\.000\.000\)/); assert.equal(x(A, 2024, { sos: 0 }), '');
+  assert.equal(x([b(2020, 80, U, { t1: 60 }), b(2020, 0, D, { t2: 20 })], 2024, { sos: 1 }), '');
+  assert.match(x([b(2024, 10, '', { t1: 5, t2: 9 }), b(2026, 1, U)], 2025), /yang dipakai Rp14.*tahun ke-2 terisi.*bentuk penanamannya.*sesudah tahun pajak 2025/);
+  assert.match(x([], 2025, {}, { '21h': [1] }), /masih kosong/); assert.match(x([R[5]], 2025, {}, { '21h': [0] }), /dijawab Tidak/);
+  assert.deepEqual(S.dariLampiran(null, { L14: { rows: R } }).rinci, { '21h': [1, null] });
 });
