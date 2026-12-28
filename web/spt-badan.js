@@ -1,4 +1,4 @@
-/* Susunan SPT Tahunan PPh Badan menurut lampiran PER-11/PJ/2025: Induk, Lampiran 1A sampai 1D (Umum, Manufaktur, Dagang, Jasa), Lampiran 3, 4, 6, 7, 8, 9, dan 11A. Angka, kolom, dan nama akunnya sama di PER-12/PJ/2026.
+/* Susunan SPT Tahunan PPh Badan menurut lampiran PER-11/PJ/2025: Induk, Lampiran 1A sampai 1D (Umum, Manufaktur, Dagang, Jasa), Lampiran 2, 3, 4, 6, 7, 8, 9, dan 11A. Angka, kolom, dan nama akunnya sama di PER-12/PJ/2026.
    Tidak menyentuh layar dan tidak menyimpan apa pun. null berarti belum diisi, berbeda dengan 0.
    Tiap lembar: kolom (judul), jenis (rp, yt, teks), bagian(isi) = baris [kunci, nomor, uraian, kolom yang ada, kolom yang dihitung, tebal], hitung(isi), rumus(isi). */
 (root => {
@@ -123,6 +123,8 @@
   const DAFTAR = {
     L3A: { label: 'Lampiran 3 Bagian A', judul: 'Penghasilan dari luar negeri', kolom: [['nama', 'Nama pemotong pajak', 'teks', 1, /nama/], ['negara', 'Negara', 'teks', 1, /negara/], ['tgl', 'Tanggal pajak terutang/dibayar/dipotong', 'tgl', 1, /tanggal|tgl/], ['jenis', 'Jenis penghasilan', 'teks', 0, /jenis/], ['neto', 'Penghasilan neto (Rp)', 'rp', 0, /neto/], ['nilai', 'Pajak di luar negeri (Rp)', 'rp', 0, /luar negeri \(rp|nilai \(rp|^nilai$/], ['mata', 'Mata uang', 'teks', 0, /^mata uang/], ['valas', 'Pajak dalam mata uang asing', 'va', 0, /asing/], ['kredit', 'Kredit pajak yang dapat diperhitungkan (Rp)', 'rp', 1, /kredit/]] },
     L3B: { label: 'Lampiran 3 Bagian B', judul: 'PPh yang dipotong/dipungut pihak lain', kolom: [['nama', 'Nama pemotong/pemungut', 'teks', 1, /nama/], ['npwp', 'NPWP', 'npwp', 0, /npwp|nik/], ['jenis', 'Jenis pajak', 'teks', 1, /jenis|pasal/], ['dpp', 'Dasar pengenaan pajak (Rp)', 'rp', 0, /dasar|dpp|bruto/], ['pph', 'PPh yang dipotong/dipungut (Rp)', 'rp', 1, /^pph|pajak penghasilan|jumlah pph/], ['no', 'Nomor bukti', 'nomor', 1, /nomor|^no\.? ?bukti/], ['tgl', 'Tanggal bukti', 'tgl', 1, /tanggal|tgl/]] },
+    L2A: { label: 'Lampiran 2 Bagian A', judul: 'Daftar pemegang saham/pemilik modal dan dividen yang dibagikan, serta susunan pengurus dan komisaris', kolom: [['nama', 'Nama', 'teks', 1, /nama/], ['alamat', 'Alamat', 'teks', 0, /alamat/], ['negara', 'Negara', 'teks', 0, /negara/], ['npwp', 'NPWP/NIK', 'npwp', 0, /npwp|nik/], ['jabatan', 'Jabatan', 'teks', 0, /jabatan/], ['modal', 'Modal disetor (Rp)', 'rp', 0, /^(?!.*(%|persen)).*(modal|nilai)/], ['persen', 'Modal disetor (%)', 'pct', 0, /%|persen/], ['dividen', 'Dividen/pembagian laba (Rp)', 'rp', 0, /dividen|laba/]] },
+    L2B: { label: 'Lampiran 2 Bagian B', judul: 'Daftar penyertaan modal, utang, dan/atau piutang pada perusahaan afiliasi', kolom: [['nama', 'Nama', 'teks', 1, /nama/], ['negara', 'Negara', 'teks', 0, /negara/], ['npwp', 'NPWP/NIK', 'npwp', 0, /npwp|nik/], ['modal', 'Penyertaan modal (Rp)', 'rp', 0, /^penyertaan(?!.*(%|persen))/], ['persen', 'Penyertaan modal (%)', 'pct', 0, /^(penyertaan.*(%|persen)|%|persen)/], ['utang', 'Utang (Rp)', 'rp', 0, /^(nilai )?utang/], ['ut', 'Tenor utang (tahun)', 'va', 0, /(waktu|tenor|tahun) utang/], ['ub', 'Bunga utang (% setahun)', 'pct', 0, /bunga utang/], ['piutang', 'Piutang (Rp)', 'rp', 0, /^(nilai )?piutang/], ['pt', 'Tenor piutang (tahun)', 'va', 0, /(waktu|tenor|tahun) piutang/], ['pb', 'Bunga piutang (% setahun)', 'pct', 0, /bunga piutang/]] },
     L4A: { label: 'Lampiran 4 Bagian A', judul: 'Penghasilan yang dikenakan PPh bersifat final', kolom: [['npwp', 'NPWP pemotong', 'npwp', 0, /npwp|nik/], ['nama', 'Nama pemotong/penyetor', 'teks', 1, /nama/], ['kop', 'Kode objek pajak', 'nomor', 0, /kode/], ['objek', 'Objek pajak', 'teks', 1, /objek|jenis/], ['dpp', 'Dasar pengenaan pajak (Rp)', 'rp', 1, /dasar|dpp|bruto/], ['tarif', 'Tarif (%)', 'pct', 0, /tarif/], ['pph', 'PPh terutang (Rp)', 'rp', 0, /^pph|pajak penghasilan/]] },
     L4B: { label: 'Lampiran 4 Bagian B', judul: 'Penghasilan yang tidak termasuk objek pajak', kolom: [['kjp', 'Kode jenis penghasilan', 'nomor', 0, /kode/], ['jenis', 'Jenis penghasilan', 'teks', 1, /^jenis/], ['sumber', 'Sumber penghasilan', 'teks', 0, /sumber|nama/], ['bruto', 'Penghasilan bruto (Rp)', 'rp', 1, /bruto|nilai|jumlah/]] },
     L11I: { label: 'Lampiran 11A Bagian I', judul: 'Daftar nominatif biaya promosi dan penjualan, serta natura dan/atau kenikmatan', kolom: [['id', 'Nomor identitas (NPWP/NIK/lainnya)', 'nomor', 0, /identitas|npwp|nik/], ['nama', 'Nama penerima', 'teks', 1, /nama/], ['alamat', 'Alamat', 'teks', 0, /alamat/], ['tgl', 'Tanggal', 'tgl', 1, /tanggal|tgl/], ['jenis', 'Jenis biaya', 'teks', 1, /jenis/], ['nilai', 'Nilai (Rp)', 'rp', 1, /^nilai/], ['ket', 'Keterangan', 'teks', 0, /keterangan/], ['pph', 'Jumlah PPh (Rp)', 'rp', 0, /pph/], ['bupot', 'Nomor bukti pemotongan', 'nomor', 0, /bukti|bupot/]] },
@@ -179,6 +181,8 @@
       rusak.push(...kurangIsi(f, r).filter(x => !rusak.includes(x)));
       if (rusak.length) salah.push(`baris ${awal + i + 2} (${rusak.join(', ')})`); else rows.push(r);
     });
+    /* sel berformat persen di Excel datang sebagai pecahan: 60% menjadi 0,6 */
+    if (f === 'L2A' && rows.length && Math.abs(rows.reduce((s, r) => s + r.persen, 0) - 1) < 0.005) rows.forEach(r => { r.persen = Math.round(r.persen * 1e6) / 1e4; });
     return { rows, salah };
   }
   const total = (L, k) => (L || []).reduce((s, r) => s + (+r[k] || 0), 0);
@@ -237,6 +241,18 @@
     const L7 = (lain || {}).L7, rugi = l.rugi ?? (L7 ? jumlah7(L7).kb : 0), pkp = Math.max(0, l.dasar - rugi), hit = pphTarif(pkp, r || {}, ((lain || {}).L8 || {}).bruto), pph = l.pph ?? hit, bulan = +l.bulan || 12, sendiri = pph == null ? null : pph - (+l.kredit || 0);
     return { rugi, pkp, hit, pph, kredit: +l.kredit || 0, sendiri, bulan, angsuran: sendiri == null ? null : Math.max(0, Math.round(sendiri / bulan)) };
   }
+  const jumlah2 = l => ({ modal: total(l.A, 'modal'), persen: Math.round(total(l.A, 'persen') * 1e4) / 1e4, dividen: total(l.A, 'dividen'), sertaan: total(l.B, 'modal'), utang: total(l.B, 'utang'), piutang: total(l.B, 'piutang') });
+  /* yang perlu diperiksa di Lampiran 2 Bagian A. Badan tanpa penyertaan modal (yayasan) cukup mengisi pengurus */
+  function cekPemilik(l) {
+    const n = jumlah2(l), X = []; if (!l.A.length) return X;
+    if (n.modal || n.persen) {
+      if (Math.abs(n.persen - 100) > 0.05) X.push(`Jumlah persentase modalnya ${n.persen.toLocaleString('id-ID')}%, seharusnya 100%.`);
+      else if (n.modal) l.A.forEach(r => { const w = r.modal / n.modal * 100; if (Math.abs(w - r.persen) > 0.05) X.push(`${r.nama}: tertulis ${(+r.persen || 0).toLocaleString('id-ID')}%, menurut modal disetornya ${(Math.round(w * 100) / 100).toLocaleString('id-ID')}%.`); });
+    }
+    l.A.filter(r => r.dividen && !r.modal && !r.persen).forEach(r => X.push(`${r.nama} menerima dividen, tetapi modal disetornya kosong.`));
+    const id = l.A.filter(r => !String(r.npwp || '').replace(/0/g, '')).length; if (id) X.push(`${id} orang atau badan belum ada NPWP/NIK-nya.`);
+    return X;
+  }
   const jumlah4 = l => ({ dpp: total(l.A, 'dpp'), pph: total(l.A, 'pph'), bruto: total(l.B, 'bruto') });
   /* baris yang PPh-nya tidak sama dengan dasar pengenaan x tarif */
   const cekFinal = l => l.A.filter(r => r.tarif && Math.abs(r.dpp * r.tarif / 100 - r.pph) > 1000);
@@ -251,7 +267,7 @@
     return out;
   }
 
-  /* Induk dibandingkan dengan lampirannya. l1: {s, LR, NR}, lain: {L3, L4, L6, L7, L8, L9, L11} */
+  /* Induk dibandingkan dengan lampirannya. l1: {s, LR, NR}, lain: {L2, L3, L4, L6, L7, L8, L9, L11} */
   function cocokkan(r, l1, lain) {
     const d = l1 && L1[l1.s], h = d && l1.LR ? d.LR.hitung(l1.LR) : null, n = d && l1.NR ? d.NR.hitung(l1.NR) : null, ada = h && ambil(h, '4800', FIS) != null, lap = c => (ada ? ambil(h, '4800', c) || 0 : null);
     const st = (a, b) => (a == null && b == null ? 'kosong' : a == null ? 'induk' : b == null ? 'lampiran' : Math.abs(a - b) <= 2 ? (a || b ? 'cocok' : 'nihil') : 'beda');
@@ -265,6 +281,10 @@
     const tutup = {};
     if (lain) {
       const L7 = lain.L7, L8 = lain.L8, r8 = ambil(r, '8', RP), u = hitung8(L8);
+      const L2 = lain.L2, j2 = L2 ? jumlah2(L2) : null, akun = (...A) => (n ? A.reduce((s, a) => s + (ambil(n, a, 0) || 0), 0) : null);
+      [['Modal disetor', ['3102'], 'A', 'modal', 'jumlah modal disetor'], ['Penyertaan modal ke afiliasi', ['1551'], 'B', 'sertaan', 'jumlah penyertaan modal'], ['Utang ke pihak afiliasi', ['2103', '2304'], 'B', 'utang', 'jumlah utang'], ['Piutang ke pihak afiliasi', ['1123', '1125'], 'B', 'piutang', 'jumlah piutang']].forEach(([m, A, b, k, t]) => {
+        const v = akun(...A), y = j2 && L2[b].length ? j2[k] : null; if (v || y) X.push([m, `Lampiran 1 neraca, akun ${A.join(' dan ')}`, v, `Lampiran 2 Bagian ${b}, ${t}`, y, `Lampiran 2 Bagian ${b} belum diisi`, 'Neraca Lampiran 1 belum diisi']);
+      });
       const L4 = lain.L4, L6 = lain.L6, j4 = L4 ? jumlah4(L4) : null, r20 = ambil(r, '20', RP);
       [['C2', 'dpp', 'final', 'C angka 2', 'A, jumlah dasar pengenaan pajak'], ['C3', 'bruto', 'bukan objek', 'C angka 3', 'B, jumlah penghasilan bruto']].forEach(([k, q, n, a, b]) => { const v = ambil(r, k, RP); if (v || j4) X.push([`Rincian penghasilan ${n}`, `Induk ${a}`, v, `Lampiran 4 Bagian ${b}`, j4 ? j4[q] : null, 'Lampiran 4 belum diisi']); });
       if (L6 || r20) X.push(['Angsuran PPh Pasal 25', 'Induk angka 20', r20, 'Lampiran 6, angka 7', L6 ? hitung6(L6, r, lain).angsuran : null, 'Lampiran 6 belum diisi']);
@@ -285,6 +305,7 @@
     if (L3) { const k = jumlah3(L3).kredit; r['13'] = [k ? 1 : 0, k]; }
     if ((lain || {}).L7) { const k = jumlah7(lain.L7).k0; r['8'] = [k ? 1 : 0, k]; }
     if (L9 && L9.rows.length) r['21e'] = [1, null];
+    if ((lain || {}).L2) { const j = jumlah2(lain.L2); if (j.sertaan) r['21c'] = [1, null]; if (j.utang || j.piutang) r['21d'] = [1, null]; }
     const L4 = (lain || {}).L4, L11 = (lain || {}).L11, j4 = L4 ? jumlah4(L4) : null;
     if (L11 && [L11.I, L11.II, L11.III].some(x => x && x.length)) r['21f'] = [1, null];
     if (j4) { r.C2 = [j4.dpp ? 1 : 0, j4.dpp]; r.C3 = [j4.bruto ? 1 : 0, j4.bruto]; }
@@ -317,5 +338,5 @@
     });
     return { rows: Object.keys(isi).length ? Object.entries(isi) : [], isi, salah };
   }
-  root.SptBadan = Object.freeze({ kolom: ['Jawaban', 'Jumlah'], jenis: ['yt', 'rp'], PILIHAN, SEKTOR, bagian: INDUK, LAMPIRAN: {}, KET: {}, L1, hitung, nilai, rumus, tol, cocokkan, dariLampiran, dariTabel, DAFTAR, KEL, METODE, METODEF, HARTA, daftarDari, kurangIsi, kodeHarta, bulanTahun, metode, jumlah3, jumlah9, susutWajar, jumlah7, cekRugi, hitung8, pkpInduk, brutoL1, hitung6, jumlah4, cekFinal, DAERAH, jumlahDaerah, cekNominatif });
+  root.SptBadan = Object.freeze({ kolom: ['Jawaban', 'Jumlah'], jenis: ['yt', 'rp'], PILIHAN, SEKTOR, bagian: INDUK, LAMPIRAN: {}, KET: {}, L1, hitung, nilai, rumus, tol, cocokkan, dariLampiran, dariTabel, DAFTAR, KEL, METODE, METODEF, HARTA, daftarDari, kurangIsi, kodeHarta, bulanTahun, metode, jumlah3, jumlah9, susutWajar, jumlah7, cekRugi, hitung8, pkpInduk, brutoL1, hitung6, jumlah2, cekPemilik, jumlah4, cekFinal, DAERAH, jumlahDaerah, cekNominatif });
 })(typeof window !== 'undefined' ? window : globalThis);

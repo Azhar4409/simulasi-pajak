@@ -311,3 +311,21 @@ test('SPT Badan: Lampiran 11A terbaca per bagian', async () => {
   assert.deepEqual(L.B, { alamat: 'Pulau Contoh', no1: 'KEP-9', tgl1: '2024-01-02', no2: '', tgl2: '', a: 7000000, d: 1000000 });
   assert.deepEqual(L.V, [{ id: '0098765432104000', nama: 'CV KREDIT', alamat: 'Jl. F 6', awal: 9000000, akhir: 8000000, bunga: 700000, kategori: 'Macet' }]);
 });
+const L2A = [['ANDI CONTOH', 'Jl. Satu No. 1', 'Indonesia', '3201010101010001', 'Direktur', 600000000, 60, 90000000], ['PT INDUK', 'Jl. Dua', 'Indonesia', '0098765432105000', 'Pemegang saham', 400000000, 40, 60000000], ['SITI CONTOH', 'Jl. Tiga', 'Indonesia', '3201010101010002', 'Komisaris']], L2B = [['PT INDUK', 'Indonesia', '0098765432105000', null, null, 250000000, 3, 6.5], ['PT ANAK', 'Indonesia', '0098765432106000', 100000000, 25, null, null, null, 80000000, 2, 5]];
+test('SPT Badan: Lampiran 2 terbaca', async () => {
+  const S = global.SptBadan, [h] = (await baca(...IND(), C.lampiran2(D25, L2A, L2B, [1000000000, 150000000, 250000000, 80000000]))).hasil;
+  assert.deepEqual(h.catatan, ['Jumlah penyertaan modal di Lampiran 2 Bagian B tidak ada di formulirnya, jadi bandingkan kolom itu dengan PDF.']);
+  assert.deepEqual(h.lb.L2.A.map(r => S.DAFTAR.L2A.kolom.map(k => r[k[0]])), [L2A[0], L2A[1], [...L2A[2], 0, 0, 0]]);
+  assert.deepEqual(h.lb.L2.B.map(r => S.DAFTAR.L2B.kolom.map(k => r[k[0]])), L2B.map(r => Array.from({ length: 11 }, (_, i) => r[i] ?? 0)));
+  assert.deepEqual(S.cekPemilik(h.lb.L2), []);
+});
+test('SPT Badan: Lampiran 2 dengan satu angka jumlah, kosong, dan salah', async () => {
+  const [a] = (await baca(...IND(), C.lampiran2(D25, L2A.map(r => r.slice(0, 7)), [L2B[1].map((v, i) => (i === 3 || i === 4 ? null : v))], [1000000000, null, null, 80000000]))).hasil;
+  assert.deepEqual([a.catatan, a.lb.L2.A.length, a.lb.L2.B[0].piutang], [[], 3, 80000000]);
+  const [b] = (await baca(...IND(), C.lampiran2(D25, L2A, [], [1, 150000000, null, null]))).hasil;
+  assert.equal(b.lb, undefined); assert.match(b.catatan.join(' '), /Lampiran 2 ada di PDF/);
+  const [c] = (await baca(...IND(), C.lampiran2(D25, L2A, [], [null, 150000000, null, null]))).hasil;
+  assert.equal(c.lb, undefined, 'jumlah modal tidak terbaca');
+  const [d] = (await baca(...IND(), C.lampiran2(D25, [], [], [null, null, null, null]))).hasil;
+  assert.deepEqual([d.lb, d.catatan], [undefined, []]);
+});

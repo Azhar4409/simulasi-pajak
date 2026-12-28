@@ -223,6 +223,15 @@ function lampiran3(d, A, B, j) {
 /* tabel umum: w tepi kolom, kolom pertama nomor baris */
 const tabelNo = (w, y, R, tinggi, u = 4, mulai = 1) => [...w.slice(1).map((x, i) => [(x + w[i]) / 2, y, `(${i + 1})`, 4, 'tengah']), ...R.flatMap((r, i) => [[(w[0] + w[1]) / 2, y + tinggi * (i + 1), String(i + mulai), u, 'tengah'], ...selBaris(w.slice(1), y + tinggi * (i + 1), r, u)])];
 const kepala = (d, n, judul) => [[428, 247, 'SPT TAHUNAN', 8], [428, 262, 'PAJAK PENGHASILAN (PPh) WAJIB PAJAK BADAN', 6], [986, 267, 'LAMPIRAN ' + n, 9, 'tengah'], [448, 300, judul, 5], [426, 343, 'NPWP', 5], [492, 343, d.npwp, 5]];
+/* Lampiran 2. A: [nama, alamat, negara, npwp, jabatan, modal, persen, dividen], B: [nama, negara, npwp, modal, persen, utang, tahun, bunga, piutang, tahun, bunga], j: [modal, dividen, utang, piutang] */
+function lampiran2(d, A, B, j) {
+  const a = [211, 238, 453, 749, 856, 1071, 1286, 1501, 1555, 1743], b = [211, 238, 453, 534, 749, 937, 990, 1205, 1259, 1366, 1581, 1635, 1743], x = (v, X, y) => (v == null ? [] : [[X - 4, y, rp(v), 7, 'kanan']]);
+  const pct = (w, R, K, y) => R.flatMap((r, i) => K.filter(c => r[c] != null && r[c] !== '').map(c => [w[c + 2] - 4, y + 24.6 * (i + 1), String(r[c]).replace('.', ',') + '%', 6, 'kanan'])), kosong = (R, K) => R.map(r => r.map((v, c) => (K.includes(c) ? null : v))), T = (X, y, s) => [X, y, s, 6, 'tengah'];
+  const t = [[565, 191, 'SPT TAHUNAN', 9], [565, 213, 'PAJAK PENGHASILAN (PPh) WAJIB PAJAK BADAN', 7], [1634, 217, 'LAMPIRAN 2', 11, 'tengah'], [593, 266, 'DAFTAR KEPEMILIKAN', 7], [564, 308, 'NPWP', 7], [645, 308, d.npwp, 7], [189, 354, 'A.', 6], [214, 354, 'DAFTAR PEMEGANG SAHAM/PEMILIK MODAL DAN JUMLAH DIVIDEN/PEMBAGIAN LABA YANG DIBAGIKAN SERTA DAFTAR SUSUNAN PENGURUS DAN KOMISARIS', 6],
+    T(224, 403, 'NO.'), T(346, 403, 'NAMA'), T(601, 403, 'ALAMAT'), T(1420, 392, 'MODAL DISETOR'), T(1393, 415, 'NILAI (Rp)'), T(1528, 415, '%'), T(1648, 394, 'DIVIDEN/PEMBAGIAN LABA'), ...tabelNo(a, 441, kosong(A, [6]), 24.6, 6), ...pct(a, A, [6], 441), T(750, 588, 'JUMLAH'), ...x(j[0], 1501, 588), T(1529, 588, '100%'), ...x(j[1], 1743, 588),
+    [189, 640, 'B.', 6], [214, 640, 'DAFTAR PENYERTAAN MODAL, UTANG, DAN/ATAU PIUTANG PADA PERUSAHAAN AFILIASI', 6], T(224, 703, 'NO.'), T(346, 703, 'NAMA'), T(870, 678, 'PENYERTAAN MODAL'), T(1178, 678, 'UTANG'), T(1554, 678, 'PIUTANG'), ...tabelNo(b, 752, kosong(B, [4, 7, 10]), 24.6, 6), ...pct(b, B, [4, 7, 10], 752), T(601, 899, 'TOTAL'), ...x(j[2], 1205, 899), ...x(j[3], 1581, 899)];
+  return { w: 842, h: 595, t: peta(185, 1743, 171, 842)(t) };
+}
 /* Lampiran 4. A: [npwp, nama, kode, objek, dpp, tarif, pph], B: [kode, jenis, sumber, bruto], j: [dpp, pph, bruto] */
 function lampiran4(d, A, B, j) {
   const a = [206, 250, 337, 445, 532, 683, 857, 922, 1074], b = [206, 250, 380, 618, 878, 1074], t = [...kepala(d, 4, 'PENGHASILAN YANG DIKENAKAN PPh YANG BERSIFAT FINAL DAN'), [448, 316, 'PENGHASILAN YANG TIDAK TERMASUK OBJEK PAJAK', 5], [191, 380, 'A.', 5], [209, 380, 'PENGHASILAN YANG DIKENAKAN PPh YANG BERSIFAT FINAL', 5], [228, 420, 'NO.', 4, 'tengah'], [488, 412, 'KODE', 4, 'tengah'], [488, 427, 'OBJEK PAJAK', 4, 'tengah'], ...tabelNo(a, 450, A.map(r => r.map((v, i) => (i === 5 ? null : v))), 34.5), ...A.map((r, i) => [918, 450 + 34.5 * (i + 1), String(r[5]).replace('.', ','), 4, 'kanan']),
@@ -277,4 +286,4 @@ function bpe(d) {
     ...[['NPWP', d.npwp], ['Nama Wajib Pajak', 'PT CONTOH KARANGAN'], ['Jenis SPT', d.jenis], ['Tahun Pajak', String(d.tahun)], ['Masa Pajak', d.masa], ['Status SPT', d.status], ['Saluran', 'Portal Wajib Pajak'], ['Tanggal Terima SPT', d.terima]].flatMap(([a, v], i) => [[209, 498 + i * 36, a, 9], [408, 498 + i * 36, ':', 9], [420, 498 + i * 36, v, 9]])];
   return { w: 595, h: 842, t: peta(148, 862, 204)(t) };
 }
-module.exports = { lampiran4, lampiran6, lampiran11a, lampiran7, lampiran8, lampiran3, lampiran9, indukBadan, lampiran1, induk21, daftar21, indukUni, daftarUni, ppn2, lampiran, pdf, ppn, unifikasi, pph21, badan, bpe };
+module.exports = { lampiran2, lampiran4, lampiran6, lampiran11a, lampiran7, lampiran8, lampiran3, lampiran9, indukBadan, lampiran1, induk21, daftar21, indukUni, daftarUni, ppn2, lampiran, pdf, ppn, unifikasi, pph21, badan, bpe };

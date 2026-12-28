@@ -134,3 +134,16 @@ test('Semua daftar lampiran: judul di format dibaca balik', () => {
   const N = { teks: 'x', npwp: '1', nomor: '2', tgl: '05-01-2025', bln: '01/2025', thn: 2024, rp: 9, pct: 2, va: 3, kel: 'Kelompok 1', mk: 1, mf: 1, mp: 'Beban langsung' };
   Object.entries(S.DAFTAR).forEach(([f, D]) => { const h = S.daftarDari(f, [D.kolom.map(k => k[1]), D.kolom.map(k => N[k[2]])]); assert.deepEqual([f, h.salah, h.rows.length], [f, [], 1]); D.kolom.forEach(([k, , j]) => assert.ok(h.rows[0][k], f + ' ' + k + ' ' + j)); });
 });
+test('Lampiran 2: persentase, neraca Lampiran 1, dan jawaban Induk', () => {
+  const r = (nama, modal, persen, x) => ({ nama, npwp: '1', modal, persen, dividen: 0, ...x }), L2 = { A: [r('A', 600, 60), r('B', 400, 40), r('C', 0, 0)], B: [{ modal: 50, utang: 7, piutang: 0 }] };
+  assert.deepEqual(S.cekPemilik(L2), []);
+  assert.deepEqual(S.cekPemilik({ A: [r('Ketua', 0, 0)], B: [] }), [], 'yayasan cukup pengurus');
+  assert.match(S.cekPemilik({ A: [r('A', 600, 50), r('B', 400, 40)], B: [] }).join(), /90%, seharusnya 100%/);
+  assert.match(S.cekPemilik({ A: [r('A', 600, 50), r('B', 400, 50)], B: [] }).join('|'), /A: tertulis 50%, menurut modal disetornya 60%/);
+  assert.match(S.cekPemilik({ A: [r('A', 1, 100, { npwp: '0000' }), r('B', 0, 0, { dividen: 5 })], B: [] }).join('|'), /B menerima dividen.*\|1 orang atau badan belum/);
+  const l1 = { s: 'C', NR: { 3102: [1000], 1551: [50], 2103: [3], 2304: [4], 1125: [9] } }, h = S.cocokkan({}, l1, { L2 }).filter(x => /Lampiran 2/.test(x.b));
+  assert.deepEqual(h.map(x => [x.nama, x.st]), [['Modal disetor', 'cocok'], ['Penyertaan modal ke afiliasi', 'cocok'], ['Utang ke pihak afiliasi', 'cocok'], ['Piutang ke pihak afiliasi', 'beda']]);
+  assert.equal(S.cocokkan({}, l1, {}).filter(x => x.belum === 'Lampiran 2 Bagian B belum diisi').length, 3);
+  const { rinci } = S.dariLampiran(null, { L2 }); assert.deepEqual([rinci['21c'], rinci['21d']], [[1, null], [1, null]]);
+  const d = S.daftarDari('L2A', [['Nama', 'Persentase', 'Nilai modal'], ['A', 0.6, 6], ['B', 0.4, 4]]); assert.deepEqual(d.rows.map(x => [x.persen, x.modal]), [[60, 6], [40, 4]]);
+});

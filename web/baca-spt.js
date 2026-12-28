@@ -449,7 +449,7 @@
     });
     if (l1.LR || l1.NR) h.l1 = l1;
   }
-  /* Lampiran 3 (kredit pajak), 4 (final dan bukan objek), 6 (angsuran), 7 (kompensasi rugi), 8 (Pasal 31E), 9 (penyusutan), dan 11A (biaya tertentu). Diambil hanya bila jumlah barisnya sama dengan baris JUMLAH di formulir */
+  /* Lampiran 2 (kepemilikan), 3 (kredit pajak), 4 (final dan bukan objek), 6 (angsuran), 7 (kompensasi rugi), 8 (Pasal 31E), 9 (penyusutan), dan 11A (biaya tertentu). Diambil hanya bila jumlah barisnya sama dengan baris JUMLAH di formulir */
   function bacaLampiranBadan(h, L) {
     const F = root.SptBadan;
     if (!F) return;
@@ -471,7 +471,22 @@
     [...new Set(L.map(b => b.p))].slice(1).forEach(p => {
       const B = L.filter(b => b.p === p), j = B.slice(0, 14).map(b => b.t.match(/LAMPIRAN\s+(\d{1,2})\s*([A-L])?\b/) || []).find(m => m[1]);
       if (j) { const l = j[1] + (j[2] || ''); if (l !== lam) { bag = ''; kel = ''; } lam = l; }
-      if (lam === '4') {
+      if (lam === '2') {
+        let isi = []; const tutup = () => { if (/^[AB]$/.test(bag)) olah('L2' + bag, isi); isi = []; };
+        B.forEach(b => {
+          const m = b.t.match(/^([AB])\.\s*DAFTAR (?:PEMEGANG|PENYERTAAN)/i);
+          if (m) { tutup(); bag = m[1].toUpperCase(); return; }
+          if (/^(?:JUMLAH|TOTAL)\b/i.test(b.t) && /^[AB]$/.test(bag)) {
+            const a = angkaBaris(b).filter(x => !/%/.test(x.i.s)), f = bag; tutup(); bag = '-';
+            /* angka yang sendirian dibagi menurut letaknya: kolom persen di Bagian A, kolom nilai piutang di Bagian B */
+            const t = f === 'A' ? (b.i.find(i => /%$/.test(i.s)) || {}).x ?? ((batas.L2A || [])[7] || [])[0] : ((batas.L2B || [])[9] || [])[0];
+            a.forEach(x => { J[(f === 'A' ? ['mA', 'dA'] : ['uB', 'pB'])[t != null && x.x + (f === 'A' ? 0 : x.i.w) > t ? 1 : 0]] = x.v; });
+            return;
+          }
+          isi.push(b);
+        });
+        tutup();
+      } else if (lam === '4') {
         let isi = []; const tutup = () => { if (/^[AB]$/.test(bag)) olah('L4' + bag, isi); isi = []; };
         B.forEach(b => {
           const m = b.t.match(/^([AB])\.\s*PENGHASILAN YANG (?:DIKENAKAN|TIDAK)/i);
@@ -552,6 +567,12 @@
     if (J.p1 || J.p4) {
       const pkp = (J.p2a || 0) + (J.p2b || 0), n = F.hitung8({ bruto: J.p1, pkp }), u = n && F.hitung8({ bruto: J.p1, pkp, a2: J.p2a || 0 });
       if (n && Math.abs(n.a - (J.p2a || 0)) <= 1000 && Math.abs(u.jml - J.p4) <= 222) lb.L8 = { bruto: J.p1, pkp, a2: n.a === J.p2a ? null : J.p2a || 0 }; else h.catatan.push('Lampiran 8 ada di PDF, tetapi angkanya tidak sesuai rumus formulir. Isi lampiran ini sendiri.');
+    }
+    if (T.L2A || T.L2B) {
+      const l = { A: (T.L2A || { rows: [] }).rows, B: (T.L2B || { rows: [] }).rows }, n = F.jumlah2(l), rusak = (T.L2A || {}).gagal || (T.L2B || {}).gagal, sama = (v, j) => (j == null ? !v : pas(v, j));
+      if (l.A.length || l.B.length || rusak || J.mA || J.dA || J.uB || J.pB) {
+        if (!rusak && sama(n.modal, J.mA) && sama(n.dividen, J.dA) && sama(n.utang, J.uB) && sama(n.piutang, J.pB)) { lb.L2 = l; if (n.sertaan) h.catatan.push('Jumlah penyertaan modal di Lampiran 2 Bagian B tidak ada di formulirnya, jadi bandingkan kolom itu dengan PDF.'); } else tolak('Lampiran 2', rusak);
+      }
     }
     if (T.L4A || T.L4B) {
       const l = { A: (T.L4A || { rows: [] }).rows, B: (T.L4B || { rows: [] }).rows }, n = F.jumlah4(l), rusak = (T.L4A || {}).gagal || (T.L4B || {}).gagal;
