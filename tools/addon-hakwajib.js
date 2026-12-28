@@ -66,7 +66,7 @@ const bolehPajak=()=>CoreLS.boleh('tax:update'),bolehUsul=()=>CoreLS.boleh('tran
 const JH={'1423-02':'h00','1423-04':'h22','1423-05':'h23'};
 function bacaBuku(){const e=EM[12],W=window.__awalJurnal(e),S=SS(),B=BukuKlien.susun({J:e.J,ds:e.ds,coa:S.coaKlien,map:S.glMap,saKlien:S.saKlien}).baris,G=new Map(),npkp=S.setup.pkp===false;
  B.forEach(b=>{const x=b.src;if(!x||typeof x!=='object'||W.has(b.vch))return;if(!G.has(x))G.set(x,new Map());const M=G.get(x),k=(b.klien?'':'app:')+b.kode,l=M.get(k);if(l)l.v+=b.d-b.k;else M.set(k,{key:k,kode:b.kode,app:b.app,nm:b.klien?((S.coaKlien||{})[b.kode]||{}).n||nm(b.app):nm(b.app),v:b.d-b.k})});
- const CIm=a=>{const c=(window.__mapSt(a)||{}).c;return c?{a:c[0],pph:c[8],kop:c[9]}:{}},g21={};for(let m=1;m<=12;m++)window.__g21(m).forEach(r=>{const o=g21[r.id]=g21[r.id]||{};o[r.a]=r.cara==='buku'?r.pot+Math.max(0,r.kurang||0):/^(isi|master|deskripsi|gabung)$/.test(r.cara)?r.p:null});
+ const CIm=a=>{const c=(window.__mapSt(a)||{}).c;return c?{a:c[0],pph:c[8],kop:c[9]}:{}},g21={};for(let m=1;m<=12;m++)window.__g21(m).forEach(r=>{const o=g21[r.id]=g21[r.id]||{};o[r.a]=r.cara==='buku'?r.pot+(m===12?r.kurang||0:Math.max(0,r.kurang||0)):/^(isi|master|deskripsi|gabung)$/.test(r.cara)?r.p:null});
  const nota=new Map();docs.forEach(x=>{if(x.jenis==='Penjualan'&&x.no)nota.set(x.no+'|'+x.mitra,x)});const potong={};
  docs.forEach(x=>{if(x.jenis==='Terima'&&+x.pphPel){const s=nota.get(x.ref+'|'+x.mitra);if(s)(potong[s.id]=potong[s.id]||[]).push({k:x.pphPelJ==='PPh 22'?'h22':'h23',v:+x.pphPel,dasar:s.dpp})}});
  return docs.filter(x=>x.tgl&&+x.tgl.slice(0,4)===Y&&!W.has(x.vch)).map(x=>{const m=mon(x.tgl),T=taxOf([x]),L=[...(G.get(x)||new Map()).values()].map(l=>({...l,ci:CIm(l.app)}));

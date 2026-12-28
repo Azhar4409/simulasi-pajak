@@ -1,0 +1,62 @@
+'use strict';
+/* PPh 21 Desember: pajak setahun dikurangi yang sudah dipotong. Semua data di sini fiktif. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const ctx = vm.createContext({ console });
+ctx.window = ctx;
+for (const f of ['tax.js', 'web/pajak-inti.js', 'web/hak-wajib.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx, { filename: f });
+const PI = ctx.PajakInti, N = s => s.toLowerCase(), salin = v => JSON.parse(JSON.stringify(v));
+const baris = (n, ptkp, b, p, o = {}) => ({ v: b, pot: 0, cara: 'master', p, L: [{ n, ptkp, st: 'Tetap', b, p }], ...o });
+/* gaji 11 bulan, THR di Maret; p = PPh TER sebulan */
+const lalu = (n, k, b, p, thr) => Array.from({ length: 11 }, (_, i) => [i + 1, i === 2 ? [baris(n, k, b, thr / 2), baris(n, k, b, thr / 2)] : [baris(n, k, b, p)]]);
+
+test('Desember: kurang potong, dan lebih potong menjadi minus', () => {
+  const kasus = [['Andi', 'K/1', 10e6, 150000, 1600000, 50000], ['Rina', 'TK/0', 6e6, 45000, 480000, 75000], ['Dedi', 'K/3', 45e5, 0, 112500, -112500]];
+  kasus.forEach(([n, k, b, p, thr, hasil]) => {
+    const R = [baris(n, k, b, p)], q = PI.akhirTahun21(R, lalu(n, k, b, p, thr), N);
+    assert.deepEqual([R[0].p, R[0].L[0].p, q.orang[0].bulan, q.orang[0].bruto], [hasil, hasil, 12, b * 13], n);
+  });
+});
+
+test('biaya jabatan 5% paling banyak 500 ribu sebulan, dan lapisan Pasal 17', () => {
+  const h = salin(PI.pph21Setahun({ bruto: 400e6, bulan: 12, ptkp: 'TK/0', sudah: 0 }));
+  assert.deepEqual([h.jabatan, h.pkp, h.pajak], [6e6, 340e6, 3e6 + 285e5 + 225e5]);
+  assert.equal(PI.pph21Setahun({ bruto: 100e6, bulan: 4, ptkp: 'TK/0', sudah: 0 }).jabatan, 2e6);
+});
+
+test('yang lebih dipotong di buku ikut dikurangkan, yang kurang memakai angka seharusnya', () => {
+  const L = lalu('Andi', 'K/1', 10e6, 150000, 1600000), R = () => [baris('Andi', 'K/1', 10e6, 150000)];
+  L[0][1][0].cara = 'buku'; L[0][1][0].pot = 170000;
+  L[1][1][0].cara = 'buku'; L[1][1][0].pot = 100000;
+  const a = R(); PI.akhirTahun21(a, L, N); assert.equal(a[0].p, 30000);
+  const b = R(); b[0].cara = 'buku'; b[0].pot = 150000; PI.akhirTahun21(b, L, N); assert.equal(b[0].kurang, -120000);
+});
+
+test('rincian bulan lalu belum pasti: Desember tidak dihitung setahun', () => {
+  const L = lalu('Andi', 'K/1', 10e6, 150000, 1600000), R = [baris('Andi', 'K/1', 10e6, 150000)];
+  L[4][1][0].cara = 'anggapan'; L[7][1][0] = { v: 5e6, cara: 'kosong', p: null, L: [] };
+  assert.deepEqual(salin(PI.akhirTahun21(R, L, N).ragu), [5, 8]); assert.equal(R[0].p, 150000);
+});
+
+test('dua pembayaran di Desember dibagi, honor bukan pegawai tidak ikut, dan yang berhenti disebut', () => {
+  const L = lalu('Andi', 'K/1', 10e6, 150000, 1600000), R = [baris('Andi', 'K/1', 7e6, 1), baris('Andi', 'K/1', 3e6, 1), baris('Budi', 'TK/0', 8e6, 200000)];
+  R[2].L[0].st = 'Bukan pegawai'; L[1][1].push(baris('Sari', 'TK/0', 5e6, 0));
+  const q = PI.akhirTahun21(R, L, N);
+  assert.deepEqual([R[0].p + R[1].p, R[0].p, R[2].p], [50000, 35000, 200000]);
+  assert.deepEqual(salin(q.berhenti), [{ n: 'Sari', bulan: 2 }]);
+});
+
+test('Hak & Kewajiban: lebih potong mengurangi kewajiban Desember', () => {
+  const doc = (id, g, T = {}) => ({ id, tgl: '2026-12-25', vch: 'V' + id, nama: '', ket: 'Gaji', T, jurnal: true, g21: { '5311-01': g }, L: [{ key: '5311-01', kode: '5311-01', nm: 'Gaji', app: '5311-01', v: 45e5, ci: { a: '5311-01' } }] });
+  const o = salin(ctx.HakWajib.ringkas(ctx.HakWajib.susun({ docs: [doc(1, 125000), doc(2, -112500)] }).rows))[0];
+  assert.deepEqual([o.seh, o.belum], [12500, 12500]);
+});
+
+test('jurnal gaji Desember yang lebih potong mendebit utang PPh 21', () => {
+  const app = fs.readFileSync(path.join(__dirname, '../web/app.js'), 'utf8');
+  assert.match(app, /x\.pph<0\?\[PPH_AK\[x\.pphJ\],-x\.pph,0\]/);
+  assert.match(app, /if\(a==='semua'\)[\s\S]{0,700}S\(\)\.docs\.find\(d=>d\.id===r\.id\)/);
+});

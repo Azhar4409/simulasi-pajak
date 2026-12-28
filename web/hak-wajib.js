@@ -211,7 +211,7 @@
       r.dij = r.dij || 0;
       if (r.st !== 'pasti') { r.seh = null; r.belum = null; return; }
       if (r.seh === undefined) {
-        if (r.k === '21') r.seh = r.g21 == null ? null : Math.max(r.g21, 0);
+        if (r.k === '21') r.seh = r.g21 == null ? null : r.g21; /* Desember bisa minus: lebih potong, dikembalikan ke pegawai */
         else if (r.t == null) r.seh = r.dij;
         else {
           r.seh = bulat(r.dasar * r.t / 100);
@@ -220,7 +220,7 @@
       }
       if (r.seh === null) { r.belum = null; return; }
       const d = r.seh - r.dij;
-      r.belum = Math.abs(d) <= 2 ? 0 : r.dasar < 0 ? Math.min(d, 0) : Math.max(d, 0);
+      r.belum = Math.abs(d) <= 2 ? 0 : r.dasar < 0 || r.seh < 0 ? Math.min(d, 0) : Math.max(d, 0);
       r.lebih = r.dasar >= 0 && d < -2 ? -d : 0;
     });
     const U = (a, b) => (a.tgl < b.tgl ? -1 : a.tgl > b.tgl ? 1 : String(a.id).localeCompare(String(b.id), 'en', { numeric: true }));

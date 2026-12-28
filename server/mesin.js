@@ -208,7 +208,7 @@ function jurnalDocLama(x,fifo){const L=[];const npkp=!!(S&&S.setup&&S.setup.pkp=
  const kasAk=x.cara==='Kas'||x.cara==='Bank'?rekDoc(x):x.jenis==='Penjualan'?'1122-01':'2102-01';
  if(x.jenis==='Penjualan'){L.push([kasAk,x.total,0]);L.push([x.kat||'4002-01',0,x.dpp+(x.pot||0)]);if(x.pot)L.push(['4012-01',x.pot,0]);if(x.ppn)L.push(['2191-01',0,x.ppn]);if(fifo&&x.hpp)L.push(['5001-05',x.hpp,0],['1401-01',0,x.hpp])}
  else if(x.jenis==='Pembelian'){const pt=fifo?0:(x.pot||0);L.push([akBeli(x,fifo),x.dpp+pt+(npkp?x.ppn||0:0),0]);if(pt)L.push([akPotBeli(x),0,pt]);if(x.ppn&&!npkp)L.push(['1423-01',x.ppn,0]);L.push([kasAk,0,x.total])}
- else if(x.jenis==='Biaya'){const ka=x.cara==='Kredit'?'2102-01':rekDoc(x);L.push([x.kat,x.dpp+(npkp?x.ppn||0:0),0]);if(x.ppn&&!npkp)L.push(['1423-01',x.ppn,0]);if(x.pph)L.push([PPH_AK[x.pphJ],0,x.pph]);L.push([ka,0,x.total])}
+ else if(x.jenis==='Biaya'){const ka=x.cara==='Kredit'?'2102-01':rekDoc(x);L.push([x.kat,x.dpp+(npkp?x.ppn||0:0),0]);if(x.ppn&&!npkp)L.push(['1423-01',x.ppn,0]);if(x.pph)L.push(x.pph<0?[PPH_AK[x.pphJ],-x.pph,0]:[PPH_AK[x.pphJ],0,x.pph]);L.push([ka,0,x.total])}
  else if(x.jenis==='Terima'){const s=+x.selisih||0,pp=+x.pphPel||0;L.push([rekAk(x.rek),x.total+s-pp,0]);if(pp)L.push([x.pphPelJ==='PPh 22'?'1423-04':'1423-05',pp,0]);L.push(['1122-01',0,x.total]);if(s>0)L.push(['4501-01',0,s]);if(s<0)L.push(['5421-01',-s,0])}
  else if(x.jenis==='Bayar'){const s=+x.selisih||0;L.push(['2102-01',x.total,0]);if(s>0)L.push(['5421-01',s,0]);if(s<0)L.push(['4501-01',0,-s]);L.push([rekAk(x.rek),0,x.total+s])}
  else if(x.retur){const r=x.retur;const lw=r.sel==='potong'?(r.arah==='J'?'1122-01':'2102-01'):rekAk(r.sel);

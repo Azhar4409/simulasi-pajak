@@ -24,7 +24,8 @@
   /* satu transaksi bisa berisi beberapa pasal, dan satu pembayaran gaji berisi beberapa pegawai */
   function pecah(x, k) {
     if (x.auto) return [];
-    if (x.jenis === 'Biaya' && x.pphJ && +x.pph > 0) {
+    /* PPh 21 yang nihil atau lebih potong tetap ada bukti potongnya */
+    if (x.jenis === 'Biaya' && x.pphJ && (+x.pph > 0 || (x.pphJ === 'PPh 21' && x.pphT != null && x.pphT !== ''))) {
       const dasar = { jenis: x.pphJ, akun: x.kat, dpp: +x.dpp || 0, pph: +x.pph, tarif: +x.pphT || null };
       return x.pphJ === 'PPh 21' ? pegawaiDari(x, dasar, k) : [dasar];
     }
@@ -69,7 +70,7 @@
         const status = no ? (rec.st === 'terbit' && rec.konfirmasi && nomor(rec.no) === no ? 'terbit' : 'nomor') : contoh ? 'terbit' : rec.st === 'batal' ? 'batal' : rec.st === 'siap' ? 'siap' : 'draft';
         const row = {
           kunci, id: x.id, x, satu, jenis: b.jenis, akun: b.akun, orang: !!b.orang, tgl: x.tgl, masa: +x.tgl.slice(5, 7), nama,
-          bukti: b.jenis === 'PPh 21' ? (st === 'Tetap' ? 'BPMP' : 'BP21') : b.jenis === 'PPh 26' ? 'BPNR' : 'BPPU',
+          bukti: b.jenis === 'PPh 21' ? (st === 'Tetap' ? (+x.tgl.slice(5, 7) === 12 ? 'BPA1' : 'BPMP') : 'BP21') : b.jenis === 'PPh 26' ? 'BPNR' : 'BPPU',
           identitas: digit((p && p.nik) || m.id), negara: m.negara || '', pegawai: p, ptkp: (p && p.ptkp) || b.ptkp || '', st,
           kop: rec.kop || teks.satu, kopDipilih: !!rec.kop, kopPilihan: teks.pilihan.length || !k.saranKop ? teks.pilihan : k.saranKop(b.akun, b.jenis), dpp: b.dpp, pph: b.pph,
           tarif: b.tarif != null ? b.tarif : b.dpp ? b.pph / b.dpp : 0, bedaRincian: b.bedaRincian || 0,
@@ -103,12 +104,12 @@
       if (!r.identitas) wajib('identitas', 'Nomor pajak luar negeri penerima belum diisi', ke);
       if (!r.negara || r.negara === 'IDN') wajib('negara', 'Negara penerima belum diisi', ke);
     } else if (r.identitas.length !== 16) wajib('identitas', r.identitas ? `NPWP/NIK penerima ${r.identitas.length} angka, seharusnya 16` : 'NPWP/NIK penerima belum diisi', ke);
-    if (r.jenis === 'PPh 21' && r.nama && !r.pegawai) (r.bukti === 'BPMP' ? wajib : cek)('pegawai', 'Belum ada di data pegawai, jadi status dan PTKP belum pasti', 'pihak-lain');
+    if (r.jenis === 'PPh 21' && r.nama && !r.pegawai) (r.bukti !== 'BP21' ? wajib : cek)('pegawai', 'Belum ada di data pegawai, jadi status dan PTKP belum pasti', 'pihak-lain');
     if (!AWALAN[r.jenis]) wajib('jenis', 'Jenis PPh tidak dikenali');
     if (!r.kop) wajib('kop', r.kopPilihan.length ? 'Kode objek pajak belum pasti, pilih yang sesuai' : 'Kode objek pajak belum dipilih');
     else if (!POLA_KOP.test(r.kop) || !r.kop.startsWith(AWALAN[r.jenis] || '?')) wajib('kop', `Kode objek ${r.kop} bukan untuk ${r.jenis}`);
     if (!(r.dpp > 0)) wajib('dpp', 'Dasar pajak belum bisa dipastikan dari transaksinya');
-    if (!(r.pph > 0)) wajib('pph', 'Nilai PPh nol');
+    if (!(r.pph > 0) && (r.jenis !== 'PPh 21' || r.bukti === 'BP21')) wajib('pph', 'Nilai PPh nol');
     if (r.dpp > 0 && r.pph > 0 && r.jenis !== 'PPh 21') {
       const c = PI.cocokkanTarif(r.jenis, r.tgl, Math.round(r.tarif * 1e4) / 1e4), persen = v => (v * 100).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + '%';
       if (Math.abs(r.dpp * r.tarif - r.pph) > 2) wajib('hitung', 'Dasar pajak × tarif tidak sama dengan nilai PPh');
