@@ -163,3 +163,22 @@ test('kekurangan per masa: hanya yang pasti, dan jurnal yang belum dipasangkan t
 test('PPN kurang bayar memakai kompensasi masa sebelumnya', () => {
   assert.deepEqual(HW.kurangBayar([0, 10, 50, 30], [0, 30, 0, 0], 5).slice(0, 4), [0, 0, 25, 30]);
 });
+
+/* kartu bagian C memakai baris setoran Monitoring */
+test('Pajak yang masih harus dibayar: sisa setoran, hitungan PPN, dan tunggakan masa sebelumnya', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../tools/addon-hakwajib.js'), 'utf8').replace(/\r\n/g, '\n');
+  const isi = src.slice(src.indexOf('function kartuBayar('), src.indexOf('function halaman(key)'));
+  const buat = (TX, PPNKB) => new Function('tot', 'jenisHal', 'TX', 'PPNKB', 'R', 'rp', 'n0', 'fd', 'esc', 'tbl', 'BLNL', 'SIM', isi + ';return kartuBayar')((L, k) => L.reduce((a, r) => a + (+r[k] || 0), 0), n => (/^PPN/.test(n) ? 'hk-ppn' : 'hk-' + n.slice(4, 6)), TX, PPNKB, Math.round, String, String, String, String, (h, r) => 'TABEL' + r.length, ['Januari', 'Februari'], { HARI: '2026-02-01' });
+  const J = ['hk-ppn', 'PPN'], p = m => ({ dari: m, sampai: m, teks: 'M' + m }), b = (n, m, nilai, bayar) => ({ jalur: 'setor', n, m, nilai, bayar, kurang: nilai - bayar, due: '2026-0' + (m + 1) + '-28' });
+  const f = buat({ ppnK: [0, 900, 100], ppnM: [0, 700, 400] }, [0, 200, 0]), B = [b('PPN', 1, 200, 0), b('PPh 21', 1, 50, 0), { jalur: 'lapor', n: 'SPT Masa PPN', m: 1, kurang: 0 }];
+  let h = f('hk-ppn', J, p(1), B);
+  assert.match(h, /<small>Masa M1<\/small><b>Rp200<\/b><span>Paling lambat disetor 2026-02-28/);
+  assert.match(h, /PPN keluaran 900 − PPN masukan 700</);
+  assert.match(f('hk-semua', null, p(1), B), /<b>Rp250<\/b>.*TABEL2$/s);
+  h = f('hk-ppn', J, p(1), [b('PPN', 1, 200, 200)]);
+  assert.match(h, /<b>Rp0<\/b><span>Sudah disetor semua/);
+  assert.match(h, /sudah disetor 200/);
+  h = f('hk-ppn', J, p(2), B);
+  assert.match(h, /Tidak ada yang harus disetor.*Lebih bayar 300, dibawa ke masa berikutnya.*masa sebelumnya masih ada Rp200/s);
+  assert.match(buat({ ppnK: [0, 900], ppnM: [0, 700] }, [0, 150])('hk-ppn', J, p(1), [b('PPN', 1, 150, 0)]), /lebih bayar masa sebelumnya 50/);
+});
