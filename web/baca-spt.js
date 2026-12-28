@@ -449,7 +449,7 @@
     });
     if (l1.LR || l1.NR) h.l1 = l1;
   }
-  /* Lampiran 2 (kepemilikan), 3 (kredit pajak), 4 (final dan bukan objek), 6 (angsuran), 7 (kompensasi rugi), 8 (Pasal 31E), 9 (penyusutan), 10A sampai 10D (hubungan istimewa), 11A (biaya tertentu), 11B (biaya pinjaman), dan 11C (utang luar negeri). Diambil hanya bila jumlah barisnya sama dengan baris JUMLAH di formulir */
+  /* Lampiran 2 (kepemilikan), 3 (kredit pajak), 4 (final dan bukan objek), 5 (peredaran bruto), 6 (angsuran), 7 (kompensasi rugi), 8 (Pasal 31E), 9 (penyusutan), 10A sampai 10D (hubungan istimewa), 11A (biaya tertentu), 11B (biaya pinjaman), dan 11C (utang luar negeri). Diambil hanya bila jumlah barisnya sama dengan baris JUMLAH di formulir */
   function bacaLampiranBadan(h, L) {
     const F = root.SptBadan;
     if (!F) return;
@@ -470,12 +470,12 @@
       });
     };
     /* tabel tanpa kolom nomor (Lampiran 11B): baris yang berisi angka diberi nomor sendiri supaya bisa dibaca bacaKolom */
-    const kiri0 = {}, beriNo = (f, B, lipat) => {
+    const kiri0 = {}, beriNo = (f, B, lipat, awalBaris) => {
       const KD = /^\(\d{1,2}\)\.?$/, n = B.findIndex(b => b.i.filter(i => KD.test(i.s)).length >= 5), X = B.slice(n + 1);
       if (n >= 0) kiri0[f] = Math.min(B[n].i[0].x, ...X.map(b => b.i[0].x)) - 14;
       if (kiri0[f] == null) return [];
       const no = (b, t) => ({ ...b, i: [{ s: t, x: kiri0[f], y: b.y, w: 2 }, ...b.i] }); let k = 0;
-      return [...(n >= 0 ? [no(B[n], '(0)')] : []), ...X.filter(b => !/^[.…\s]*$/.test(b.t)).flatMap(b => (angkaBaris(b).some(a => a.x > kiri0[f] + 60) ? [no(b, String(++k))] : lipat ? [b] : []))];
+      return [...(n >= 0 ? [no(B[n], '(0)')] : []), ...X.filter(b => !/^[.…\s]*$/.test(b.t)).flatMap(b => ((awalBaris ? awalBaris(b) : angkaBaris(b).some(a => a.x > kiri0[f] + 60)) ? [no(b, String(++k))] : lipat ? [b] : []))];
     };
     [...new Set(L.map(b => b.p))].slice(1).forEach(p => {
       const B = L.filter(b => b.p === p), j = B.slice(0, 14).map(b => b.t.match(/LAMPIRAN\s+(\d{1,2})\s*([A-L])?\b/) || []).find(m => m[1]);
@@ -504,6 +504,29 @@
           isi.push(b);
         });
         tutup();
+      } else if (lam === '5') {
+        const RT = ['rata', '', 'rp'], kode = b => b.i.filter(i => /^\(\d{1,2}\)\.?$/.test(i.s)); let isi = [];
+        const tutup = () => {
+          if (bag === 'A') { const Q = beriNo('L5A', isi, true, b => b.i[0].s.replace(/\D/g, '').length >= 15); if (Q.length) olah('L5A', Q); }
+          if (bag === 'B') { const Q = beriNo('L5B', isi, true); if (Q.length) olah('L5B', Q, null, [...F.DAFTAR.L5B.kolom, RT]); }
+          if (bag === 'J' && isi.length) {
+            /* judul baris jumlah bisa dua baris, jadi angkanya dicocokkan ke tengah judulnya */
+            const D = J.lima = {}, dua = b => isi.filter(q => /^JUMLAH PPh/i.test(q.t) && q.y < b.y - 0.5).pop(), P = [];
+            isi.forEach(b => [['bruto', /^JUMLAH PEREDARAN/i], ['terutang', /TERUTANG\b/i, 1], ['setor', /DISETOR SENDIRI/i, 1], ['potong', /PIHAK LAIN/i, 1], ['lalu', /^SELISIH PADA SPT/i], ['karena', /^SELISIH KAREN/i], ['selisih', /^SELISIH(?! *(PADA|KAREN))/i]].forEach(([k, re, n]) => { if (!re.test(b.t)) return; const a = n && !/^JUMLAH PPh/i.test(b.t) ? dua(b) : null; P.push([k, a ? (a.y + b.y) / 2 : b.y]); }));
+            isi.forEach(b => angkaBaris(b).filter(a => a.x > J.kode5[0] + 20).forEach(a => {
+              const c = J.kode5.reduce((m, x, i) => (Math.abs(x - a.c) < Math.abs(J.kode5[m] - a.c) ? i : m), 0), k = P.length ? P.reduce((m, q) => (Math.abs(q[1] - b.y) < Math.abs(m[1] - b.y) ? q : m))[0] : '';
+              if (k && c) (D[k] = D[k] || {})[c] = a.v;
+            }));
+          }
+          isi = [];
+        };
+        B.forEach(b => {
+          const m = [[/^A\.\s*ALAMAT TEMPAT/i, 'A'], [/^B\.\s*REKAPITULASI/i, 'B']].find(x => x[0].test(b.t));
+          if (m) { tutup(); bag = m[1]; return; }
+          if (bag === 'B') { const K = kode(b); if (K.length === 14) J.kode5 = K.map(i => i.x + i.w / 2); if (/^JUMLAH PEREDARAN/i.test(b.t) && J.kode5) { tutup(); bag = 'J'; } }
+          isi.push(b);
+        });
+        tutup(); if (bag === 'J') bag = '';
       } else if (lam === '6') {
         const X = [/PENGHASILAN YANG MENJADI DASAR/i, /KOMPENSASI KERUGIAN FISKAL/i, /PENGHASILAN KENA PAJAK/i, /PPh YANG TERUTANG/i, /KREDIT PAJAK TAHUN PAJAK YANG LALU/i, /PPh YANG HARUS DIBAYAR SENDIRI/i, /ANGSURAN PPh PASAL 25/i]; let k = 0;
         B.some(b => {
@@ -619,6 +642,26 @@
       }
       const buta = [['10B', k => /^[1-4][a-e]$/.test(k)], ['10D', k => /^[mk][1-5]$/.test(k)]].filter(([n, re]) => J['hal' + n] && !Object.keys(D).some(re)).map(x => x[0]);
       if (buta.length && R[0].length) h.catatan.push(`Kotak centang Lampiran ${buta.join(' dan ')} tidak terbaca. Isi jawabannya sendiri.`);
+    }
+    if (T.L5A || T.L5B || J.lima) {
+      const R = f => (T[f] || { rows: [] }).rows, rusak = k => (T[k] || {}).gagal, D = J.lima || {}, dekat = (a, b, n = 2) => Math.abs((a || 0) - (b || 0)) <= n, jml = k => (D[k] || {})[13], jb = k => F.NAMA_BULAN.reduce((t, _, i) => t + ((D[k] || {})[i + 1] || 0), 0);
+      const l = { A: [], T: [], P: [], B: {} };
+      if (rusak('L5A')) tolak('Lampiran 5 Bagian A', true); else l.A = R('L5A');
+      const isi = Object.keys(D).some(k => Object.values(D[k]).some(Boolean));
+      if (R('L5B').length || rusak('L5B') || isi) {
+        const T5 = R('L5B').map(({ rata, ...r }) => r), n = F.hitung5({ T: T5, P: [], B: {} });
+        if (rusak('L5B') || !n.tku.every((t, i) => dekat(t.jumlah, R('L5B')[i].rata)) || !dekat(n.bruto, jml('bruto')) || !n.bulan.every((b, i) => dekat(b.bruto, (D.bruto || {})[i + 1]))) tolak('Lampiran 5 Bagian B', rusak('L5B'));
+        else {
+          l.T = T5;
+          if (!['setor', 'potong'].every(k => dekat(jb(k), jml(k))) || !dekat(jml('selisih'), (jml('terutang') || 0) - (jml('setor') || 0) - (jml('potong') || 0))) h.catatan.push('PPh final di Lampiran 5 Bagian B tidak terbaca atau jumlahnya tidak sama. Isi PPh final yang sudah dibayar sendiri.');
+          else {
+            l.P = F.NAMA_BULAN.map((bl, i) => ({ bl, setor: (D.setor || {})[i + 1] || 0, potong: (D.potong || {})[i + 1] || 0 })).filter(r => r.setor || r.potong);
+            if (D.lalu && D.lalu[13] != null || (D.karena || {})[13]) l.B.lalu = (D.lalu || {})[13] || 0;
+            if (!dekat(jml('terutang'), n.terutang, 1000)) h.catatan.push('PPh final terutang di Lampiran 5 tidak sama dengan 0,5% dari peredaran brutonya. Yang dipakai hitungan 0,5%.');
+          }
+        }
+      }
+      if (l.A.length || l.T.length) lb.L5 = l;
     }
     if (T.LUA || T.LUM || T.LU3 || T.LUC || J.pinjam) {
       const R = f => (T[f] || { rows: [] }).rows, rusak = k => (T[k] || {}).gagal, l = { A: [], M: [], C: [], B: { ...(J.pinjam || {}) } }, dekat = (a, b, n) => Math.abs(a - b) <= n + 2, S1 = (rows, k) => rows.reduce((t, r) => t + (r[k] || 0), 0), saldo = r => S1(F.BULAN12.map(([k]) => ({ v: r[k] })), 'v');

@@ -131,7 +131,7 @@ test('Lampiran 4 dan 11A: pengisi Induk dan pemeriksaan daftar nominatif', () =>
   assert.deepEqual(S.cekNominatif(null, null), {});
 });
 test('Semua daftar lampiran: judul di format dibaca balik', () => {
-  const N = { teks: 'x', npwp: '1', nomor: '2', tgl: '05-01-2025', bln: '01/2025', thn: 2024, rp: 9, pct: 2, va: 3, kel: 'Kelompok 1', mk: 1, mf: 1, mp: 'Beban langsung', bh: 'saham', jt: 'Biaya bunga', mt: 'CUP', hb: 'Afiliasi' };
+  const N = { teks: 'x', npwp: '1', nomor: '2', tgl: '05-01-2025', bln: '01/2025', thn: 2024, rp: 9, pct: 2, va: 3, kel: 'Kelompok 1', mk: 1, mf: 1, mp: 'Beban langsung', bh: 'saham', jt: 'Biaya bunga', mt: 'CUP', hb: 'Afiliasi', bl: 'Mar' };
   Object.entries(S.DAFTAR).forEach(([f, D]) => { const h = S.daftarDari(f, [D.kolom.map(k => k[1]), D.kolom.map(k => N[k[2]])]); assert.deepEqual([f, h.salah, h.rows.length], [f, [], 1]); D.kolom.forEach(([k, , j]) => assert.ok(h.rows[0][k], f + ' ' + k + ' ' + j)); });
 });
 test('Lampiran 2: persentase, neraca Lampiran 1, dan jawaban Induk', () => {
@@ -189,4 +189,16 @@ test('Lampiran 11B dan 11C: pemeriksaan silang', () => {
   assert.match(S.cekLU({ A: [], M: [], C: [], B: { ln: 1 } }).join(), /11C kosong/); assert.deepEqual(S.cekLU({ A: [], M: [], C: [], B: {} }), []);
   assert.deepEqual(S.isiEbitda(l, l1, { 12: [null, 9] }), { e1: 1e12 - 7 - 228000 * JT, e2: 7, e3: 9, e4: 228000 * JT });
   assert.deepEqual(S.cocokkan({}, l1, { LU: { ...l, A: PMK.A } }).filter(q => /11B/.test(q.b)).map(q => [q.nama, q.st]), [['Biaya pinjaman', 'cocok'], ['Modal akhir tahun', 'cocok']]);
+});
+test('Lampiran 5: PPh final, pemeriksaan, dan Induk', () => {
+  const l = { A: [{ nama: 'Toko A' }, { nama: 'Toko C' }], T: [{ nama: 'TOKO A', s1: 100e6, s2: 200e6 }, { nama: 'Toko B', s2: 4.7e9 }, { nama: 'toko b' }], P: [{ bl: 'Januari', setor: 800000, potong: 0 }, { bl: 'Februari', setor: 20e6, potong: 1e6 }, { bl: 'Februari', setor: 1e6 }], B: {} }, h = S.hitung5(l);
+  assert.deepEqual([h.bruto, h.terutang, h.setor, h.potong, h.selisih, h.lebih, h.karena], [5e9, 25e6, 21.8e6, 1e6, 2.2e6, 0, null]);
+  assert.deepEqual(h.bulan.slice(0, 2).map(b => b.selisih), [-300000, 2.5e6]);
+  const x = S.cek5(l, { C1a: [0] }).join('|');
+  [/kurang dibayar Rp2\.500\.000: Februari/, /lebih dibayar Rp300\.000: Januari/, /melebihi Rp4,8 miliar/, /Toko B ada di Bagian B/, /Toko C ada di Bagian A/, /toko b tertulis dua kali/, /dijawab Tidak/].forEach(re => assert.match(x, re));
+  assert.match(S.cek5({ A: [], T: [], P: [], B: {} }, { C1a: [1] }).join(), /masih kosong/); assert.deepEqual(S.cek5({ A: [], T: [], P: [], B: {} }, null), []);
+  const L5 = { A: [], T: [{ nama: 'A', s1: 100e6 }], P: [{ bl: 'Januari', setor: 700000 }], B: {} };
+  assert.deepEqual(S.dariLampiran(null, { L5 }).rinci, { C1a: [1, null], '21j': [null, 200000] });
+  assert.deepEqual(S.cocokkan({ C1b: [1], '21j': [null, 200000] }, { s: 'C', LR: { 4002: [100e6] } }, { L5 }).filter(q => /Lampiran 5/.test(q.b)).map(q => [q.nama, q.st]), [['Peredaran bruto', 'cocok'], ['Kelebihan PPh final', 'cocok']]);
+  const e = S.daftarDari('L5P', [['Bulan', 'Disetor sendiri', 'Dipotong'], [3, 5, 0], ['Okt', 5, 0], ['01', 1, 1]]); assert.deepEqual(e.rows.map(r => r.bl), ['Maret', 'Oktober', 'Januari']);
 });

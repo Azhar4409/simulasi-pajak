@@ -374,3 +374,24 @@ test('SPT Badan: Lampiran 11B dan 11C kosong, salah, dan bagian tahun', async ()
   const enam = [['1', 'BANK', 'Independen', ...Array(6).fill(6e6), ...Array(6).fill(0), 6e6]], [b] = (await baca(...IND(), C.lampiran11b(D25, { A: enam, jA: enam[0].slice(3) }))).hasil;
   assert.deepEqual([b.lb.LU.B.bulan, b.lb.LU.A.length], [6, 1]);
 });
+const lima = ubah => {
+  const j = L => [...L, L.reduce((a, b) => a + b, 0)], a = Array.from({ length: 12 }, (_, i) => 100e6 + i * 1e6), b = [...Array(6).fill(0), ...Array(6).fill(50e6)], bruto = a.map((v, i) => v + b[i]), terutang = bruto.map(v => v * 0.005), potong = bruto.map((_, i) => (i === 2 ? 100000 : 0)), setor = terutang.map((v, i) => v - potong[i] + (i === 4 ? 300000 : 0));
+  return { A: [['0098765432100000000000', 'TOKO PUSAT', 'Jl. Mawar No. 10', 'Sukamaju', 'Cilodong', 'Kota Depok', 'Jawa Barat'], ['0098765432100000000001', 'TOKO CABANG', 'Jl. Melati 25', 'Beji', 'Beji', 'Kota Depok', 'Jawa Barat']], T: [['TOKO PUSAT', ...j(a)], ['TOKO CABANG', ...j(b)]], bruto: j(bruto), terutang: j(terutang), setor: j(setor), potong: j(potong), selisih: j(terutang.map((v, i) => v - setor[i] - potong[i])), ...ubah };
+};
+test('SPT Badan: Lampiran 5 terbaca', async () => {
+  const S = global.SptBadan, x = lima(), [h] = (await baca(...IND(), C.lampiran5(D25, x))).hasil, L = h.lb.L5;
+  assert.deepEqual(h.catatan, []);
+  assert.deepEqual(L.A.map(r => Object.values(r)), x.A);
+  assert.deepEqual(L.T.map(r => [r.nama, ...S.BULAN12.map(([k]) => r[k])]), x.T.map(r => r.slice(0, 13)));
+  assert.deepEqual([L.P.length, L.P[2], L.B], [12, { bl: 'Maret', setor: 415000 - 5000 + 0, potong: 100000 }, {}].map((v, i) => (i === 1 ? { bl: 'Maret', setor: x.setor[2], potong: 100000 } : v)));
+  assert.deepEqual([S.hitung5(L).selisih, S.hitung5(L).lebih], [-300000, 300000]);
+  const [p] = (await baca(...IND(), C.lampiran5(D25, lima({ lalu: -100000, karena: -200000 })))).hasil;
+  assert.deepEqual([p.lb.L5.B.lalu, S.hitung5(p.lb.L5).lebih], [-100000, 200000]);
+});
+test('SPT Badan: Lampiran 5 kosong, salah jumlah, dan tarif lain', async () => {
+  const x = lima(), satu = async u => (await baca(...IND(), C.lampiran5(D25, u))).hasil[0];
+  const k = await satu({}); assert.deepEqual([k.lb, k.catatan], [undefined, []]);
+  const a = await satu(lima({ bruto: x.bruto.map((v, i) => (i === 3 ? v + 5000 : v)) })); assert.match(a.catatan.join(), /Bagian B ada di PDF/); assert.deepEqual([a.lb.L5.A.length, a.lb.L5.T.length], [2, 0]);
+  const b = await satu(lima({ setor: x.setor.map((v, i) => (i === 3 ? v + 5000 : v)) })); assert.match(b.catatan.join(), /Isi PPh final/); assert.deepEqual([b.lb.L5.T.length, b.lb.L5.P.length], [2, 0]);
+  const t = x.terutang.map(v => v * 2), c = await satu(lima({ terutang: t, setor: t, potong: Array(13).fill(0), selisih: Array(13).fill(0) })); assert.match(c.catatan.join(), /tidak sama dengan 0,5%/); assert.equal(c.lb.L5.P.length, 12);
+});
