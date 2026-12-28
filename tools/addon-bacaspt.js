@@ -65,16 +65,21 @@ async function terima(files,simpanan){const h=st();h.sibuk=1;h.gagal=[];rerender
  if(H!==h||h.k!==KUNCI())return;
  /* BPE yang menyusul dipasangkan dengan SPT yang sudah terbaca lebih dulu */
  const kembali=h.L.flatMap(p=>p.asal||[]);h.L=BS.pasangkan([...kembali,...daftar]).map(p=>({...p,nilai:{...p.nilai},pilih:p.jenis!==BADAN&&!p.masa,asal:[...kembali,...daftar].filter(d=>p.files.includes(d.file)&&d.jenis===p.jenis)}));
+ /* PDF yang sama terunggah dua kali: cukup satu kartu */
+ h.L=BS.tanpaDobel(h.L);
  h.sibuk=0;rerender();const b=document.getElementById('bsHasil');if(b&&h.L.length)b.scrollIntoView({block:'start'})}
 window.__bacaSpt=terima;
 
 function catat(p){const J=nmJ(p),thn=p.jenis===BADAN,nilai={...p.nilai};SPTJ[J].forEach(([k])=>{if(nilai[k]==null)delete nilai[k]});
  if(thn)window.__catatBadan({lapor:p.lapor,bpe:p.bpe,nilai,file:'Dibaca dari PDF Coretax'});else window.__catatSpt(J,p.masa,{tgl:p.lapor,bpe:p.bpe,nilai});
  if(rinciSah(p))window.__taruhRinci({bpe:p.bpe},p.rinci);taruhLamp(p)}
-async function simpan(L){const h=st(),beres=[];for(const p of L){const q=periksa(p);if(q.sudah||q.stop.length)continue;try{catat(p);beres.push(p)}catch(e){toast(nmJ(p)+': '+e.message);break}}
- if(!beres.length)return;SIM.commit();h.L=h.L.filter(p=>!beres.includes(p));rerender();
+/* yang gagal dilewati dan disebut di akhir, supaya yang lain tetap tersimpan */
+async function simpan(L){const h=st(),beres=[],gagal=[];for(const p of L){const q=periksa(p);const nama=nmJ(p)+(p.masa?' '+BLNL[p.masa-1]:'');if(q.sudah)continue;
+  if(q.stop.length){if(beres.some(z=>z.jenis===p.jenis&&z.masa===p.masa))gagal.push(nama+' ada dua, periksa yang benar');continue}try{catat(p);beres.push(p)}catch(e){gagal.push(nama+': '+e.message)}}
+ const pesanG=gagal.length?'. Belum tersimpan: '+gagal.slice(0,2).join('; ')+(gagal.length>2?' dan '+(gagal.length-2)+' lagi':''):'';
+ if(!beres.length){if(gagal.length)toast(pesanG.slice(2));return}SIM.commit();h.L=h.L.filter(p=>!beres.includes(p));rerender();
  let kurang='';for(const p of beres)for(const n of p.files){const f=h.F[n];if(!f||f.__simpan)continue;f.__simpan=true;const g=await window.__taruhDok([f],JD[p.jenis],p.jenis===BADAN?0:p.masa);if(g)kurang=g}
- rerender();toast(beres.length+' SPT disimpan dari PDF'+(kurang?'. Berkasnya tidak ikut tersimpan: '+kurang:''))}
+ rerender();toast(beres.length+' SPT disimpan dari PDF'+(kurang?'. Berkasnya tidak ikut tersimpan: '+kurang:'')+pesanG)}
 
 V.addEventListener('change',e=>{const t=e.target;if(t.id==='bsIn'){if(t.files.length)terima([...t.files]);return}
  if(!t.dataset||!t.dataset.bs)return;const [i,k]=t.dataset.bs.split('|'),p=st().L[+i];if(!p)return;if(k==='masa')p.masa=+t.value;else if(k==='bpe'||k==='lapor')p[k]=t.value.trim();else if(t.value==='')delete p.nilai[k];else p.nilai[k]=nv(t.value);rerender()});

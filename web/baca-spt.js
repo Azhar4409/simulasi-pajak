@@ -798,7 +798,13 @@
     bpe.filter(b => !pakai.has(b)).forEach(b => out.push({ ...b, pb: b.pb ?? 0, nilai: {}, cek: [], catatan: ['Baru BPE-nya yang terbaca. Unggah juga PDF SPT-nya, atau isi angkanya sendiri.'], files: b.file == null ? [] : [b.file] }));
     return out.sort((a, b) => a.masa - b.masa || a.jenis.localeCompare(b.jenis) || a.pb - b.pb);
   }
+  /* PDF yang sama terunggah dua kali cukup satu kartu; normal dan pembetulan tetap dua */
+  function tanpaDobel(L) {
+    const isi = p => JSON.stringify(Object.entries(p.nilai || {}).filter(([, v]) => v != null).sort()), kosong = p => isi(p) === '[]';
+    const wakil = (a, b) => a.jenis === b.jenis && a.masa === b.masa && a.tahun === b.tahun && a.pb === b.pb && (!b.bpe || a.bpe === b.bpe) && (kosong(b) ? !!b.bpe : isi(a) === isi(b));
+    return L.filter((p, i) => !L.some((q, j) => j !== i && wakil(q, p) && (j < i || !wakil(p, q))));
+  }
   const samaNpwp = (a, b) => { const n = v => { const t = String(v || '').replace(/\D/g, ''); return t.length === 15 ? `0${t}` : t.slice(0, 16); }; return n(a) === n(b); };
 
-  root.BacaSpt = Object.freeze({ angka, tanggal, masaDari, baca, pasangkan, samaNpwp });
+  root.BacaSpt = Object.freeze({ angka, tanggal, masaDari, baca, pasangkan, tanpaDobel, samaNpwp });
 })(typeof window !== 'undefined' ? window : globalThis);

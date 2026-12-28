@@ -429,3 +429,14 @@ test('SPT Badan: Lampiran 14 kosong, salah jumlah, dan lewat waktu yang berbeda'
   const Q = R14.map((r, i) => (i === 1 ? [...r.slice(0, 9), 70 * J14] : r)), [b] = (await baca(...IND(), C.lampiran14(D25, Q, [560 * J14, 70 * J14]))).hasil;
   assert.match(b.catatan.join(), /lewat 4 tahun di Lampiran 14 tidak sama/); assert.equal(b.lb.L14.rows[1].lewat, 70 * J14);
 });
+
+test('PDF yang terunggah dua kali jadi satu kartu, normal dan pembetulan tetap dua', () => {
+  const B = globalThis.BacaSpt, k = (x = {}) => ({ jenis: 'PPh 21', masa: 3, tahun: 2026, pb: 0, bpe: 'BPE-1', nilai: { bruto: 100, pph: 5 }, ...x });
+  assert.equal(B.tanpaDobel([k(), k()]).length, 1);
+  assert.deepEqual(B.tanpaDobel([k({ bpe: '' }), k()]).map(p => p.bpe), ['BPE-1']);
+  assert.deepEqual(B.tanpaDobel([k({ nilai: {} }), k()]).map(p => p.nilai.pph), [5]);
+  assert.equal(B.tanpaDobel([k(), k({ pb: 1, bpe: 'BPE-2' })]).length, 2);
+  assert.equal(B.tanpaDobel([k(), k({ nilai: { bruto: 100, pph: 6 } })]).length, 2);
+  assert.equal(B.tanpaDobel([k(), k({ masa: 4 })]).length, 2);
+  assert.equal(B.tanpaDobel([k({ nilai: {}, bpe: '' }), k({ nilai: {}, bpe: '' })]).length, 2);
+});
