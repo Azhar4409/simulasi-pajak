@@ -64,3 +64,12 @@ test('PPh 21 per orang: dua orang bernama sama tidak dipasangkan lewat nama', ()
   const R = K.pegawai([{ n: 'Budi', id: '3273010101900001', st: 'Tetap', b: 1, p: 1 }, { n: 'Budi', id: '3273010101900002', st: 'Tetap', b: 2, p: 2 }], [{ n: 'Budi', st: 'Tetap', b: 1, p: 1 }]);
   assert.equal(R.length, 3); assert.equal(R.filter(r => r.buku && r.spt).length, 0);
 });
+test('PPh Badan: Induk lengkap, SPT ringkas, dan SPT yang belum ada', () => {
+  const P = { laba: 100000, pos: 20000, neg: 5000, fiskal: 115000, komp: 15000, pkp: 100000, pph: 11000, dipotong: 1000, pph25: 2000, kb: 8000 }, ambil = L => Object.fromEntries(L.map(b => [b.k, [b.spt, b.koreksi]]));
+  const r = { 4: [null, 105000], 8: [1, 15000], 9: [null, 90500], 12: [null, 9900], 13: [1, 1000], 14: [null, 2000], 17: [], '17a': [null, 6900] }, a = ambil(K.badan({ r, nilai: { pkp: 90500, pph: 9900 }, l1: [100000, 1000, 4000, 95000, 10000, 0, null, 105000] }, P));
+  assert.deepEqual(a.laba, [100000, 0]); assert.deepEqual(a.pos, [10000, 10000]); assert.deepEqual(a.neg, [5000, 0]); assert.deepEqual(a.fiskal, [105000, 10000]);
+  assert.deepEqual(a.pkp, [90000, 10000]); assert.deepEqual(a.pph, [9900, 1100]); assert.deepEqual(a.kb, [6900, 1100]);
+  const b = ambil(K.badan({ r: null, nilai: { pkp: 90000, pph: 9900 } }, P));
+  assert.deepEqual(b.pkp, [90000, 10000]); assert.deepEqual(b.pph, [9900, 1100]); assert.deepEqual(b.laba, [null, null]); assert.deepEqual(b.kb, [null, null]); assert.deepEqual(b.dipotong, [null, null]);
+  assert.ok(K.badan(null, P).every(x => x.spt === null && x.koreksi === null));
+});

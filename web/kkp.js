@@ -89,6 +89,23 @@
       ...T.filter(s => !pakai.has(s)).map(s => ({ n: s.n, id: s.id || '', ptkp: '', st: s.st, t: null, th: false, buku: null, spt: isi(s) }))];
   }
 
-  root.Kkp = Object.freeze({ koreksi, ppn, jumlah, hasil, ekualisasi, pegawai });
+  /* PPh Badan setahun. spt = null atau {r: isian Induk {'9': [jawaban, jumlah]}, nilai: {pkp, pph}, l1: baris 4800 Lampiran 1 [komersial, bukan objek, final, objek, positif, negatif, kode, fiskal]}
+     P = {laba, pos, neg, fiskal, komp, pkp, pph, dipotong, pph25, kb}. SPT yang dicatat ringkas hanya punya penghasilan kena pajak dan PPh terutang. */
+  function badan(spt, P) {
+    const v = x => (kosong(x) ? null : +x), S = spt || {}, r = S.r || {}, n = S.nilai || {}, l = S.l1 || [];
+    const g = k => v((r[k] || [])[1]), nol = k => (spt && S.r ? g(k) || 0 : null), ribuan = x => (x == null ? null : Math.floor(Math.max(0, x) / 1000) * 1000);
+    const pph = g('12') ?? v(n.pph), neto = g('4') ?? v(l[7]), kurangi = l.length ? (v(l[1]) || 0) + (v(l[2]) || 0) + (v(l[5]) || 0) : null;
+    const fas = (g('5') || 0) + (g('6') || 0), stp = g('15') || 0, potong = g('16') || 0;
+    const kb = g('17a') ?? (S.r && pph != null ? pph - nol('13') - nol('14') - stp - potong : null);
+    return [
+      { k: 'laba', spt: v(l[0]), penelaah: P.laba }, { k: 'pos', spt: l.length ? v(l[4]) || 0 : null, penelaah: P.pos }, { k: 'neg', spt: kurangi, penelaah: P.neg },
+      { k: 'fiskal', spt: neto, penelaah: P.fiskal }, ...(fas ? [{ k: 'fas', spt: fas, penelaah: 0 }] : []),
+      { k: 'komp', spt: nol('8'), penelaah: P.komp }, { k: 'pkp', spt: ribuan(g('9') ?? v(n.pkp)), penelaah: P.pkp }, { k: 'pph', spt: pph, penelaah: P.pph },
+      ...(potong ? [{ k: 'potong', spt: potong, penelaah: 0 }] : []), { k: 'dipotong', spt: nol('13'), penelaah: P.dipotong }, { k: 'pph25', spt: nol('14'), penelaah: P.pph25 },
+      ...(stp ? [{ k: 'stp', spt: stp, penelaah: 0 }] : []), { k: 'kb', spt: kb, penelaah: P.kb }
+    ].map(b => ({ ...b, koreksi: koreksi(b.spt, b.penelaah) }));
+  }
+
+  root.Kkp = Object.freeze({ koreksi, ppn, jumlah, hasil, ekualisasi, pegawai, badan });
   if (typeof module !== 'undefined') module.exports = root.Kkp;
 })(typeof window !== 'undefined' ? window : globalThis);
