@@ -44,7 +44,7 @@
     const L = k.gaji ? k.gaji(x) : [];
     if (!L.length) return [dasar];
     const jumlah = L.reduce((s, l) => s + (+l.p || 0), 0);
-    if (L.length === 1) return [{ ...dasar, nama: L[0].n, st: L[0].st, ptkp: L[0].ptkp }];
+    if (L.length === 1) return [{ ...dasar, ...(L[0].pr ? { dpp: dasar.dpp + L[0].pr, tarif: null } : {}), nama: L[0].n, st: L[0].st, ptkp: L[0].ptkp }];
     if (Math.abs(jumlah - dasar.pph) > L.length) return [{ ...dasar, bedaRincian: jumlah }];
     return L.map(l => ({ ...dasar, nama: l.n, st: l.st, ptkp: l.ptkp, dpp: +l.b || 0, pph: +l.p || 0, orang: true }));
   }

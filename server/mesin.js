@@ -523,7 +523,7 @@ const POS_EQ=[
  {k:'ppnk',n:'PPN keluaran buku vs SPT PPN',b:m=>TX.ppnK[m],s:x=>x.nilai.ppnK,j:'SPT Masa PPN'},
  {k:'dppm',n:'Pembelian & jasa ber-PPN vs DPP masukan SPT',b:m=>TX.dppM[m],s:x=>x.nilai.dppM,j:'SPT Masa PPN'},
  {k:'ppnm',n:'PPN masukan buku vs SPT PPN',b:m=>TX.ppnM[m],s:x=>x.nilai.ppnM,j:'SPT Masa PPN'},
- {k:'gaji',n:'Biaya gaji vs bruto SPT PPh 21',b:m=>TX.bruto21[m],s:x=>x.nilai.bruto,j:'SPT Masa PPh 21/26'},
+ {k:'gaji',n:'Biaya gaji vs bruto SPT PPh 21',b:m=>TX.bruto21[m]+window.__premi21(m),s:x=>x.nilai.bruto,j:'SPT Masa PPh 21/26'},
  {k:'pph21',n:'Utang PPh 21 vs PPh 21 dilaporkan',b:m=>TX.pph21[m],s:x=>x.nilai.pph,j:'SPT Masa PPh 21/26'},
  ...window.__uniEq()];
 function ekual(){return POS_EQ.filter(p=>!p.opt||p.opt()).map(p=>{const cells=[];for(let m=1;m<=12;m++){const s=SPT.find(x=>x.jenis===p.j&&x.masa===m);const b=p.b(m);

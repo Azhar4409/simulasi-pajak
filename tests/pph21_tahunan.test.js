@@ -127,3 +127,20 @@ test('iuran mengurangi penghasilan kena pajak, THR tidak ikut dasar iuran, dan m
   const o = PI.akhirTahun21([baris('Andi', 'K/1', 10e6, 0)], L, N, 6, () => 6, () => ({ j: 'jp' }), 2026).orang[0];
   assert.deepEqual([o.iuran, o.neto, o.pkp, o.pajak, o.kurang], [18e5, 652e5, 22e5, 110000, -2090000]);
 });
+
+/* ---------- premi JKK, JKM, dan BPJS Kesehatan dari perusahaan ---------- */
+test('premi perusahaan: JKK sesuai tarif, JKM 0,3%, Kesehatan 4% paling banyak dari Rp12 juta', () => {
+  assert.equal(PI.premi21({ tk: 1, kes: 1 }, 10e6, '0.54'), 54000 + 30000 + 400000);
+  assert.equal(PI.premi21({ kes: 1 }, 20e6, ''), 480000);
+  assert.equal(PI.premi21({ tk: 1, dasar: 5e6 }, 20e6, '0.24'), 12000 + 15000);
+  assert.deepEqual([PI.premi21({}, 10e6, '0.54'), PI.premi21(undefined, 10e6, '0.54')], [0, 0]);
+});
+
+test('premi menambah bruto setahun, masuk kolom Asuransi di BPA1, dan bukan dasar iuran', () => {
+  const g = m => gaji(m, 10e6, 'Gaji'), beri = r => { r.L[0].b += 484000; r.L[0].pr = 484000; return r; };
+  const L = Array.from({ length: 5 }, (_, i) => [i + 1, [beri(g(i + 1))]]);
+  const o = PI.akhirTahun21([beri(g(6))], L, N, 6, () => 6, () => ({ j: 'jp' }), 2026).orang;
+  assert.deepEqual([o[0].bruto, o[0].iuran], [62904000, 18e5]);
+  const h = salin(PI.bpa1({ orang: o, cari: () => PEG[0], npwp: '0012345678901234', tahun: 2026 })), v = h.baris[0].v;
+  assert.deepEqual([v.SalaryPensionJhtTht, v.InsurancePaidByEmployer, h.baris[0].bruto, h.galat.length], [60e6, 2904000, 62904000, 0]);
+});

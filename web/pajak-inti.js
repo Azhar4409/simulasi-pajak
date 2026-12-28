@@ -284,6 +284,13 @@
     if (set.j === 'isi') return Math.max(0, Math.round(+(set.isi || {})[tahun] || 0));
     return [...gaji].reduce((s, [m, g]) => { const u = +set.dasar || g, b = batasJP(tahun + '-' + String(m).padStart(2, '0')); return s + Math.round(u * 0.02) + (set.j === 'jp' ? Math.round(Math.min(u, b) * 0.01) : 0); }, 0);
   }
+  /* Premi JKK, JKM, dan BPJS Kesehatan yang dibayar perusahaan menambah bruto pegawai (PMK 168/2023 Pasal 5 ayat 3).
+     JHT dan pensiun bagian perusahaan tidak. set = {tk, kes, dasar}, gaji = gaji sebulan tanpa THR, bonus, lembur, jkk = persen */
+  const BATAS_KES = 12e6;
+  function premi21(set, gaji, jkk) {
+    if (!set) return 0; const u = +set.dasar || +gaji || 0;
+    return (set.tk ? Math.round(u * (+jkk || 0) / 100) + Math.round(u * 0.003) : 0) + (set.kes ? Math.round(Math.min(u, BATAS_KES) * 0.04) : 0);
+  }
   function pph21Setahun({ bruto, bulan, ptkp, sudah, iuran = 0 }) {
     const jabatan = Math.min(Math.round(bruto * 0.05), 5e5 * bulan), neto = bruto - jabatan - iuran, batas = PTKP21[ptkp] || PTKP21['TK/0'];
     const pkp = Math.max(0, Math.floor((neto - batas) / 1000) * 1000);
@@ -301,7 +308,7 @@
     const catat = (m, r, l, p) => {
       const k = nama(l.n); if (ujung(k) !== m0) return;
       const o = O.get(k) || { n: l.n, bruto: 0, sudah: 0, B: new Set(), D: [], R: [] };
-      O.set(k, o); o.bruto += l.b; o.B.add(m); o.R.push({ m, b: l.b, a: r.a || '', ket: (r.x && r.x.ket) || '', tgl: (r.x && r.x.tgl) || '' }); if (m === m0) { o.D.push([r, l]); o.ptkp = l.ptkp; } else o.sudah += p;
+      O.set(k, o); o.bruto += l.b; o.B.add(m); o.R.push({ m, b: l.b - (l.pr || 0), pr: l.pr || 0, a: r.a || '', ket: (r.x && r.x.ket) || '', tgl: (r.x && r.x.tgl) || '' }); if (m === m0) { o.D.push([r, l]); o.ptkp = l.ptkp; } else o.sudah += p;
     };
     if (ragu.length) return { ragu, orang: [], berhenti: [] };
     LALU.forEach(([m, R]) => R.forEach(r => {
@@ -358,7 +365,7 @@
       if (p && !o.iurAda) catatan.push(o.n + ': iuran JHT dan pensiun belum diisi, dianggap tidak ikut');
       BPA1_KOLOM.forEach(k => v[k[1]] = 0); v.PensionContributionJhtThtFee = o.iuran || 0;
       let bulat = 0;
-      o.R.forEach(r => { const [k, pasti] = golongGaji(r.a, r.ket); v[k] += r.b; if (!pasti) catatan.push(o.n + ': "' + (r.ket || 'tanpa keterangan') + '" ' + BL[r.m - 1] + ' dimasukkan ke kolom Tantiem, Bonus, THR'); });
+      o.R.forEach(r => { const [k, pasti] = golongGaji(r.a, r.ket); v[k] += r.b; v.InsurancePaidByEmployer += r.pr || 0; if (!pasti) catatan.push(o.n + ': "' + (r.ket || 'tanpa keterangan') + '" ' + BL[r.m - 1] + ' dimasukkan ke kolom Tantiem, Bonus, THR'); });
       ['SalaryPensionJhtTht', 'OtherBenefit', 'Honorarium', 'InsurancePaidByEmployer', 'Natura', 'TantiemBonusThr'].forEach(k => { v[k] = Math.round(v[k]); bulat += v[k]; });
       const d = Math.round(o.bruto) - bulat; if (d) v.SalaryPensionJhtTht += d;
       Object.assign(v, { WorkForSecondEmployer: 'No', TaxPeriodMonthStart: o.awal, TaxPeriodMonthEnd: o.akhir, TaxPeriodYear: +tahun, CounterpartOpt: 'Resident', CounterpartPassport: null, CounterpartTin: nik, TaxExemptOpt: o.kode, CounterpartPosition: (p && p.pos) || 'Pegawai', TaxObjectCode: (p && /^21-100-(01|02|32)$/.test(p.kop) && p.kop) || '21-100-01', StatusOfWithholding: penuh ? 'FullYear' : 'PartialYear', GrossUpOpt: 'No', PrevWhTaxSlip: null, TaxCertificate: 'N/A', IDPlaceOfBusinessActivity: tku || pemotong + '000000', WithholdingDate: o.R.filter(r => r.m === o.akhir).map(r => r.tgl).sort().pop() || '' });
@@ -372,7 +379,7 @@
   }
 
   root.PajakInti = Object.freeze({
-    pph21Setahun, akhirTahun21, kompensasi21, iuran21, batasJP, bpa1, BPA1_KOLOM,
+    pph21Setahun, akhirTahun21, kompensasi21, iuran21, batasJP, premi21, golongGaji, bpa1, BPA1_KOLOM,
     mutasiPajak,
     AKUN_PPH, aturan, ppn, tarifKop, objekDariKop, cocokkanTarif, bebas, bacaJurnal, bacaDokumen, tambahRekap,
     ppnJln, sudahKompensasi, setoranJurnal, bupotJurnal, selisihBuku, periksaKesiapan, cekTarif, samarkan
