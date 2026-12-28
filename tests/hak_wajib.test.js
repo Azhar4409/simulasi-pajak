@@ -182,3 +182,14 @@ test('Pajak yang masih harus dibayar: sisa setoran, hitungan PPN, dan tunggakan 
   assert.match(h, /Tidak ada yang harus disetor.*Lebih bayar 300, dibawa ke masa berikutnya.*masa sebelumnya masih ada Rp200/s);
   assert.match(buat({ ppnK: [0, 900], ppnM: [0, 700] }, [0, 150])('hk-ppn', J, p(1), [b('PPN', 1, 150, 0)]), /lebih bayar masa sebelumnya 50/);
 });
+
+/* tab isinya untuk semua pajak, jadi di halaman per jenis pajak tidak ditampilkan */
+test('Tab hanya tampil di halaman Seluruh, tidak di halaman per jenis pajak', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../tools/addon-hakwajib.js'), 'utf8'), i = src.indexOf('const _cbH=');
+  const w = { __caraBar: (k, h) => `[${k}]<nav class="mtabs">tab</nav>` + h };
+  new Function('window', 'SUBP', 'SEMUA', src.slice(i, src.indexOf('\n', i)))(w, { 'hk-semua': 'kewajiban', 'hk-ppn': 'kewajiban' }, 'hk-semua');
+  assert.equal(w.__caraBar('hk-ppn', 'isi'), '[kewajiban]isi');
+  assert.match(w.__caraBar('hk-semua', 'isi'), /mtabs/);
+  assert.match(w.__caraBar('perkiraan-pajak', 'isi'), /^\[perkiraan-pajak\]<nav/);
+  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '../web/app.js'), 'utf8'), /Langkah pajak bulanan/);
+});

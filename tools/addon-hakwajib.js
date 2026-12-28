@@ -193,8 +193,8 @@ PG.kewajiban=()=>halaman(SEMUA);SUBH.forEach(([k,l])=>{PG[k]=()=>halaman(k);SUBP
 const _sbH=sidebar;sidebar=function(c){const G=MENU.find(g=>g[1].some(i=>i[0]==='kewajiban')),buka=c==='kewajiban'||SUBP[c]==='kewajiban'||HL[c]==='kewajiban';
  if(G){for(let i=G[1].length-1;i>=0;i--)if(SUBP[G[1][i][0]]==='kewajiban')G[1].splice(i,1);if(buka)G[1].splice(G[1].findIndex(i=>i[0]==='kewajiban')+1,0,...SUBH.map(([k,l])=>[k,l,'','']))}
  _sbH(c==='kewajiban'?SEMUA:c);lencana()};
-/* langkah pajak dan tab di atas halaman mengikuti induknya */
-const _cbH=window.__caraBar;window.__caraBar=(k,html)=>_cbH(SUBP[k]==='kewajiban'?'kewajiban':k,html);
+/* Judul dan tab mengikuti induknya. Tab isinya untuk semua pajak, jadi hanya tampil di halaman Seluruh */
+const _cbH=window.__caraBar;window.__caraBar=(k,html)=>{if(SUBP[k]!=='kewajiban')return _cbH(k,html);const h=_cbH('kewajiban',html);return k===SEMUA?h:h.replace(/<nav class="mtabs"[\s\S]*?<\/nav>/,'')};
 
 /* ---------- menyimpan pilihan ---------- */
 const jaga=()=>{if(bolehPajak())return true;toast('Anda tidak berhak mengubah data pajak');return false};

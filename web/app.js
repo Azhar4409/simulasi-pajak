@@ -4295,8 +4295,8 @@ const grpOf=k=>{const g=MENU.find(([g,L])=>L.some(i=>i[0]===k));return (g&&g[0])
 const stepNo=k=>{if(/^(cek-lapor|buat-xml|celah-djp)$/.test(k))return 1;const i=window.__menuPajak.slice(0,STEPS.length).findIndex(f=>f[3].some(t=>t[0]===k));return i+1};
 const _cb=window.__caraBar;window.__caraBar=(k,html)=>{html=_cb?_cb(k,html):html;const g=grpOf(k==='cek-lapor'?'kewajiban':k)||grpOf(HL[k]);const n=stepNo(k)?String(stepNo(k)):'';
  if(!n)return html;
- html=html.replace(/(<div class="ph"><div><small>)[^<]*(<\/small>)/,(a,b,c)=>b+esc(g)+' · '+n+'. '+STEPS[+n-1][1]+c);
- const bar=`<div class="card carabar"><div class="cbr"><span class="cbl">Langkah pajak bulanan</span>${STEPS.map(([s,l,h])=>`<a href="#${h}" class="cb${s===n?' on':''}"><b>${s}</b> ${l}</a>`).join('')}<a href="#cara-kerja" class="cbx">Lihat alurnya</a></div><div class="cbr cb2"><span class="hint" style="margin:0">Masa pajak = bulan buku. Dikerjakan awal bulan berikutnya: setor PPh ≤ tgl 15, lapor PPh ≤ tgl 20, setor & lapor PPN ≤ akhir bulan.</span></div></div>`;
+ html=html.replace(/(<div class="ph"><div><small>)[^<]*(<\/small>)/,(a,b,c)=>b+esc(g)+' · '+STEPS[+n-1][1]+c);
+ const bar='<p class="hint batasP">Batas tiap masa, di bulan berikutnya: setor PPh tanggal 15, lapor PPh tanggal 20, setor dan lapor PPN akhir bulan.</p>';
  return html.replace(/(<div class="ph">[\s\S]*?<\/div>(?:<div class="acts">[\s\S]*?<\/div>)?<\/div>)/,m=>m+bar)};
 
 /* ---------- 2. Pajak bulan ini: jadwal masa + PPN masukan yang menunggu faktur ---------- */
@@ -7572,8 +7572,8 @@ PG.kewajiban=()=>halaman(SEMUA);SUBH.forEach(([k,l])=>{PG[k]=()=>halaman(k);SUBP
 const _sbH=sidebar;sidebar=function(c){const G=MENU.find(g=>g[1].some(i=>i[0]==='kewajiban')),buka=c==='kewajiban'||SUBP[c]==='kewajiban'||HL[c]==='kewajiban';
  if(G){for(let i=G[1].length-1;i>=0;i--)if(SUBP[G[1][i][0]]==='kewajiban')G[1].splice(i,1);if(buka)G[1].splice(G[1].findIndex(i=>i[0]==='kewajiban')+1,0,...SUBH.map(([k,l])=>[k,l,'','']))}
  _sbH(c==='kewajiban'?SEMUA:c);lencana()};
-/* langkah pajak dan tab di atas halaman mengikuti induknya */
-const _cbH=window.__caraBar;window.__caraBar=(k,html)=>_cbH(SUBP[k]==='kewajiban'?'kewajiban':k,html);
+/* Judul dan tab mengikuti induknya. Tab isinya untuk semua pajak, jadi hanya tampil di halaman Seluruh */
+const _cbH=window.__caraBar;window.__caraBar=(k,html)=>{if(SUBP[k]!=='kewajiban')return _cbH(k,html);const h=_cbH('kewajiban',html);return k===SEMUA?h:h.replace(/<nav class="mtabs"[\s\S]*?<\/nav>/,'')};
 
 /* ---------- menyimpan pilihan ---------- */
 const jaga=()=>{if(bolehPajak())return true;toast('Anda tidak berhak mengubah data pajak');return false};
@@ -7953,7 +7953,7 @@ SUBD.forEach(([k,l,f])=>{PG[k]=f;SUBP[k]=IND;ALL.push({k,l:k==='dk-semua'?'Selur
 const _sb=sidebar;sidebar=function(c){const G=MENU.find(g=>g[1].some(i=>i[0]===IND)),buka=c===IND||SUBP[c]===IND||HL[c]===IND;
  if(G){for(let i=G[1].length-1;i>=0;i--)if(SUBP[G[1][i][0]]===IND)G[1].splice(i,1);if(buka)G[1].splice(G[1].findIndex(i=>i[0]===IND)+1,0,...SUBD.map(([k,l])=>[k,l,'','']))}
  _sb(c===IND?'dk-semua':c)};
-const _cb=window.__caraBar;window.__caraBar=(k,html)=>_cb(SUBP[k]===IND?IND:k,html);
+const _cb=window.__caraBar;window.__caraBar=(k,html)=>{if(SUBP[k]!==IND)return _cb(k,html);const h=_cb(IND,html);return k==='dk-semua'?h:h.replace(/<nav class="mtabs"[\s\S]*?<\/nav>/,'')};
 const _sc=PG[IND];PG[IND]=()=>[['dk-ppn',PPN],['dk-21',P21_],['dk-uni',UNI_]].reduce((h,[k,n])=>h.replace(`<h3 style="margin:0">${n}</h3>`,`<h3 style="margin:0"><a href="#${k}">${n}</a></h3>`),_sc());
 
 /* ---------- menyimpan ---------- */

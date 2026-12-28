@@ -89,7 +89,7 @@ SUBD.forEach(([k,l,f])=>{PG[k]=f;SUBP[k]=IND;ALL.push({k,l:k==='dk-semua'?'Selur
 const _sb=sidebar;sidebar=function(c){const G=MENU.find(g=>g[1].some(i=>i[0]===IND)),buka=c===IND||SUBP[c]===IND||HL[c]===IND;
  if(G){for(let i=G[1].length-1;i>=0;i--)if(SUBP[G[1][i][0]]===IND)G[1].splice(i,1);if(buka)G[1].splice(G[1].findIndex(i=>i[0]===IND)+1,0,...SUBD.map(([k,l])=>[k,l,'','']))}
  _sb(c===IND?'dk-semua':c)};
-const _cb=window.__caraBar;window.__caraBar=(k,html)=>_cb(SUBP[k]===IND?IND:k,html);
+const _cb=window.__caraBar;window.__caraBar=(k,html)=>{if(SUBP[k]!==IND)return _cb(k,html);const h=_cb(IND,html);return k==='dk-semua'?h:h.replace(/<nav class="mtabs"[\s\S]*?<\/nav>/,'')};
 const _sc=PG[IND];PG[IND]=()=>[['dk-ppn',PPN],['dk-21',P21_],['dk-uni',UNI_]].reduce((h,[k,n])=>h.replace(`<h3 style="margin:0">${n}</h3>`,`<h3 style="margin:0"><a href="#${k}">${n}</a></h3>`),_sc());
 
 /* ---------- menyimpan ---------- */

@@ -361,6 +361,8 @@ const due20=m=>D(m+1,20)`],
   ["Premi BPJS: bruto dari buku","j==='SPT Masa PPh 21/26'?{bruto:TX.bruto21[m],","j==='SPT Masa PPh 21/26'?{bruto:TX.bruto21[m]+window.__premi21(m),"],
   ["Premi BPJS: bruto rekap masa","add('SPT Masa PPh 21/26',{bruto:TX.bruto21[m],","add('SPT Masa PPh 21/26',{bruto:TX.bruto21[m]+window.__premi21(m),"],
   ["Premi BPJS: dasar kewajiban","dasar:TX.bruto21[m]+gj.v","dasar:TX.bruto21[m]+gj.v+window.__premi21(m)"],
+  ["menu pajak: tanpa baris langkah", " const bar=`<div class=\"card carabar\"><div class=\"cbr\"><span class=\"cbl\">Langkah pajak bulanan</span>${STEPS.map(([s,l,h])=>`<a href=\"#${h}\" class=\"cb${s===n?' on':''}\"><b>${s}</b> ${l}</a>`).join('')}<a href=\"#cara-kerja\" class=\"cbx\">Lihat alurnya</a></div><div class=\"cbr cb2\"><span class=\"hint\" style=\"margin:0\">Masa pajak = bulan buku. Dikerjakan awal bulan berikutnya: setor PPh ≤ tgl 15, lapor PPh ≤ tgl 20, setor & lapor PPN ≤ akhir bulan.</span></div></div>`;", " const bar='<p class=\"hint batasP\">Batas tiap masa, di bulan berikutnya: setor PPh tanggal 15, lapor PPh tanggal 20, setor dan lapor PPN akhir bulan.</p>';"],
+  ["menu pajak: judul kecil tanpa nomor", "+' · '+n+'. '+STEPS[+n-1][1]+c)", "+' · '+STEPS[+n-1][1]+c)"],
   ['pintu untuk jembatan', 'window.ST=ST;route();', 'window.ST=ST;window.__ui={toast:t=>toast(t),rerender:()=>rerender()};\n/*ADDON*/\nSIM.segarTahun();route();']
 ];
 
