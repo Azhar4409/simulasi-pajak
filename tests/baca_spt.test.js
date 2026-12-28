@@ -236,3 +236,46 @@ test('SPT Badan: Lampiran 1 yang jumlahnya tidak cocok tidak dipakai, tarif lain
   assert.match(h.catatan.join(' '), /Lampiran 1C bagian laba rugi ada di PDF, tetapi jumlahnya tidak cocok/);
   assert.deepEqual([h.rinci['4'][1], h.rinci['11'][0], h.rinci['11p'][1], h.rinci['17a'][1], h.cek.every(c => c.ok)], [-70000000, 4, 25, -1000000, true]);
 });
+
+const L3A = [['ACME PTE LTD', 'Singapura', '15-06-2025', 'Jasa', 100000000, 10000000, 'SGD', 850, 10000000]], L3B = [['PT PELANGGAN SATU', '0098765432101000', 'PPh Pasal 23', 500000000, 10000000, '2500ABC01', '20-03-2025'], ['PT PELANGGAN DUA', '0098765432102000', 'PPh Pasal 22', 200000000, 3000000, '2500ABC02', '11-11-2025']];
+const L9 = { IA: [['0402', 'Motor operasional', '07/2023', 24000000, 15000000, 'Garis Lurus', 'Garis Lurus', 6000000, 'Bagian gudang'], ['0708', 'Laptop', '03/2025', 12000000, 0, 'Garis Lurus', 'Garis Lurus', 2500000, '']], IB: [['0403', 'Mobil', '01/2024', 160000000, 120000000, 'Garis Lurus', 'Saldo Menurun', 30000000, '']], IIA: [['0503', 'Gudang', '01/2020', 1000000000, 750000000, 'Garis Lurus', 'Garis Lurus', 50000000, '']], IIIA: [['0603', 'Merek', '01/2025', 40000000, 0, 'Garis Lurus', 'Garis Lurus', 10000000, '']] };
+const VB = { 4: 1000000, 7: 1000000, 8: 0, 9: 1000000, 12: 220000, 13: 20000000, 14: 0, 15: 0, 16: 0, '17a': -19780000, '17b': 0, '17c': -19780000 }, IND = v => C.indukBadan({ npwp: NPWP, tahun: 2025, sektor: 'Dagang', tarif: 'a', v: { ...VB, ...v } });
+test('SPT Badan: Lampiran 3 dan Lampiran 9 terbaca lengkap', async () => {
+  const S = global.SptBadan, j3 = { a: 10000000, kembali: 3000000, neto: 100000000, nilai: 10000000, dpp: 700000000, b: 13000000 }, j9 = { a: 88500000, b: 70000000, d: 10000000, e: 8000000 };
+  const [h] = (await baca(...IND(), C.lampiran3({ npwp: NPWP }, L3A, L3B, j3), C.lampiran9({ npwp: NPWP }, L9, j9))).hasil;
+  assert.deepEqual(h.catatan, []);
+  assert.deepEqual(h.lb.L3, { kembali: 3000000, A: [{ nama: 'ACME PTE LTD', negara: 'Singapura', tgl: '2025-06-15', jenis: 'Jasa', neto: 100000000, nilai: 10000000, mata: 'SGD', valas: 850, kredit: 10000000 }],
+    B: [{ nama: 'PT PELANGGAN SATU', npwp: '0098765432101000', jenis: 'PPh Pasal 23', dpp: 500000000, pph: 10000000, no: '2500ABC01', tgl: '2025-03-20' }, { nama: 'PT PELANGGAN DUA', npwp: '0098765432102000', jenis: 'PPh Pasal 22', dpp: 200000000, pph: 3000000, no: '2500ABC02', tgl: '2025-11-11' }] });
+  assert.deepEqual([h.lb.L9.b, h.lb.L9.e, h.lb.L9.rows.map(r => r.kel + r.kode)], [70000000, 8000000, ['IA0402', 'IA0708', 'IB0403', 'IIA0503', 'IIIA0603']]);
+  assert.deepEqual(h.lb.L9.rows[0], { harta: 'Motor operasional', peroleh: '2023-07', biaya: 24000000, sisa: 15000000, mk: 'Garis Lurus', mf: 'Garis Lurus', susut: 6000000, ket: 'Bagian gudang', kode: '0402', kel: 'IA' });
+  assert.ok(h.lb.L9.rows.every(r => S.susutWajar(r, 2025) === r.susut), 'contoh memakai tarif umum');
+  assert.equal(S.cocokkan(h.rinci, null, h.lb).find(x => x.nama === 'Kredit pajak').st, 'cocok');
+});
+test('SPT Badan: Lampiran 3 dan 9 kosong diabaikan, yang jumlahnya beda ditolak', async () => {
+  const nol = { a: 0, kembali: 0, dpp: 0, b: 0 }, [k] = (await baca(...IND({ 13: 0, '17a': 220000, '17c': 220000 }), C.lampiran3({ npwp: NPWP }, [], [], nol), C.lampiran9({ npwp: NPWP }, {}, { a: 0, b: 0, d: 0, e: 0 }))).hasil;
+  assert.deepEqual([k.lb, k.catatan], [undefined, []]);
+  const [h] = (await baca(...IND(), C.lampiran3({ npwp: NPWP }, L3A, L3B.slice(1), { a: 10000000, kembali: 0, dpp: 0, b: 13000000 }), C.lampiran9({ npwp: NPWP }, L9, { a: 1, b: 0, d: 10000000, e: 0 }))).hasil;
+  assert.equal(h.lb, undefined);
+  assert.match(h.catatan.join(' '), /Lampiran 3 ada di PDF, tetapi jumlah barisnya.*Lampiran 9 ada di PDF, tetapi jumlah barisnya/);
+});
+
+const L7 = [[2021, -200000000, 0, 50000000, 60000000, 40000000, 50000000, 0], [2023, -300000000, 0, 0, 0, 0, 250000000, 50000000], [2024, 120000000, 0, 0, 0, 0, 0, 0]];
+test('SPT Badan: Lampiran 7 dan Lampiran 8 terbaca, termasuk rugi bertanda minus', async () => {
+  const S = global.SptBadan, v = { 4: 1300000500, 7: 1300000500, 8: 300000000, 9: 1000000500, 12: 167200000, 13: 0, '17a': 167200000, '17c': 167200000 }, pdf = C.indukBadan({ npwp: NPWP, tahun: 2025, sektor: 'Dagang', tarif: 'c', v: { ...VB, ...v } });
+  const [h] = (await baca(...pdf, C.lampiran7({ npwp: NPWP, tahun: 2025 }, L7, [300000000, 50000000]), C.lampiran8({ npwp: NPWP }, [9600000000, 500000000, 500000000, 55000000, 110000000, 165000000]))).hasil;
+  assert.deepEqual(h.catatan, []);
+  assert.deepEqual(h.lb.L7.rows.map(r => [r.tahun, r.nilai, r.k4, r.k3, r.k2, r.k1, r.k0, r.kb]), L7);
+  assert.deepEqual(h.lb.L8, { bruto: 9600000000, pkp: 1000000000, a2: null });
+  assert.deepEqual(S.cekRugi(h.lb.L7, 2025, 1300000500), []);
+  const st = S.cocokkan(h.rinci, null, h.lb).slice(4).map(x => [x.nama, x.st]);
+  assert.deepEqual(st.filter(x => /Kompensasi|31E|kena pajak|Kredit/.test(x[0])), [['Kredit pajak', 'nihil'], ['Kompensasi kerugian', 'cocok'], ['PPh terutang Pasal 31E', 'beda'], ['Penghasilan kena pajak', 'cocok']]);
+});
+test('SPT Badan: Lampiran 7 dan 8 yang tidak sesuai ditolak, yang kosong diabaikan', async () => {
+  const d = { npwp: NPWP, tahun: 2025 }, [h] = (await baca(...IND(), C.lampiran7(d, L7, [1, 0]), C.lampiran8(d, [9600000000, 700000000, 300000000, 77000000, 66000000, 143000000]))).hasil;
+  assert.equal(h.lb, undefined);
+  assert.match(h.catatan.join(' '), /Lampiran 7 ada di PDF.*Lampiran 8 ada di PDF/);
+  const [k] = (await baca(...IND(), C.lampiran7(d, [], [0, 0]), C.lampiran8(d, [0, 0, 0, 0, 0, 0]))).hasil;
+  assert.deepEqual([k.lb, k.catatan], [undefined, []]);
+  const [m] = (await baca(...IND(), C.lampiran8(d, [30000000000, 480000000, 2520000000, 52800000, 554400000, 607200000]))).hasil;
+  assert.deepEqual(m.lb.L8, { bruto: 30000000000, pkp: 3000000000, a2: null });
+});

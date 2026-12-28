@@ -206,10 +206,50 @@ function lampiran1(s, d, F, lr, nr) {
   return { w: 595, h: 842, t: peta(185, 1077, 170)(t) };
 }
 
+/* baris tabel: teks mulai dari tepi kiri kolom, angka rata kanan. w: tepi kolom */
+const selBaris = (w, y, r, u = 4.5) => r.map((v, c) => (v == null || v === '' ? null : typeof v === 'number' ? [w[c + 1] - 4, y, rp(v), u, 'kanan'] : [w[c] + 3, y, v, u])).filter(Boolean);
+/* Lampiran 3. A: [nama, negara, tanggal, jenis, neto, nilai, mata uang, valas, kredit], B: [nama, npwp, jenis, dpp, pph, nomor, tanggal]. j: angka di baris JUMLAH */
+function lampiran3(d, A, B, j) {
+  const a = [206, 227, 354, 417, 509, 578, 684, 790, 853, 959, 1065], b = [206, 227, 396, 509, 599, 726, 853, 980, 1065], kode = (w, y, titik = '') => w.slice(1).map((x, i) => [(x + w[i]) / 2, y, `(${i + 1})${titik}`, 4.5, 'tengah']);
+  const t = [[422, 247, 'SPT TAHUNAN', 8], [422, 263, 'PAJAK PENGHASILAN (PPh) WAJIB PAJAK BADAN', 6], [980, 268, 'LAMPIRAN 3', 9, 'tengah'], [422, 305, 'DAFTAR PPh YANG DIPOTONG/DIPUNGUT OLEH PIHAK LAIN', 5], [913, 314, 'TAHUN PAJAK/BAGIAN TAHUN PAJAK', 4], [420, 338, 'NPWP', 5], [485, 338, d.npwp, 5],
+    [190, 374, 'A.', 5], [210, 374, 'PENGHASILAN DARI LUAR NEGERI', 5], [216, 432, 'NO.', 4, 'tengah'], [322, 413, 'PEMOTONG PAJAK', 4, 'tengah'], [290, 451, 'NAMA', 4, 'tengah'], [385, 451, 'NEGARA', 4, 'tengah'], [631, 425, 'PENGHASILAN', 4, 'tengah'], [631, 439, 'NETO (Rp)', 4, 'tengah'], [1012, 425, 'KREDIT PAJAK', 4, 'tengah'], ...kode(a, 481, '.')];
+  for (let i = 0; i < Math.max(9, A.length); i++) t.push([216, 510 + i * 38.8, String(i + 1), 4, 'tengah'], ...selBaris(a.slice(1), 510 + i * 38.8, A[i] || [], 4));
+  t.push([209, 850, 'JUMLAH', 4.5], [948, 850, 'a', 4, 'tengah'], [680, 850, rp(j.neto || 0), 4, 'kanan'], [786, 850, rp(j.nilai || 0), 4, 'kanan'], [1061, 850, rp(j.a), 4, 'kanan'], [209, 869, 'PENGEMBALIAN/PENGURANGAN KREDIT PAJAK LUAR NEGERI (PPh Ps. 24) YANG TELAH DIPERHITUNGKAN TAHUN LALU', 4], [948, 869, 'b', 4, 'tengah'], [1061, 869, rp(j.kembali), 4, 'kanan'], [209, 888, 'JUMLAH KREDIT PAJAK LUAR NEGERI YANG DAPAT DIPERHITUNGKAN PADA TAHUN BERJALAN', 4], [850, 888, '( a - b )', 4], [948, 888, 'c', 4, 'tengah'], [1061, 888, rp(j.a - j.kembali), 4, 'kanan'],
+    [190, 932, 'B.', 5], [210, 932, 'PPh YANG DIPOTONG/DIPUNGUT PIHAK LAIN', 5], [216, 980, 'NO.', 4, 'tengah'], [312, 1000, 'NAMA', 4, 'tengah'], [452, 1000, 'NPWP', 4, 'tengah'], [554, 980, 'JENIS PAJAK', 4, 'tengah'], [662, 973, 'DASAR PENGENAAN PAJAK', 4, 'tengah'], [662, 987, '(Rp)', 4, 'tengah'], [916, 1000, 'NOMOR', 4, 'tengah'], ...kode(b, 1019));
+  for (let i = 0; i < Math.max(9, B.length); i++) t.push([216, 1048 + i * 38.8, String(i + 1), 4, 'tengah'], ...selBaris(b.slice(1), 1048 + i * 38.8, B[i] || [], 4));
+  t.push([209, 1388, 'JUMLAH', 4.5], [588, 1388, 'a', 4, 'tengah'], [722, 1388, rp(j.dpp), 4, 'kanan'], [849, 1388, rp(j.b), 4, 'kanan'], [209, 1407, 'KREDIT PAJAK LUAR NEGERI (Diisi dari Bagian A.c Kolom (10))', 4], [714, 1407, 'b', 4, 'tengah'], [849, 1407, rp(j.a - j.kembali), 4, 'kanan'], [209, 1427, 'JUMLAH KREDIT PAJAK', 4], [614, 1427, '( a + b )', 4], [714, 1427, 'c', 4, 'tengah'], [849, 1427, rp(j.b + j.a - j.kembali), 4, 'kanan'], [209, 1446, 'Pindahkan JUMLAH KREDIT PAJAK kolom 6 field c ke Formulir Induk Bagian E. 13', 3.5]);
+  return { w: 595, h: 842, t: peta(185, 1067, 227)(t) };
+}
+/* Lampiran 7. rows: [tahun, laba (rugi), Y-4, Y-3, Y-2, Y-1, tahun ini, tahun berjalan] */
+function lampiran7(d, rows, j) {
+  const w = [183, 209, 347, 477, 684, 891, 1098, 1305, 1512, 1720], t = [[585, 195, 'SPT TAHUNAN', 9], [585, 214, 'PAJAK PENGHASILAN (PPh) WAJIB PAJAK BADAN', 7], [1615, 222, 'LAMPIRAN 7', 9, 'tengah'], [619, 251, 'PENGHITUNGAN KOMPENSASI KERUGIAN FISKAL', 5], [584, 303, 'NPWP', 5], [660, 303, d.npwp, 5], [196, 378, 'NO.', 5, 'tengah'], [345, 355, 'LABA (RUGI) NETO FISKAL', 5, 'tengah'], [1098, 340, 'KOMPENSASI KERUGIAN FISKAL', 5, 'tengah'], ...[-4, -3, -2, -1, 0, 1].flatMap((n, i) => [[505 + i * 207, 367, 'TAHUN', 5], [600 + i * 207, 367, String(d.tahun + n), 5]]), [278, 396, 'TAHUN/BAGIAN', 5, 'tengah'], [278, 413, 'TAHUN PAJAK', 5, 'tengah'], [411, 405, 'NILAI (Rp)', 5, 'tengah'], ...w.slice(1).map((x, i) => [(x + w[i]) / 2, 439, `(${i + 1})`, 5, 'tengah'])];
+  rows.forEach((r, i) => { const y = 466 + i * 30; t.push([196, y, String(i + 1), 5, 'tengah'], [278, y, String(r[0]), 5, 'tengah'], ...selBaris(w.slice(2), y, r.slice(1), 5)); });
+  t.push([745, 761, 'JUMLAH', 5, 'tengah'], [1329, 761, '8', 5, 'tengah'], [1508, 761, rp(j[0]), 5, 'kanan'], [1536, 761, '9', 5, 'tengah'], [1716, 761, rp(j[1]), 5, 'kanan'], [186, 784, '*', 5], [212, 784, 'Jumlah Kolom (8) digunakan sebagai pengurang penghasilan neto pada Formulir Induk bagian D.8', 5]);
+  return { w: 842, h: 595, t: peta(183, 1720, 171, 842)(t) };
+}
+/* Lampiran 8. v: [bruto, 2a, 2b, 3a, 3b, 4] */
+function lampiran8(d, v) {
+  const n = (y, x) => [1049, y, rp(x), 6, 'kanan'], U = 'Penghasilan Kena Pajak dari bagian peredaran', t = [[428, 277, 'SPT TAHUNAN', 8], [428, 294, 'PAJAK PENGHASILAN (PPh) WAJIB PAJAK BADAN', 6], [988, 300, 'LAMPIRAN 8', 9, 'tengah'], [448, 330, 'PENGHITUNGAN FASILITAS PENGURANGAN TARIF PPh BAGI WAJIB PAJAK BADAN DALAM', 4], [426, 376, 'NPWP', 5], [492, 376, d.npwp, 5], [922, 417, 'NILAI (Rupiah)', 5, 'tengah'],
+    [216, 444, '1', 5, 'tengah'], [233, 444, 'PEREDARAN BRUTO', 5], [233, 477, 'Jumlah Peredaran Bruto', 5], n(477, v[0]), [216, 514, '2', 5, 'tengah'], [233, 514, 'PENGHASILAN KENA PAJAK', 5], [238, 538, 'a.', 5, 'tengah'], [252, 538, U + ' bruto yang memperoleh fasilitas**)', 5], n(547, v[1]), [252, 558, '((Rp4.800.000.000/Jumlah Peredaran Bruto) x Penghasilan Kena Pajak)', 5], [238, 585, 'b.', 5, 'tengah'], [252, 585, U + ' bruto yang tidak memperoleh fasilitas', 5], n(594, v[2]), [252, 605, '(Penghasilan Kena Pajak - Penghasilan Kena Pajak dari bagian peredaran bruto yang memperoleh fasilitas)', 5],
+    [216, 639, '3', 5, 'tengah'], [233, 639, 'PPh TERUTANG', 5], [238, 663, 'a.', 5, 'tengah'], [252, 663, 'PPh Terutang atas ' + U + ' bruto yang memperoleh fasilitas', 5], n(682, v[3]), [244, 693, '( 50% x Tarif Ps. 17 ayat (1) huruf b UU PPh x', 5], [471, 686, U, 5], [471, 700, 'bruto yang memperoleh fasilitas', 5], [238, 730, 'b.', 5, 'tengah'], [252, 730, 'PPh Terutang atas ' + U + ' bruto yang tidak memperoleh fasilitas', 5], n(748, v[4]), [471, 767, 'bruto yang memperoleh fasilitas', 5], [217, 824, '4', 5, 'tengah'], [424, 824, 'JUMLAH PPh TERUTANG', 5, 'tengah'], [657, 824, '(', 5], [673, 824, '3a', 5, 'tengah'], [697, 824, '+', 5, 'tengah'], [716, 824, '3b', 5, 'tengah'], [730, 824, ')', 5], n(824, v[5]), [795, 864, 'Pindahkan Jumlah PPh Terutang ke Formulir Induk bagian D.12', 4], [187, 898, 'Keterangan:', 5], [209, 915, 'Penghitungan ini hanya dibuat oleh Wajib Pajak dengan peredaran bruto sampai dengan Rp50.000.000.000,00', 4]];
+  return { w: 595, h: 842, t: peta(185, 1075, 255)(t) };
+}
+/* Lampiran 9. isi: {IA: [[kode, harta, bulan/tahun, biaya, sisa, metode komersial, metode fiskal, susut, ket]]}, j: {a, b, d, e} */
+function lampiran9(d, isi, j) {
+  const w = [185, 263, 499, 630, 840, 1050, 1181, 1312, 1528, 1712], K = ['Kelompok 1', 'Kelompok 2', 'Kelompok 3', 'Kelompok 4', 'Kelompok Lain'], t = [[556, 195, 'SPT TAHUNAN', 9], [556, 215, 'PAJAK PENGHASILAN (PPh) WAJIB PAJAK BADAN', 7], [1603, 225, 'LAMPIRAN 9', 9, 'tengah'], [583, 270, 'DAFTAR PENYUSUTAN DAN AMORTISASI FISKAL', 5], [555, 309, 'NPWP', 5], [635, 309, d.npwp, 5], [224, 362, 'KODE', 5, 'tengah'], [224, 378, 'HARTA', 5, 'tengah'], [381, 362, 'KELOMPOK/', 5, 'tengah'], [1420, 353, 'PENYUSUTAN/AMORTISASI', 5, 'tengah'], [1420, 370, 'FISKAL TAHUN INI', 5, 'tengah'], ...w.slice(1).map((x, i) => [(x + w[i]) / 2, 414, `(${i + 1})`, 5, 'tengah'])];
+  let y = 433;
+  const judul = (n, s) => { t.push([270, y, n + '.', 5], [292, y, s, 5]); y += 17.8; }, grup = (h, L) => L.forEach((n, i) => { t.push([298, y, 'ABCDE'[i] + '.', 5], [319, y, n, 5]); y += 17.8; const R = isi[h + 'ABCDE'[i]] || []; if (!R.length) { t.push([319, y, '1. .....................', 5]); y += 17.8; } R.forEach((r, q) => { t.push([224, y, r[0], 5, 'tengah'], ...selBaris(w.slice(1), y, [`${q + 1}. ${r[1]}`, ...r.slice(2)], 5)); y += 17.8; }); }), kaki = (h, s, v) => { t.push([193, y, h + '.', 5], [214, y, s, 5], [1524, y, rp(v), 5, 'kanan']); y += 17; };
+  judul('I', 'HARTA BERWUJUD'); grup('I', K); judul('II', 'KELOMPOK BANGUNAN'); grup('II', ['Permanen', 'Tidak Permanen']);
+  kaki('a', 'JUMLAH PENYUSUTAN FISKAL', j.a); kaki('b', 'JUMLAH PENYUSUTAN KOMERSIAL', j.b); kaki('c', 'SELISIH PENYUSUTAN (a - b)', j.a - j.b);
+  judul('III', 'HARTA TAK BERWUJUD'); grup('III', K);
+  kaki('d', 'JUMLAH AMORTISASI FISKAL', j.d); kaki('e', 'JUMLAH AMORTISASI KOMERSIAL', j.e); kaki('f', 'SELISIH AMORTISASI ( d - e )', j.d - j.e);
+  return { w: 842, h: 595, t: peta(185, 1712, 171, 842)(t) };
+}
+
 /* d: {nomor, npwp, jenis, tahun, masa, status, terima} */
 function bpe(d) {
   const t = [[540, 240, 'KEMENTERIAN KEUANGAN REPUBLIK INDONESIA', 9, 'tengah'], [535, 265, 'DIREKTORAT JENDERAL PAJAK', 9, 'tengah'], [535, 403, 'BUKTI PENERIMAAN ELEKTRONIK (BPE)', 9, 'tengah'], [450, 433, `NOMOR: ${d.nomor}`, 9], [450, 458, `TANGGAL: ${d.terima}`, 9],
     ...[['NPWP', d.npwp], ['Nama Wajib Pajak', 'PT CONTOH KARANGAN'], ['Jenis SPT', d.jenis], ['Tahun Pajak', String(d.tahun)], ['Masa Pajak', d.masa], ['Status SPT', d.status], ['Saluran', 'Portal Wajib Pajak'], ['Tanggal Terima SPT', d.terima]].flatMap(([a, v], i) => [[209, 498 + i * 36, a, 9], [408, 498 + i * 36, ':', 9], [420, 498 + i * 36, v, 9]])];
   return { w: 595, h: 842, t: peta(148, 862, 204)(t) };
 }
-module.exports = { indukBadan, lampiran1, induk21, daftar21, indukUni, daftarUni, ppn2, lampiran, pdf, ppn, unifikasi, pph21, badan, bpe };
+module.exports = { lampiran7, lampiran8, lampiran3, lampiran9, indukBadan, lampiran1, induk21, daftar21, indukUni, daftarUni, ppn2, lampiran, pdf, ppn, unifikasi, pph21, badan, bpe };

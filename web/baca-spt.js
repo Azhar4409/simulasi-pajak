@@ -162,10 +162,10 @@
   }
 
   /* Formulir A1, A2, B1, B2, B3, C. Batas kolom diambil dari judul kolomnya; hanya dipakai bila jumlah barisnya sama dengan baris JUMLAH */
-  function bacaKolom(B, kol, batas, akhirY) {
+  function bacaKolom(B, kol, batas, akhirY, KD = /^[AB]\.\d{1,2}$/) {
     const iNo = B.findIndex(b => b.i.some(i => /^No\.?$/i.test(i.s))), no = iNo >= 0 && B[iNo].i.find(i => /^No\.?$/i.test(i.s));
     /* baris kode kolom A.1, A.2, ... di bawah judul (SPT Unifikasi) */
-    const kd = B.find(b => b.i.filter(i => /^[AB]\.\d{1,2}$/.test(i.s)).length >= Math.min(8, kol.length)), kode = kd && kd.i.filter(i => /^[AB]\.\d{1,2}$/.test(i.s));
+    const kd = B.find(b => b.i.filter(i => KD.test(i.s)).length >= Math.min(8, kol.length)), kode = kd && kd.i.filter(i => KD.test(i.s));
     const y0 = no ? B[iNo].y : kd ? kd.y : -1, kiriNo = no || (kode && kode[0]);
     const tepi = kiriNo ? kiriNo.x + kiriNo.w + 6 : batas ? batas[0][1] + 6 : 0;
     const J = B.filter(b => b.y > Math.max(y0, kd ? kd.y : -1) + 2 && /^\d{1,6}\.?$/.test(b.i[0].s) && b.i[0].x <= tepi);
@@ -199,7 +199,7 @@
       kol.forEach(([k2, , j], c) => { const v = s[c].join(' '), n = /^(rp|pct)$/.test(j); o[k2] = n ? (v.replace(/[-%\s]/g, '') ? angka(v.replace('%', '')) : 0) : j === 'tgl' ? tanggal(v) : j === 'npwp' ? v.replace(/[.\-\s]/g, '') : j === 'nomor' ? v.replace(/\s/g, '') : v; if (n && o[k2] === null) gagal = true; });
       return o;
     });
-    return { batas, rows, gagal, kolomDari };
+    return { batas, rows, gagal, kolomDari, awal: J.map(b => ({ s: b.i[0].s, y: b.y })) };
   }
 
   /* DAFTAR-I (BPPU, BPNR), DAFTAR-II (setor sendiri, digunggung), dan LAMPIRAN-I SPT Unifikasi. Jumlahnya diperiksa dengan baris T.1 sampai T.4 di tiap daftar, atau dengan Induk bila baris itu tidak terbaca */
@@ -449,6 +449,80 @@
     });
     if (l1.LR || l1.NR) h.l1 = l1;
   }
+  /* Lampiran 3 (kredit pajak), 7 (kompensasi rugi), 8 (Pasal 31E), dan 9 (penyusutan). Diambil hanya bila jumlah barisnya sama dengan baris JUMLAH di formulir */
+  function bacaLampiranBadan(h, L) {
+    const F = root.SptBadan;
+    if (!F) return;
+    const T = {}, J = {}, batas = {}; let lam = '', bag = '', kel = '';
+    const akhir = b => { const k = b.i.reduce((m, i) => (/[a-z]/i.test(i.s) ? Math.max(m, i.x) : m), 0), a = angkaBaris(b).filter(x => x.x > k); return a.length ? a[a.length - 1].v : null; };
+    const olah = (f, B, tanda) => {
+      if (!B.length) return;
+      const t = T[f] = T[f] || { rows: [], gagal: false }, kol = F.DAFTAR[f].kolom.filter(k => k[0] !== 'kel' && k[0] !== 'kode').map(k => [k[0], k[1], k[2] === 'va' ? 'rp' : k[2] === 'thn' ? 'teks' : k[2]]);
+      const H = bacaKolom(B, kol, batas[f], 0, /^\(\d{1,2}\)\.?$/);
+      batas[f] = H.batas; if (!H.batas) { t.gagal = true; return; }
+      t.gagal = t.gagal || H.gagal;
+      H.rows.forEach((r, i) => {
+        if (f === 'L9') { const a = H.awal[i]; Object.assign(r, { kode: F.kodeHarta(a.s), kel: tanda(a.y), harta: r.harta.replace(/^\d+\.\s*/, ''), peroleh: F.bulanTahun(r.peroleh), mk: F.metode(r.mk, F.METODE) || '', mf: F.metode(r.mf, F.METODEF) || '' }); } else if (kol.every(([k]) => !r[k])) return;
+        if (f === 'L7') r.tahun = +(/(?:19|20)\d{2}/.exec(r.tahun) || [0])[0];
+        if (F.kurangIsi(f, r).length) t.gagal = true;
+        t.rows.push(r);
+      });
+    };
+    [...new Set(L.map(b => b.p))].slice(1).forEach(p => {
+      const B = L.filter(b => b.p === p), j = B.slice(0, 14).map(b => b.t.match(/LAMPIRAN\s+(\d{1,2})\s*([A-L])?\b/) || []).find(m => m[1]);
+      if (j) { const l = j[2] ? '' : j[1]; if (l !== lam) { bag = ''; kel = ''; } lam = l; }
+      if (lam === '3') {
+        let isi = []; const tutup = () => { if (bag) olah('L3' + bag, isi); isi = []; };
+        B.forEach(b => {
+          if (/^A\.\s*PENGHASILAN DARI LUAR/i.test(b.t)) { tutup(); bag = 'A'; return; }
+          if (/^B\.\s*PPh YANG/i.test(b.t)) { tutup(); bag = 'B'; return; }
+          const k = bag && (/^PENGEMBALIAN\/PENGURANGAN/i.test(b.t) ? 'kembali' : /^JUMLAH KREDIT PAJAK LUAR/i.test(b.t) ? 'ln' : /^JUMLAH KREDIT/i.test(b.t) ? 'kredit' : /^KREDIT PAJAK LUAR/i.test(b.t) ? 'ln2' : /^JUMLAH\b/i.test(b.t) ? 'jml' + bag : /^Pindahkan/i.test(b.t) ? 'x' : '');
+          if (k) { const v = akhir(b); if (v != null) J[k] = v; if (k.startsWith('jml')) { tutup(); bag = bag === 'A' ? '-' : '='; } return; }
+          if (/^[AB]$/.test(bag)) isi.push(b);
+        });
+        if (/^[AB]$/.test(bag)) tutup();
+      } else if (lam === '7') {
+        const n = B.findIndex(b => /^JUMLAH\b/i.test(b.t));
+        olah('L7', n < 0 ? B : B.slice(0, n));
+        if (n >= 0) { const a = angkaBaris(B[n]), t9 = a.find(x => x.i.s === '9'), v = a.filter(x => !/^[89]$/.test(x.i.s)); if (v.length > 1) [J.k0, J.kb] = v.slice(-2).map(x => x.v); else if (v.length) J[t9 && v[0].x > t9.x ? 'kb' : 'k0'] = v[0].v; }
+      } else if (lam === '8') {
+        let z = '', k = '';
+        B.some(b => {
+          if (/^(Pindahkan|Keterangan)/i.test(b.t)) return true;
+          if (/JUMLAH PPh TERUTANG/i.test(b.t)) k = 'p4'; else if (/^(?:2\s+)?PENGHASILAN KENA PAJAK$/i.test(b.t)) { z = '2'; k = ''; } else if (/^(?:3\s+)?PPh TERUTANG$/i.test(b.t)) { z = '3'; k = ''; } else if (/^Jumlah Peredaran Bruto/i.test(b.t)) k = 'p1'; else if (z && /^[ab]\.?\s/i.test(b.t)) k = 'p' + z + b.t[0].toLowerCase();
+          const v = k ? akhir(b) : null; if (v != null) J[k] = v;
+          return false;
+        });
+      } else if (lam === '9') {
+        const isi = [], ganti = [{ y: -1, k: kel }]; let g = /^III/.test(kel) ? 'III' : /^II/.test(kel) ? 'II' : kel ? 'I' : '';
+        B.forEach(b => {
+          const u = b.t.match(/^(III|II|I)\.\s*(?:HARTA|KELOMPOK)/i), q = b.t.match(/^([A-E])\.\s*(?:Kelompok|Permanen|Tidak Permanen)/i), n = b.t.match(/(JUMLAH|SELISIH)\s+(PENYUSUTAN|AMORTISASI)\s*(FISKAL|KOMERSIAL)?/i);
+          if (u) { g = u[1].toUpperCase(); return; }
+          if (q) { kel = g + q[1].toUpperCase(); ganti.push({ y: b.y, k: kel }); return; }
+          if (n && /^(?:[a-f]\.?\s*)?(JUMLAH|SELISIH)/i.test(b.t)) { const v = akhir(b); if (v != null && /JUMLAH/i.test(n[1])) J[(/PENY/i.test(n[2]) ? 'p' : 'a') + (/FISKAL/i.test(n[3]) ? 'F' : 'K')] = v; return; }
+          if (!/^\d+\.[\s.…]*$/.test(b.t)) isi.push(b);
+        });
+        olah('L9', isi, y => ganti.filter(x => x.y < y).pop().k);
+      }
+    });
+    const lb = {}, S = (f, k, saring) => ((T[f] || {}).rows || []).filter(saring || (() => true)).reduce((s, r) => s + (r[k] || 0), 0), pas = (a, b) => b == null || Math.abs(a - b) <= 2, tolak = (n, t) => h.catatan.push(`${n} ada di PDF, tetapi ${t ? 'susunan kolomnya tidak terbaca' : 'jumlah barisnya tidak sama dengan baris JUMLAH'}. Isi lampiran ini lewat Excel.`);
+    if (T.L3A || T.L3B) {
+      const l = { A: (T.L3A || { rows: [] }).rows, B: (T.L3B || { rows: [] }).rows, kembali: J.kembali || 0 }, n = F.jumlah3(l), rusak = (T.L3A || {}).gagal || (T.L3B || {}).gagal, i13 = ((h.rinci || {})['13'] || [])[1], ada = J.kredit ?? J.jmlB ?? i13;
+      if (l.A.length || l.B.length || rusak || ada) { if (!rusak && ada != null && pas(n.a, J.jmlA) && pas(n.b, J.jmlB) && pas(n.kredit, J.kredit)) lb.L3 = l; else tolak('Lampiran 3', rusak); }
+    }
+    if (T.L9 && (T.L9.rows.length || J.pF || J.aF)) {
+      const III = r => /^III/.test(r.kel), t = T.L9;
+      if (!t.gagal && (J.pF != null || J.aF != null) && pas(S('L9', 'susut', r => !III(r)), J.pF) && pas(S('L9', 'susut', III), J.aF)) lb.L9 = { rows: t.rows, b: J.pK ?? null, e: J.aK ?? null }; else tolak('Lampiran 9', t.gagal);
+    }
+    if (T.L7 && (T.L7.rows.length || J.k0 || J.kb)) {
+      const n = F.jumlah7(T.L7); if (!T.L7.gagal && J.k0 != null && pas(n.k0, J.k0) && pas(n.kb, J.kb ?? n.kb)) lb.L7 = { rows: T.L7.rows }; else tolak('Lampiran 7', T.L7.gagal);
+    }
+    if (J.p1 || J.p4) {
+      const pkp = (J.p2a || 0) + (J.p2b || 0), n = F.hitung8({ bruto: J.p1, pkp }), u = n && F.hitung8({ bruto: J.p1, pkp, a2: J.p2a || 0 });
+      if (n && Math.abs(n.a - (J.p2a || 0)) <= 1000 && Math.abs(u.jml - J.p4) <= 222) lb.L8 = { bruto: J.p1, pkp, a2: n.a === J.p2a ? null : J.p2a || 0 }; else h.catatan.push('Lampiran 8 ada di PDF, tetapi angkanya tidak sesuai rumus formulir. Isi lampiran ini sendiri.');
+    }
+    if (Object.keys(lb).length) h.lb = lb;
+  }
   function bacaBadan(L) {
     const h = kepala(L, 'SPT Tahunan PPh Badan'), satu = L.filter(b => b.p === L[0].p);
     h.masa = 0;
@@ -464,6 +538,7 @@
     if (n9 != null && n12 != null) h.cek.push({ nama: 'PPh terutang tidak lebih dari 22% penghasilan kena pajak', ok: n12 <= Math.max(0, n9) * 0.22 + 2, kiri: n12, kanan: Math.max(0, n9) * 0.22 });
     bacaRinciBadan(h, L);
     bacaL1(h, L);
+    bacaLampiranBadan(h, L);
     return h;
   }
 

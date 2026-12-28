@@ -38,8 +38,8 @@ function periksa(p){const stop=[],cek=[],S=SS(),npwp=S.setup.npwp,thn=p.jenis===
   else if(ada)cek.push('SPT Tahunan ini sudah tercatat dengan BPE '+(ada.bpe||'–')+'. Kalau disimpan, catatan lamanya diganti.')}
  return {stop,cek,sudah:false}}
 
-const rinciSah=p=>p.rinci&&window.__rinciCocok(p.jenis,p.rinci,p.nilai)?p.rinci:null,lampN=p=>Object.entries(p.lamp||{}).map(([f,L])=>{const l=(FormSpt.uni.LAMPIRAN[f]||FormSpt.p21.LAMPIRAN[f]||{}).label||f;return l+' '+L.length+' baris'}).concat(window.__namaL1(p.l1));
-const masaJ=p=>p.jenis===BADAN?0:p.masa,taruhLamp=p=>{if(p.jenis===BADAN)window.__taruhL1(p.l1,'PDF SPT dari Coretax');else window.__lampSpt(p.jenis,p.masa,p.lamp,'PDF SPT dari Coretax')};
+const rinciSah=p=>p.rinci&&window.__rinciCocok(p.jenis,p.rinci,p.nilai)?p.rinci:null,lampN=p=>Object.entries(p.lamp||{}).map(([f,L])=>{const l=(FormSpt.uni.LAMPIRAN[f]||FormSpt.p21.LAMPIRAN[f]||{}).label||f;return l+' '+L.length+' baris'}).concat(window.__namaL1(p.l1),window.__namaLb(p.lb));
+const masaJ=p=>p.jenis===BADAN?0:p.masa,taruhLamp=p=>{if(p.jenis===BADAN){window.__taruhL1(p.l1,'PDF SPT dari Coretax');window.__taruhLb(p.lb,'PDF SPT dari Coretax')}else window.__lampSpt(p.jenis,p.masa,p.lamp,'PDF SPT dari Coretax')};
 const susul=(p,q)=>{if(!q.sudah)return false;const s=SPT.find(x=>x.jenis===nmJ(p)&&x.masa===masaJ(p));return !!s&&(lampN(p).length>0||!window.__rinciSpt(s)&&!!p.rinci&&window.__rinciCocok(p.jenis,p.rinci,s.nilai))};
 function kartu(p,i){const q=periksa(p),ls=lampN(p),sl=susul(p,q),J=nmJ(p),thn=p.jenis===BADAN,b=thn||!p.masa?{}:fromBuku(J,p.masa),n=q.stop.length;
  const isi=SPTJ[J].map(([k,l])=>{const v=p.nilai[k],bk=thn||!p.masa?null:Math.round(+b[k]||0),d=v==null||bk==null?null:bk-v;

@@ -64,3 +64,53 @@ test('Lampiran 1 tanpa penghasilan final dibaca nol, bukan belum diisi', () => {
   assert.deepEqual(S.cocokkan({ 4: [null, 1000], C2: [1, 70], C3: [0, 0] }, l1).slice(0, 3).map(x => x.st), ['cocok', 'beda', 'nihil']);
   assert.equal(S.cocokkan({ 4: [null, 1000] }, null)[0].st, 'lampiran');
 });
+test('Lampiran 3 dan 9: jumlah masuk ke Induk angka 13 dan 21e', () => {
+  const L3 = { A: [{ kredit: 100 }], B: [{ pph: 50 }, { pph: 7 }], kembali: 30 }, L9 = { rows: [{ kel: 'IA', susut: 10 }, { kel: 'IIIB', susut: 4 }], b: 6, e: null };
+  assert.deepEqual([S.jumlah3(L3).ln, S.jumlah3(L3).kredit, S.jumlah9(L9)], [70, 127, { a: 10, b: 6, c: 4, d: 4, e: null, f: null }]);
+  assert.deepEqual(S.dariLampiran(null, { L3, L9 }).rinci, { 13: [1, 127], '21e': [1, null] });
+  const l1 = { s: 'C', LR: { 5314: [6, null, null, null, 0, 8] } }, X = S.cocokkan({ 13: [1, 120] }, l1, { L3, L9 });
+  assert.deepEqual(X.slice(4).map(x => x.st), ['beda', 'cocok', 'cocok']);
+  assert.deepEqual(S.cocokkan({ 13: [1, 120] }, l1, {}).slice(4).map(x => [x.st, x.belum]), [['lampiran', 'Lampiran 3 belum diisi'], ['lampiran', 'Lampiran 9 belum diisi'], ['lampiran', 'Jumlah komersial di Lampiran 9 belum diisi']]);
+});
+test('Lampiran 9: penyusutan menurut tarif umum', () => {
+  const w = (kel, mf, peroleh, biaya, sisa) => S.susutWajar({ kel, mf, peroleh, biaya, sisa }, 2025), G = 'Garis Lurus', M = 'Saldo Menurun';
+  assert.deepEqual([w('IA', G, '2025-04', 48000, 0), w('IA', G, '2021-07', 48000, 6000), w('IA', G, '2020-01', 48000, 0), w('IIA', G, '2010-01', 2000, 500)], [9000, 6000, 0, 100]);
+  assert.deepEqual([w('IA', M, '2025-07', 1000, 0), w('IB', M, '2024-01', 800, 600), w('IA', M, '2022-01', 1000, 125)], [250, 150, 125]);
+  assert.deepEqual([w('IE', G, '2025-01', 1, 1), w('IA', 'Jumlah Satuan Produksi', '2025-01', 1, 1), w('IIA', M, '2025-01', 1, 1)], [null, null, null]);
+});
+test('Lampiran 3 dan 9 dari Excel', () => {
+  const D = S.DAFTAR, isi = { L3A: ['Acme', 'Singapura', '15/06/2025', 'Jasa', 100, 10, 'SGD', 1.5, 10], L3B: ['PT A', '00.987.654.3-210.1000', 'PPh 23', '1.000', 20, 'B 1', new Date(2025, 2, 20)], L9: ['Harta berwujud - Kelompok 2', 403, 'Mobil', new Date(2024, 0, 5), 160, 120, 1, 'SM', 30, ''] };
+  const h = f => S.daftarDari(f, [D[f].kolom.map(k => k[1]), isi[f]]);
+  assert.deepEqual(h('L3A'), { rows: [{ nama: 'Acme', negara: 'Singapura', tgl: '2025-06-15', jenis: 'Jasa', neto: 100, nilai: 10, mata: 'SGD', valas: 1.5, kredit: 10 }], salah: [] });
+  assert.deepEqual(h('L3B').rows, [{ nama: 'PT A', npwp: '0098765432101000', jenis: 'PPh 23', dpp: 1000, pph: 20, no: 'B1', tgl: '2025-03-20' }]);
+  assert.deepEqual(h('L9').rows, [{ kel: 'IB', kode: '0403', harta: 'Mobil', peroleh: '2024-01', biaya: 160, sisa: 120, mk: 'Garis Lurus', mf: 'Saldo Menurun', susut: 30, ket: '' }]);
+  assert.deepEqual(S.daftarDari('L9', [D.L9.kolom.map(k => k[1]), ['Kelompok 9', '', 'X', '01/2024', 'abc', '', '', 'Garis Lurus', '', '']]).salah, ['baris 2 (kelompok, biaya perolehan (rp))']);
+  S.KEL.forEach(k => assert.equal(S.daftarDari('L9', [D.L9.kolom.map(q => q[1]), [k.l, '', 'X', 'Maret 2024', 5, '', '', 1, '', '']]).rows[0].kel, k.k));
+  assert.throws(() => S.daftarDari('L3B', [['a', 'b']]), /Judul kolomnya/);
+});
+test('Lampiran 7: batas lima tahun, kelebihan kompensasi, dan tanda minus', () => {
+  const c = (r, neto) => S.cekRugi({ rows: [{ k4: 0, k3: 0, k2: 0, k1: 0, k0: 0, kb: 0, ...r }] }, 2025, neto);
+  assert.deepEqual(c({ tahun: 2020, nilai: -100, k0: 100 }), []);
+  assert.match(c({ tahun: 2019, nilai: -100, k0: 100 })[0], /2020 sampai 2024/);
+  assert.match(c({ tahun: 2020, nilai: -100, kb: 100 })[0], /dipakai di tahun 2026/);
+  assert.match(c({ tahun: 2023, nilai: -100, k1: 60, k0: 60 })[0], /lebih besar dari ruginya 100/);
+  assert.match(c({ tahun: 2023, nilai: 100, k0: 60 })[0], /tanda minus/);
+  assert.match(c({ tahun: 2023, nilai: -100, k0: 60 }, 50)[0], /Induk angka 7/);
+  assert.deepEqual(S.dariLampiran(null, { L7: { rows: [{ k0: 5 }, { k0: 7 }] } }).rinci, { 8: [1, 12] });
+});
+test('Lampiran 8: contoh Pasal 31E', () => {
+  assert.deepEqual(S.hitung8({ bruto: 30e9, pkp: 3e9 }), { a: 48e7, b: 252e7, pa: 52800000, pb: 554400000, jml: 607200000 });
+  assert.equal(S.hitung8({ bruto: 4.8e9, pkp: 1e8 }).jml, 11e6);
+  assert.deepEqual([S.hitung8({ bruto: 0, pkp: 1 }), S.hitung8({ bruto: 1, pkp: null })], [null, null]);
+  assert.equal(S.pkpInduk({ 9: [null, 5000999], 10: [1, 1000000] }), 4000000);
+  const LR = { 4002: [1000, 0, 200], 4011: [50], 4199: [7], 4511: [30, 0, 30], 5001: [400] };
+  assert.equal(S.brutoL1({ s: 'C', LR }), 987, 'penghasilan final ikut dihitung, retur dikurangkan');
+  assert.equal(S.brutoL1({ s: 'D', LR: { 4021: [500], 4013: [20] } }), 480);
+  const X = S.cocokkan({ 9: [null, 100000], 11: [3], 12: [null, 11000] }, { s: 'C', LR }, { L8: { bruto: 987, pkp: 100000 } }).slice(-3);
+  assert.deepEqual(X.map(x => x.st), ['cocok', 'cocok', 'cocok']);
+  assert.equal(S.cocokkan({ 11: [3], 12: [null, 11000] }, null, {}).pop().belum, 'Lampiran 8 belum diisi');
+});
+test('Lampiran 7 dari Excel dengan judul bertahun', () => {
+  const h = S.daftarDari('L7', [['Tahun pajak', 'Laba (rugi) neto fiskal (Rp)', 'Kompensasi 2021 (Y-4)', 'Kompensasi 2022 (Y-3)', 'Kompensasi 2023 (Y-2)', 'Kompensasi 2024 (Y-1)', 'Kompensasi 2025 (tahun ini)', 'Kompensasi 2026 (tahun berjalan)'], [2023, -9, 1, 2, 3, 4, 5, 6], ['Jumlah', '', '', '', '', '', 5, 6]]);
+  assert.deepEqual(h, { rows: [{ tahun: 2023, nilai: -9, k4: 1, k3: 2, k2: 3, k1: 4, k0: 5, kb: 6 }], salah: [] });
+});
