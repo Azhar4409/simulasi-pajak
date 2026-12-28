@@ -3,7 +3,7 @@
    "Lengkap" dihitung dari data yang sudah dicatat (SPT, lampiran, NTPN); berkas yang belum dicatat ditandai supaya konsultan menyalinnya. ===== */
 (()=>{
 const SM=window.SptMasa,U=()=>SIM.PRS.peran()==='user',BK=()=>{const S=SS();return S.bukti||(S.bukti={})};
-const JENIS=[['spt-ppn','SPT Masa PPN + BPE'],['spt-uni','SPT Masa PPh Unifikasi + BPE'],['spt-21','SPT Masa PPh 21/26 + BPE'],['ntpn','Bukti setor (NTPN)'],['fk','Daftar faktur keluaran'],['fm','Daftar faktur masukan'],['bpd','Bukti potong yang kita buat'],['bpt','Bukti potong/pungut dari pihak lain'],
+const JENIS=[['spt-ppn','SPT Masa PPN + BPE'],['spt-uni','SPT Masa PPh Unifikasi + BPE'],['spt-21','SPT Masa PPh 21/26 + BPE'],['ntpn','Bukti setor (NTPN)'],['fk','Daftar faktur keluaran'],['fm','Daftar faktur masukan'],['bpd','Bukti potong yang kita buat'],['bp21','Bukti potong PPh 21/26'],['bpt','Bukti potong/pungut dari pihak lain'],
  ['pib','PIB / dokumen impor'],['surat','Surat DJP (SP2DK, STP, SKP)'],['tl','Buku besar wajib pajak (Coretax)'],['badan','SPT Tahunan PPh Badan + BPE'],['lain','Dokumen pajak lainnya']];
 const TAHUNAN=['badan','bpt','surat','tl','lain'],nmJ=j=>(JENIS.find(x=>x[0]===j)||[0,j])[1],BACA={fk:'fk',fm:'fm',bpd:'bpd',bpt:'bp'};
 const berkas=()=>Object.entries(BK()).filter(([k,b])=>k.startsWith('pajak:')&&b&&b.dp&&+b.dp.y===Y).map(([k,b])=>({k,b,...b.dp})).sort((a,b)=>b.t<a.t?-1:1);
@@ -37,35 +37,42 @@ const barisF=f=>`<tr><td>${esc(nmJ(f.j))}</td><td><a href="${esc(f.b.url||'')}" 
 
 window.__dokBerkas=(m,J)=>{const F=berkas().filter(f=>+f.m===m&&J.includes(f.j));return F.length?`<div class="card" style="margin-top:16px"><h3>Berkas yang sudah diunggah <span class="m">${F.length}</span></h3>${tbl(['Jenis','Berkas',''],F.map(barisF),'stack')}</div>`:''};
 /* ---------- kartu "Dokumen masa ini" di submenu SPT: semua dokumen satu jenis pajak diunggah di satu tempat ----------
-   k = {J: nama SPT, dok: {spt, daftar: {jenis berkas: lampiran}, pajak: [jenis setoran], lain: [berkas yang tidak wajib]}}. Penyimpanannya sama dengan Seluruh dokumen, jadi cukup diunggah sekali. */
-const TERIMA='.pdf,.jpg,.jpeg,.png,.xlsx';
-window.__dokKartu=(m,k,bisa)=>{const F=berkas().filter(f=>+f.m===m),D=k.dok,S0=Object.fromEntries(masa(m,F).map(c=>[c.j,c])),s=SPT.find(x=>x.jenis===k.J&&x.masa===m),J=[D.spt,...Object.keys(D.daftar),'ntpn',...D.lain];
- const punya=f=>J.includes(f.j)&&(f.j!=='ntpn'||!f.pj||f.pj===D.pajak[0]),FM=F.filter(punya),bs=window.__bsSibuk();
- const pilihF=(j,t,a,cls)=>`<label class="btn s${cls}" style="cursor:pointer">${t}<input type="file" ${a} style="display:none" aria-label="${t} ${esc(nmJ(j))}"></label>`,simpanS=(j,cls)=>pilihF(j,'Unggah',`multiple data-dkf="${j}" data-m="${m}"${j==='ntpn'?` data-pj="${D.pajak[0]}"`:''} accept="${TERIMA}"`,cls);
- const byr=SIM.bayarRows().filter(r=>r.masa===m&&r.v>0&&D.pajak.includes(r.pajak)),ST_=SETOR.filter(x=>x.masa===m&&D.pajak.includes(x.pajak)),kurang=byr.reduce((t,r)=>t+Math.max(0,r.v-r.paid),0),sudah=byr.length>0&&byr.every(r=>r.ntpn&&r.paid+1000>=r.v);
- /* pembukuan masanya belum diisi, tetapi SPT-nya kurang bayar: pakai angka SPT */
- const kbS=byr.length||!s?0:Math.max(0,D.kb(m)),sisaS=Math.max(0,kbS-ST_.reduce((t,x)=>t+x.nilai,0)),harus=byr.length>0||kbS>=.5,batasL=(SIM.laporRows().find(r=>r.jenis===k.J&&r.masa===m)||{}).due;
- const nt=SM.statusDokumen({hariIni:SIM.HARI,mulai:SIM.D(m,SIM.lastDay(m)),berkas:FM.some(f=>f.j==='ntpn')&&!sudah,perlu:harus,ada:sudah||!byr.length&&sisaS<=1000&&ST_.some(x=>x.ntpn),kurang:ST_.length?ST_.every(x=>x.ntpn)?'Kurang setor':'NTPN belum diisi':'',due:byr.map(r=>r.due).sort()[0]||batasL||SIM.HARI});
- const baris=J.map(j=>{const c=j==='ntpn'?nt:D.lain.includes(j)?{st:FM.some(f=>f.j===j)?'ada':'tidak'}:S0[j],o=c.st==='lengkap'||c.st==='tidak'?' o':'';let ket='',btn='';
-  if(j===D.spt){ket=s?(+s.pb?'Pembetulan '+s.pb:'Normal')+(s.tglPb||s.lapor?', dilapor '+fds(s.tglPb||s.lapor):'')+(s.bpe?'. '+esc(s.bpe):''):'PDF SPT dan BPE, pilih keduanya sekaligus'+(batasL?'. Batas lapor '+fd(batasL):'');btn=pilihF(j,bs?'Membaca…':'Unggah',`id="bsIn" multiple accept=".pdf,application/pdf"${bs?' disabled':''}`,o)}
-  else if(D.daftar[j]){const R0=window.__bvc.rowsM(j,m),C=window.__bvc.CK(),dari=j==='fm'?C.fmUp[m]:C.lmp[j+'|'+m];ket=R0.length?R0.length+' faktur, PPN '+rp(R0.reduce((t,r)=>t+(+r.ppn||0),0))+(dari?'. Sumber: '+esc(dari):''):'Excel dari Coretax. Terisi sendiri kalau PDF SPT-nya memuat daftarnya';btn=pilihF(j,R0.length?'Ganti':'Unggah',`data-dkd="${j}" data-m="${m}" data-f="${D.daftar[j]}" data-j="${esc(k.J)}" accept="${TERIMA},.xls,.csv"`,o)}
-  else if(j==='ntpn'){ket=ST_.length?ST_.map(x=>rp(x.nilai)+', '+fds(x.tgl)+(x.ntpn?'. NTPN '+esc(x.ntpn):'')).join('<br>'):byr.length?'Yang harus disetor menurut pembukuan '+rp(byr.reduce((t,r)=>t+r.v,0)):kbS>=.5?'Yang harus disetor menurut SPT '+rp(kbS):'Tidak ada yang harus disetor';
-   btn=((kurang||sisaS)>1000?`<button type="button" class="btn s" data-mna="setor" data-n="${esc(D.pajak[0])}" data-m="${m}" data-v="${R(kurang||sisaS)}">Catat setoran</button> `:'')+simpanS(j,' o')}
-  else{ket='Hanya kalau ada impor';btn=simpanS(j,' o')}
-  return `<tr data-dkb="${j}"><td><b>${esc(j==='ntpn'?'Bukti setor '+D.pajak[0]+' (NTPN)':nmJ(j))}</b><br><small class="hint">${ket}</small></td><td>${c.st==='ada'?pill('Ada','p-ok'):lbl(c)}</td><td style="white-space:nowrap">${bisa?btn:''}</td></tr>`});
- const wajib=[D.spt,...Object.keys(D.daftar)].map(j=>S0[j]).concat(nt).filter(c=>!['tidak','tunggu','lengkap'].includes(c.st)).length,ada=[D.spt,...Object.keys(D.daftar)].some(j=>S0[j].st==='lengkap')||nt.st==='lengkap';
- return `<div class="card" id="dkKartu" style="margin-bottom:16px"><h3>Dokumen masa ${BLNL[m-1]} ${Y} <span class="m">${wajib?pill(wajib+' belum lengkap','p-warn'):ada?pill('Lengkap','p-ok'):''}</span></h3>${tbl(['Dokumen','Status',''],baris,'stack')}
+   k = {J: nama SPT, dok}, m = masa, atau 0 untuk SPT Tahunan. Isi dok: spt = jenis berkas SPT-nya; pajak = jenis setoran; lain = berkas yang tidak wajib; setorTh = setoran tahunan, berkasnya saja;
+   daftar = [{j: jenis berkas, f: lampiran tujuannya, f12: tujuan di masa Desember, hitung: lampiran yang dihitung isinya, sat, v dan nv: kolom nilai dan namanya, bebas: tidak masuk hitungan kelengkapan}].
+   Penyimpanannya sama dengan Seluruh dokumen, jadi cukup diunggah sekali. */
+const TERIMA='.pdf,.jpg,.jpeg,.png,.xlsx',lampJ=J=>/^SPT Tahunan/.test(J)?window.__lampBadan:window.__lampMasa;
+window.__dokKartu=(m,k,bisa)=>{const F=berkas().filter(f=>+f.m===m),D=k.dok,s=SPT.find(x=>x.jenis===k.J&&x.masa===m),LJ=lampJ(k.J),bs=window.__bsSibuk(),J=[D.spt,...D.daftar.map(d=>d.j),'ntpn',...D.lain];
+ const FM=F.filter(f=>J.includes(f.j)&&(f.j!=='ntpn'||!f.pj||f.pj===D.setorTh||D.pajak.includes(f.pj))),punya=(j,pj)=>FM.some(f=>f.j===j&&(!pj||!f.pj||f.pj===pj)),akhir=m?SIM.D(m,SIM.lastDay(m)):TAHUN.lalu+'-12-31';
+ const nilai=o=>SM.statusDokumen({hariIni:SIM.HARI,mulai:akhir,...o}),S0=m?Object.fromEntries(masa(m,F).map(c=>[c.j,c])):{badan:nilai({perlu:true,ada:!!s&&!!String(s.bpe||'').trim(),kurang:s?'Kurang BPE':'',berkas:punya('badan'),due:Y+'-04-30'})};
+ const batasL=m?(SIM.laporRows().find(r=>r.jenis===k.J&&r.masa===m)||{}).due:Y+'-04-30';
+ const pilihF=(nm,t,a,cls)=>`<label class="btn s${cls}" style="cursor:pointer">${t}<input type="file" ${a} style="display:none" aria-label="${t} ${esc(nm)}"></label>`,simpanS=(j,nm,pj)=>pilihF(nm,'Unggah',`multiple data-dkf="${j}" data-m="${m}"${pj?` data-pj="${esc(pj)}"`:''} accept="${TERIMA}"`,' o');
+ const B=[],tambah=(kunci,nm,ket,c,btn,hitung)=>B.push({kunci,nm,ket,c,btn,hitung}),garis=c=>c.st==='lengkap'||c.st==='tidak'?' o':'';
+ tambah(D.spt,nmJ(D.spt),s?(+s.pb?'Pembetulan '+s.pb:'Normal')+(s.tglPb||s.lapor?', dilapor '+fds(s.tglPb||s.lapor):'')+(s.bpe?'. '+esc(s.bpe):''):'PDF SPT dan BPE, pilih keduanya sekaligus'+(batasL?'. Batas lapor '+fd(batasL):''),S0[D.spt],pilihF(nmJ(D.spt),bs?'Membaca…':'Unggah',`id="bsIn" multiple accept=".pdf,application/pdf"${bs?' disabled':''}`,garis(S0[D.spt])),1);
+ D.daftar.forEach(d=>{const f=m===12&&d.f12||d.f,L=(d.hitung||[d.f]).flatMap(x=>LJ.baris(k.J,x,m)),dari=LJ.sumber(k.J,f,m),c=d.bebas?nilai({perlu:false,ada:L.length>0,berkas:punya(d.j),due:batasL}):S0[d.j];
+  tambah(d.j,nmJ(d.j),L.length?L.length+' '+d.sat+', '+d.nv+' '+rp(L.reduce((t,r)=>t+(+r[d.v]||0),0))+(dari?'. Sumber: '+esc(dari):''):'Excel, atau terisi sendiri kalau PDF SPT-nya memuat daftarnya',c,pilihF(nmJ(d.j),LJ.baris(k.J,f,m).length?'Ganti':'Unggah',`data-dkd="${d.j}" data-m="${m}" data-f="${f}" data-j="${esc(k.J)}" data-sat="${d.sat}" accept="${TERIMA},.xls,.csv"`,garis(c)),!d.bebas)});
+ /* satu baris per jenis setoran. Kalau pembukuan masanya belum diisi tetapi SPT-nya kurang bayar, dipakai angka SPT */
+ let Q;const kbSpt=pj=>{if(!s)return 0;Q=Q||window.__kkp.susun();const z=pj==='PPN'?(Q.ppn[m]||{}).spt:(Q.pph.find(p=>p.n===pj)||{bulan:[]}).bulan[m];return Math.max(0,+(z&&(pj==='PPN'?z.kb:z.kb.spt))||0)};
+ const setor=D.pajak.map(pj=>{const byr=SIM.bayarRows().filter(r=>r.masa===m&&r.v>0&&r.pajak===pj),ST_=SETOR.filter(x=>x.masa===m&&x.pajak===pj),bayar=ST_.reduce((t,x)=>t+x.nilai,0),buku=byr.reduce((t,r)=>t+r.v,0),harus=byr.length?buku:kbSpt(pj),kurang=Math.max(0,harus-bayar),beres=kurang<=1000&&ST_.length>0&&ST_.every(x=>x.ntpn);
+  return {pj,ST_,harus,kurang,dari:byr.length?'pembukuan':'SPT',c:nilai({berkas:punya('ntpn',pj)&&!beres,perlu:harus>=.5,ada:beres,kurang:!ST_.length?'':ST_.every(x=>x.ntpn)?'Kurang setor':'NTPN belum diisi',due:byr.map(r=>r.due).sort()[0]||(pj==='PPN'?batasL:due15(m))||SIM.HARI})}}),adaS=setor.filter(z=>z.harus>=.5||z.ST_.length);
+ (adaS.length?adaS:setor.slice(0,1)).forEach(z=>{const satu=adaS.length||D.pajak.length===1,nm='Bukti setor '+(satu?z.pj+' ':'')+'(NTPN)';
+  tambah('ntpn',nm,z.ST_.length?z.ST_.map(x=>rp(x.nilai)+', '+fds(x.tgl)+(x.ntpn?'. NTPN '+esc(x.ntpn):'')).join('<br>'):z.harus>=.5?'Yang harus disetor menurut '+z.dari+' '+rp(z.harus):'Tidak ada yang harus disetor',z.c,(z.kurang>1000?`<button type="button" class="btn s" data-mna="setor" data-n="${esc(z.pj)}" data-m="${m}" data-v="${R(z.kurang)}">Catat setoran</button> `:'')+simpanS('ntpn',nm,satu?z.pj:''),1)});
+ const adaB=(j,pj)=>({st:punya(j,pj)?'ada':'tidak'});
+ if(D.setorTh)tambah('ntpn','Bukti setor '+D.setorTh+' (NTPN)','Hanya kalau SPT-nya kurang bayar',adaB('ntpn',D.setorTh),simpanS('ntpn','Bukti setor '+D.setorTh,D.setorTh));
+ D.lain.forEach(j=>tambah(j,nmJ(j),'Hanya kalau ada impor',adaB(j),simpanS(j,nmJ(j))));
+ const W=B.filter(b=>b.hitung),kurang=W.filter(b=>!['tidak','tunggu','lengkap'].includes(b.c.st)).length;
+ return `<div class="card" id="dkKartu" style="margin-bottom:16px"><h3>${m?'Dokumen masa '+BLNL[m-1]+' '+Y:'Dokumen SPT Tahunan '+TAHUN.lalu} <span class="m">${kurang?pill(kurang+' belum lengkap','p-warn'):W.some(b=>b.c.st==='lengkap')?pill('Lengkap','p-ok'):''}</span></h3>${tbl(['Dokumen','Status',''],B.map(b=>`<tr data-dkb="${b.kunci}"><td><b>${esc(b.nm)}</b><br><small class="hint">${b.ket}</small></td><td>${b.c.st==='ada'?pill('Ada','p-ok'):lbl(b.c)}</td><td style="white-space:nowrap">${bisa?b.btn:''}</td></tr>`),'stack')}
  ${FM.length?`<h4 style="margin:16px 0 6px">Berkas tersimpan (${FM.length})</h4>${tbl(['Jenis','Berkas',''],FM.map(barisF),'stack')}`:''}
  <p class="hint">Pakai PDF asli dari Coretax, bukan scan atau foto, supaya angkanya terbaca. Semua berkas juga muncul di <a href="#dk-semua">Seluruh dokumen</a>.</p></div>`+(bisa?window.__bsLayar(true):'')};
-const satuBulan=(L,m)=>L.some(r=>!r.tgl||r.tgl.slice(0,7)===Y+'-'+String(m).padStart(2,'0'));
-async function daftar(t){const {dkd:j,f,j:J}=t.dataset,m=+t.dataset.m,file=t.files[0],pid=SS().pid,nm=nmJ(j).toLowerCase(),per=BLNL[m-1]+' '+Y;
+const satuBulan=(L,m)=>!m||L.some(r=>!r.tgl||r.tgl.slice(0,7)===Y+'-'+String(m).padStart(2,'0'));
+async function daftar(t){const {dkd:j,f,j:J,sat}=t.dataset,m=+t.dataset.m,file=t.files[0],pid=SS().pid,y=Y,nm=nmJ(j)[0].toLowerCase()+nmJ(j).slice(1),per=m?'masa '+BLNL[m-1]+' '+Y:'tahun '+TAHUN.lalu,LJ=lampJ(J);
  try{CoreLS.harus('tax:update');if(!/\.(xlsx|xls|csv)$/i.test(file.name)){const g=await taruh([file],j,m);toast(g||'Berkas tersimpan. Isinya hanya terbaca dari Excel, jadi unggah juga Excel-nya');rerender();return}
-  const L=await window.__bacaLamp(J,f,file);if(SS().pid!==pid)return;const ada=window.__bvc.rowsM(j,m).length;
-  if(!satuBulan(L,m)&&!window.__dua('Tidak ada faktur bertanggal '+per+' di berkas ini. Tetap simpan sebagai '+nm+' masa '+per+'?')||ada&&!window.__dua('Ganti '+nm+' masa '+per+'? Yang sekarang '+ada+' baris, diganti '+L.length+' baris dari '+file.name+'.')){rerender();return}
-  window.__lampSpt(J,m,{[f]:L},file.name);logAct('Mengunggah '+nm,per+' · '+L.length+' baris · '+file.name);SIM.commit();const g=/\.xlsx$/i.test(file.name)?await taruh([file],j,m):'';rerender();toast(L.length+' faktur masuk ke '+nm+(g?'. Berkasnya tidak ikut tersimpan: '+g:''))}
- catch(e){rerender();toast(e.message.replace('Unduh format','Unduh format di bagian '+f+' di bawah'))}}
-const lama=PG['spt-coretax'];PG['spt-coretax']=()=>{const h=lama(),i=h.indexOf('<div class="grid g3">'),F=berkas().filter(f=>+f.m===kini());if(i<0)return h;
- return h.slice(0,i)+kartuLengkap()+`<h3 id="dkMasa" style="margin:4px 0 10px;scroll-margin-top:90px">Dokumen masa ${BLNL[kini()-1]} ${Y}</h3>`+(F.length?`<div class="card" style="margin-bottom:16px"><h3>Berkas yang sudah diunggah</h3>${tbl(['Jenis','Berkas',''],F.map(barisF),'stack')}</div>`:'')+h.slice(i)};
+  const L=await LJ.baca(J,f,file);if(SS().pid!==pid||TAHUN.Y!==y)return;const ada=LJ.baris(J,f,m).length;
+  if(!satuBulan(L,m)&&!window.__dua('Tidak ada '+sat+' bertanggal '+BLNL[m-1]+' '+Y+' di berkas ini. Tetap simpan sebagai '+nm+' '+per+'?')||ada&&!window.__dua('Ganti '+nm+' '+per+'? Yang sekarang '+ada+' baris, diganti '+L.length+' baris dari '+file.name+'.')){rerender();return}
+  LJ.simpan(J,f,m,L,file.name);logAct('Mengunggah '+nm,per+' · '+L.length+' baris · '+file.name);SIM.commit();const g=/\.xlsx$/i.test(file.name)?await taruh([file],j,m):'';rerender();toast(L.length+' '+sat+' masuk ke '+nm+(g?'. Berkasnya tidak ikut tersimpan: '+g:''))}
+ catch(e){rerender();toast(e.message.replace('Unduh format','Unduh format di bagian '+(FORMAT[f]||f)+' di bawah'))}}
+const FORMAT={L1A:'L-IA',L1B:'L-IB',D1A:'Daftar-I',L3B:'Lampiran 3'};
+const lama=PG['spt-coretax'];PG['spt-coretax']=()=>{const h=lama(),i=h.indexOf('<div class="grid g3">'),F=berkas().filter(f=>+f.m===kini()),TH=berkas().filter(f=>!+f.m);if(i<0)return h;
+ return h.slice(0,i)+kartuLengkap()+`<h3 id="dkMasa" style="margin:4px 0 10px;scroll-margin-top:90px">Dokumen masa ${BLNL[kini()-1]} ${Y}</h3>`+(F.length?`<div class="card" style="margin-bottom:16px"><h3>Berkas yang sudah diunggah</h3>${tbl(['Jenis','Berkas',''],F.map(barisF),'stack')}</div>`:'')+h.slice(i)+(TH.length?`<div class="card" style="margin-top:16px"><h3>Berkas tahunan <span class="m">${TH.length}</span></h3>${tbl(['Jenis','Berkas',''],TH.map(barisF),'stack')}</div>`:'')};
 
 const mU=()=>ST.dkTh?0:kini();
 PG['unggah-dok']=()=>{const m=mU(),F=berkas(),lm=(SS().uploads||[]).length,ku=m?masa(m,F).filter(c=>['lewat','belum','kurang'].includes(c.st)&&!F.some(f=>+f.m===m&&f.j===c.j)):[];
