@@ -378,7 +378,32 @@
     return { baris, galat: [...new Set(galat)], catatan: [...new Set(catatan)], xml };
   }
 
+  /* Tarif bunga per bulan UU KUP Pasal 8 ayat (2) dan (2a) serta Pasal 9 ayat (2a) dan (2b), ditetapkan KMK tiap bulan.
+     Yang dipakai adalah tarif bulan saat sanksi mulai dihitung (tanggal jatuh tempo), lalu tetap sampai pajaknya disetor.
+     Tambah satu baris setiap ada KMK baru: tahun-bulan: [persen, nomor KMK]. */
+  const TARIF_KMK = Object.freeze({
+    '2026-01': [0.93, '10/MK/EF/2025'], '2026-02': [0.92, '2/MK/EF/2026'], '2026-03': [0.95, '9/MK/EF.2/2026'], '2026-04': [0.98, '14/MK/EF.2/2026'],
+    '2026-05': [0.97, '19/MK/EF.2/2026'], '2026-06': [0.98, '24/MK/EF.2/2026'], '2026-07': [1, '29/MK/EF.2/2026'], '2026-08': [1.02, '35/MK/EF.2/2026'],
+    '2026-09': [1.02, '40/MK/EF.2/2026'], '2026-10': [1.01, '47/MK/EF.2/2026'], '2026-11': [1.02, '52/MK/EF.2/2026'], '2026-12': [1.05, '57/MK/EF.2/2026']
+  });
+  /* bulan yang belum ada di daftar memakai 1,05% dan ditandai perkiraan */
+  const tarifKMK = due => { const t = TARIF_KMK[String(due || '').slice(0, 7)]; return t ? { v: t[0] / 100, no: t[1], pasti: true } : { v: 0.0105, no: '', pasti: false }; };
+
+  /* Bagi satu kewajiban setor menjadi bagian Pasal 9 (pajak yang dilaporkan di SPT normal) dan Pasal 8 (tambahan yang baru muncul lewat pembetulan).
+     normal: pajak menurut SPT normal, null bila SPT belum dilapor. Setoran dipakai menutup bagian SPT normal lebih dulu. */
+  function pisahPasal(wajib, normal, setoran) {
+    const n = normal == null || wajib - normal <= 1000 ? wajib : Math.max(0, normal), p9 = [], p8 = [];
+    let sisa = n;
+    [...setoran].sort((a, b) => (a.tgl < b.tgl ? -1 : 1)).forEach(s => {
+      const v = Math.min(sisa, s.nilai); sisa -= v;
+      if (v > 0) p9.push({ tgl: s.tgl, nilai: v });
+      if (s.nilai - v > 0) p8.push({ tgl: s.tgl, nilai: s.nilai - v });
+    });
+    return { p9: { wajib: n, setoran: p9 }, p8: { wajib: wajib - n, setoran: p8 } };
+  }
+
   root.PajakInti = Object.freeze({
+    TARIF_KMK, tarifKMK, pisahPasal,
     pph21Setahun, akhirTahun21, kompensasi21, iuran21, batasJP, premi21, golongGaji, bpa1, BPA1_KOLOM,
     mutasiPajak,
     AKUN_PPH, aturan, ppn, tarifKop, objekDariKop, cocokkanTarif, bebas, bacaJurnal, bacaDokumen, tambahRekap,

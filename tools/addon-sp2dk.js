@@ -58,7 +58,7 @@ function indikasi(){const eq=ekual(),B0=badan(E().cut),L=E().L,lain=[],br=B0.ske
  if(smb>0&&((SS().fiskal||{})['kor:5409-01']||{}).st==='Ditolak')lain.push({id:'lain:sumbangan',judul:'Sumbangan dibiayakan tanpa koreksi fiskal',risiko:'Rendah',pokok:R(smb*br),tindakan:'Periksa lagi koreksinya di Rekon fiskal.',ke:'rekon-fiskal',dh:[]});
  if(B0.fiskal<0)lain.push({id:'lain:rugi',judul:'Rugi fiskal sampai '+BLNL[ST.per-1],risiko:'Sedang',tindakan:'Siapkan rincian harga pokok dan beban.',ke:'rekap-pph'});
  if(L.pj>0&&L.kotor/L.pj<.08)lain.push({id:'lain:margin',judul:`Laba kotor hanya ${pct(L.kotor/L.pj)} dari penjualan`,risiko:'Sedang',tindakan:'Siapkan penjelasan harga pokok. Batas 8% ini patokan aplikasi, bukan patokan DJP.',ke:'review'});
- return SD.indikasi({sel:eq.flatMap(p=>p.cells.map(c=>({k:p.k,m:c.m,b:c.b,s:c.s,d:c.d,st:c.st}))),lapor:SIM.laporRows(),bayar:SIM.bayarRows(),per:ST.per,hari:SIM.HARI,bunga:SIM.KMK,jatuh:(p,m)=>p==='PPN'?dueEnd(m):due15(m),lain})}
+ return SD.indikasi({sel:eq.flatMap(p=>p.cells.map(c=>({k:p.k,m:c.m,b:c.b,s:c.s,d:c.d,st:c.st}))),lapor:SIM.laporRows(),bayar:SIM.bayarRows(),per:ST.per,hari:SIM.HARI,bunga:due=>PajakInti.tarifKMK(due).v,jatuh:(p,m)=>p==='PPN'?dueEnd(m):due15(m),lain})}
 window.__indikasiSp2dk=indikasi;
 /* dasar hukum hanya dari koleksi aturan aplikasi */
 const dasar=L=>(L||[]).map(k=>typeof k==='number'?(ATURAN_PAJAK.find(a=>a.id===k)||{}).a:(window.__dhPajak||{})[k]).filter(Boolean);
@@ -70,7 +70,7 @@ PG.sp2dk=()=>{const L=indikasi(),r=SD.ringkas(L),buka=surat().filter(s=>s.st==='
  `<div class="grid g4">${kpi('warn','c4','Skor risiko',r.skor+' / 100',r.tingkat)}${kpi('coin','c1','Perkiraan pajak dan sanksi',rps(r.potensi),'bukan ketetapan')}${kpi('shield','c2','Risiko tinggi',r.tinggi,'dari '+L.length+' indikasi')}${kpi('chat','c3','Sudah dijelaskan',r.jelas,'tetap perlu bukti')}</div>
  ${buka.length?`<p class="note i" style="margin-top:16px">${buka.length} surat SP2DK belum ditanggapi. <a href="#tanggapan-sp2dk">Buka suratnya</a></p>`:''}
  <div class="card" style="margin-top:16px">${L.length?tbl(['Indikasi','Risiko','>Pajak','>Bunga dan denda','Tindakan',''],L.map(x=>`<tr><td><b>${esc(judulI(x))}</b>${x.jelas?'<br>'+pill('Dijelaskan','p-info'):''}${dasar(x.dh).length?`<details><summary class="hint" style="cursor:pointer">Dasar hukum</summary><small class="hint">${dasar(x.dh).map(esc).join('<br>')}</small></details>`:''}</td><td>${pill(x.risiko,CR[x.risiko])}</td><td class="r">${x.pokok?rp(x.pokok):'–'}</td><td class="r">${x.bunga+x.denda?rp(x.bunga+x.denda):'–'}</td><td>${esc(x.tindakan)}</td><td><button type="button" class="btn s o" data-ek="telusur" data-r="${x.ke}" data-p="${x.pos||''}" data-m="${x.m||''}">Telusuri</button></td></tr>`),'stack'):'<p class="note g" style="margin:0">Tidak ada indikasi. Buku, SPT, dan setoran sejalan.</p>'}
- <p class="hint">Bunga memakai tarif contoh ${(SIM.KMK*100).toFixed(2).replace('.',',')}% per bulan; tarif resminya berubah tiap bulan. Kurang lapor dan kurang setor untuk pajak yang sama dihitung sekali. Skor: tinggi 25, sedang 10, rendah 3.</p></div>`};
+ <p class="hint">Bunga memakai tarif KMK pada bulan jatuh tempo pajaknya. Kurang lapor dan kurang setor untuk pajak yang sama dihitung sekali. Skor: tinggi 25, sedang 10, rendah 3.</p></div>`};
 
 /* ---------- surat SP2DK dan tanggapan ---------- */
 let BK=null,FM='',PO=null,SARAN=null,SIBUK=false,PIDS=SS().pid;

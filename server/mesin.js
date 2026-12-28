@@ -366,7 +366,7 @@ const geser=t=>{const h=new Date(t+'T00:00:00').getDay();return h===6?addD(t,2):
 const due15=m=>geser(D(m+1,15)),due20=m=>geser(D(m+1,20)),dueEnd=m=>geser(D(m+1,lastDay(m+1)));
 const bulanTelat=(due,tgl)=>{if(!tgl||tgl<=due)return 0;const [y,m,d]=due.split('-').map(Number),[Y1,M1,D1]=tgl.split('-').map(Number);return Math.min(24,Math.max(1,(Y1-y)*12+M1-m+(D1>d?1:0)))};
 /* ss: setoran [{tgl,nilai}]. bayar = bunga atas yang sudah disetor telat, sisa = bunga atas yang belum disetor sampai hari ini */
-const bungaSetor=(wajib,due,ss,hari=HARI)=>{let sisa=wajib,bayar=0,blnBayar=0;[...ss].sort((a,b)=>a.tgl<b.tgl?-1:1).forEach(s=>{const v=Math.min(sisa,s.nilai),b=v>0?bulanTelat(due,s.tgl):0;bayar+=v*KMK*b;blnBayar=Math.max(blnBayar,b);sisa-=v});
+const bungaSetor=(wajib,due,ss,hari=HARI)=>{const KMK=PajakInti.tarifKMK(due).v;let sisa=wajib,bayar=0,blnBayar=0;[...ss].sort((a,b)=>a.tgl<b.tgl?-1:1).forEach(s=>{const v=Math.min(sisa,s.nilai),b=v>0?bulanTelat(due,s.tgl):0;bayar+=v*KMK*b;blnBayar=Math.max(blnBayar,b);sisa-=v});
  const kurang=sisa>1000?sisa:0,bln=kurang?bulanTelat(due,hari):0;return {bayar:R(bayar),sisa:R(kurang*KMK*bln),kurang,bln,blnBayar}};
 const dueSPT=(j,m)=>j==='SPT Masa PPN'?dueEnd(m):j.startsWith('SPT Masa')?due20(m):(''+TAHUN.Y+'-04-30');
 const fill=(arr,src)=>{arr.length=0;src.forEach(x=>arr.push(x))};

@@ -19,7 +19,7 @@
   const rp = v => `${v < 0 ? '-' : ''}Rp${Math.abs(bulat(v)).toString().replace(/\B(?=(\d{3})+$)/g, '.')}`;
 
   /* ---------- indikasi ----------
-     b: {sel: [{k, m, b, s, d, st}], lapor: [], bayar: [], per, hari, bunga (per bulan), jatuh(k, m), lain: []}.
+     b: {sel: [{k, m, b, s, d, st}], lapor: [], bayar: [], per, hari, bunga (tarif per bulan, atau fungsi dari tanggal jatuh tempo), jatuh(k, m), lain: []}.
      dh: nomor di koleksi aturan atau nama pajak di daftar dasar hukum; teksnya diambil layar, tidak pernah ditulis di sini. */
   const PASANG = [
     { g: 'K', a: 'pered', p: 'ppnk', pajak: 'PPN', judul: 'Penjualan dan PPN keluaran berbeda dengan SPT', spt: 'SPT Masa PPN', dh: ['PPN keluaran', 5] },
@@ -31,7 +31,7 @@
   /* bagian bulan dihitung penuh, paling lama 24 bulan (UU KUP Pasal 9 ayat 2a) */
   const bulanTelat = (due, tgl) => { const [y, m, d] = due.split('-').map(Number), [y1, m1, d1] = tgl.split('-').map(Number); return Math.min(24, Math.max(1, (y1 - y) * 12 + m1 - m + (d1 > d ? 1 : 0))); };
   function indikasi(b) {
-    const out = [], bulan = due => (due && due < b.hari ? bulanTelat(due, b.hari) : 0);
+    const out = [], bulan = due => (due && due < b.hari ? bulanTelat(due, b.hari) : 0), tarif = due => (typeof b.bunga === 'function' ? b.bunga(due) : b.bunga);
     const cari = (k, m) => b.sel.find(c => c.k === k && c.m === m);
     const masalah = c => c && (c.st === 'TELUSURI' || c.st === 'DIJELASKAN');
     for (let m = 1; m <= b.per; m++) PASANG.forEach(q => {
@@ -44,7 +44,7 @@
       const tindakan = q.g === 'K' ? (naik ? 'Cek faktur yang belum dibuat, lalu betulkan SPT bila memang kurang lapor.' : 'SPT lebih besar dari buku. Cari penjualan yang belum dicatat.')
         : q.g === 'M' ? (pokok ? 'SPT mengkreditkan lebih banyak dari buku. Cek faktur masukannya.' : 'Cek faktur yang belum dikreditkan.')
           : pokok ? 'Lengkapi bukti potongnya, lalu betulkan SPT bila memang kurang.' : 'Cek bukti potong dan dasar pengenaannya.';
-      out.push({ id: `eq:${q.g}:${m}`, jenis: 'selisih', judul: q.judul, pajak: q.pajak, spt: q.spt, m, risiko, pokok, bunga: bulat(pokok * b.bunga * bulan(b.jatuh(q.pajak, m))), denda: 0, jelas, tindakan, ke: 'ekualisasi', pos: masalah(pajak) ? q.p : q.a, dh: q.dh, angka: { dasar, pajak } });
+      out.push({ id: `eq:${q.g}:${m}`, jenis: 'selisih', judul: q.judul, pajak: q.pajak, spt: q.spt, m, risiko, pokok, bunga: bulat(pokok * tarif(b.jatuh(q.pajak, m)) * bulan(b.jatuh(q.pajak, m))), denda: 0, jelas, tindakan, ke: 'ekualisasi', pos: masalah(pajak) ? q.p : q.a, dh: q.dh, angka: { dasar, pajak } });
     });
     b.lapor.filter(r => (r.masa || 1) <= b.per && r.due < b.hari && (r.denda || r.st === 'Belum lapor')).forEach(r => out.push({
       id: `lapor:${r.jenis}:${r.masa}`, jenis: 'lapor', judul: `${r.jenis} ${r.lapor ? 'terlambat dilaporkan' : 'belum dilaporkan'}`, pajak: r.jenis, spt: r.jenis, m: r.masa, risiko: 'Sedang', pokok: 0, bunga: 0, denda: r.denda || DENDA(r.jenis),
@@ -55,7 +55,7 @@
       if (!belum && !r.bunga) return;
       out.push({
         id: `bayar:${r.pajak}:${r.masa}`, jenis: 'bayar', judul: `${r.pajak} ${belum ? (r.paid ? 'kurang disetor' : 'belum disetor') : 'terlambat disetor'}`, pajak: r.pajak, m: r.masa, risiko: belum ? 'Tinggi' : 'Sedang',
-        pokok: belum ? kurang : 0, bunga: belum ? bulat(kurang * b.bunga * bulan(r.due)) : r.bunga, denda: 0, tindakan: belum ? 'Setor kekurangannya, lalu catat NTPN.' : 'Siapkan bukti setor. Bunganya ditagih lewat STP.', ke: 'bayar', dh: [3, 5],
+        pokok: belum ? kurang : 0, bunga: belum ? bulat(kurang * tarif(r.due) * bulan(r.due)) : r.bunga, denda: 0, tindakan: belum ? 'Setor kekurangannya, lalu catat NTPN.' : 'Siapkan bukti setor. Bunganya ditagih lewat STP.', ke: 'bayar', dh: [3, 5],
         fakta: { due: r.due, wajib: r.v, disetor: r.paid || 0, tgl: r.tgl || '', ntpn: r.ntpn || '' }
       });
     });

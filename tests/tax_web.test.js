@@ -242,8 +242,21 @@ test('sanksi: batas akhir pekan digeser, bunga per bulan kalender dan per setora
   assert.deepEqual([['2026-04-15', '2026-04-15'], ['2026-04-15', '2026-04-16'], ['2026-04-15', '2026-05-15'], ['2026-04-15', '2026-05-16'], ['2026-01-31', '2026-02-28'], ['2023-01-15', '2026-12-01']].map(([a, b]) => SIM.bulanTelat(a, b)), [0, 1, 1, 2, 1, 24]);
   const b = (ss, wajib = 10000000) => plain(SIM.bungaSetor(wajib, '2026-04-15', ss, '2026-07-01'));
   assert.deepEqual(b([{ tgl: '2026-04-10', nilai: 10000000 }]), { bayar: 0, sisa: 0, kurang: 0, bln: 0, blnBayar: 0 });
-  /* 6 juta tepat waktu, 3 juta telat 1 bulan, 1 juta belum disetor 3 bulan */
-  assert.deepEqual(b([{ tgl: '2026-05-10', nilai: 3000000 }, { tgl: '2026-04-15', nilai: 6000000 }]), { bayar: Math.round(3000000 * SIM.KMK), sisa: Math.round(1000000 * SIM.KMK * 3), kurang: 1000000, bln: 3, blnBayar: 1 });
+  /* 6 juta tepat waktu, 3 juta telat 1 bulan, 1 juta belum disetor 3 bulan; tarif KMK April 2026 0,98% */
+  assert.deepEqual(b([{ tgl: '2026-05-10', nilai: 3000000 }, { tgl: '2026-04-15', nilai: 6000000 }]), { bayar: 29400, sisa: 29400, kurang: 1000000, bln: 3, blnBayar: 1 });
+});
+
+test('bunga memakai tarif KMK bulan jatuh tempo, dan pajak yang baru muncul di pembetulan masuk Pasal 8', () => {
+  const { SIM, PajakInti: P } = open();
+  assert.deepEqual(['2026-02-16', '2026-12-15'].map(d => P.tarifKMK(d).v), [0.0092, 0.0105]);
+  assert.equal(P.tarifKMK('2027-01-15').pasti, false, 'bulan tanpa KMK ditandai perkiraan');
+  /* tarif Februari tetap dipakai walau dibayar bulan Desember */
+  assert.equal(SIM.bungaSetor(500000, '2026-02-16', [], '2026-12-29').sisa, 50600);
+  const p = (...a) => plain(P.pisahPasal(...a)), s = [{ tgl: '2026-03-26', nilai: 500 * 1000 }, { tgl: '2026-03-10', nilai: 40000 }];
+  assert.deepEqual(p(540000, 40000, s), { p9: { wajib: 40000, setoran: [{ tgl: '2026-03-10', nilai: 40000 }] }, p8: { wajib: 500000, setoran: [{ tgl: '2026-03-26', nilai: 500000 }] } });
+  /* SPT belum dilapor, atau bedanya hanya pembulatan: semuanya Pasal 9 */
+  assert.deepEqual([null, 539500].map(n => p(540000, n, []).p8.wajib), [0, 0]);
+  assert.equal(p(540000, 0, []).p9.wajib, 0);
 });
 
 test('utang pajak di jurnal saldo awal 1 Januari bukan pajak masa Januari', () => {

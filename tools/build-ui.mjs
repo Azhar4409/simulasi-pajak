@@ -363,6 +363,8 @@ const due20=m=>D(m+1,20)`],
   ["Premi BPJS: dasar kewajiban","dasar:TX.bruto21[m]+gj.v","dasar:TX.bruto21[m]+gj.v+window.__premi21(m)"],
   ["menu pajak: tanpa baris langkah", " const bar=`<div class=\"card carabar\"><div class=\"cbr\"><span class=\"cbl\">Langkah pajak bulanan</span>${STEPS.map(([s,l,h])=>`<a href=\"#${h}\" class=\"cb${s===n?' on':''}\"><b>${s}</b> ${l}</a>`).join('')}<a href=\"#cara-kerja\" class=\"cbx\">Lihat alurnya</a></div><div class=\"cbr cb2\"><span class=\"hint\" style=\"margin:0\">Masa pajak = bulan buku. Dikerjakan awal bulan berikutnya: setor PPh ≤ tgl 15, lapor PPh ≤ tgl 20, setor & lapor PPN ≤ akhir bulan.</span></div></div>`;", " const bar='<p class=\"hint batasP\">Batas tiap masa, di bulan berikutnya: setor PPh tanggal 15, lapor PPh tanggal 20, setor dan lapor PPN akhir bulan.</p>';"],
   ["menu pajak: judul kecil tanpa nomor", "+' · '+n+'. '+STEPS[+n-1][1]+c)", "+' · '+STEPS[+n-1][1]+c)"],
+  ['tarif bunga di layar bayar', "Bunga = pokok × ${pct(KMK).replace('%','')}% per bulan (tarif KMK bulan berjalan, contoh) × jumlah bulan terlambat.", "Bunga = pokok × tarif KMK pada bulan jatuh tempo × jumlah bulan terlambat."],
+  ['tarif bunga di parameter', "['Bunga 9(2a) per bulan (contoh, ikut KMK)','1,05%']", "['Bunga Pasal 8 dan 9 per bulan','Tarif KMK pada bulan jatuh tempo']"],
   ['pintu untuk jembatan', 'window.ST=ST;route();', 'window.ST=ST;window.__ui={toast:t=>toast(t),rerender:()=>rerender()};\n/*ADDON*/\nSIM.segarTahun();route();']
 ];
 
@@ -434,7 +436,7 @@ function kreditPph(cut){const D0=docs.filter(x=>x.tgl<=cut&&!(x.J||[]).some(j=>/
 const due15=m=>geser(D(m+1,15)),due20=m=>geser(D(m+1,20)),dueEnd=m=>geser(D(m+1,lastDay(m+1)));
 const bulanTelat=(due,tgl)=>{if(!tgl||tgl<=due)return 0;const [y,m,d]=due.split('-').map(Number),[Y1,M1,D1]=tgl.split('-').map(Number);return Math.min(24,Math.max(1,(Y1-y)*12+M1-m+(D1>d?1:0)))};
 /* ss: setoran [{tgl,nilai}]. bayar = bunga atas yang sudah disetor telat, sisa = bunga atas yang belum disetor sampai hari ini */
-const bungaSetor=(wajib,due,ss,hari=HARI)=>{let sisa=wajib,bayar=0,blnBayar=0;[...ss].sort((a,b)=>a.tgl<b.tgl?-1:1).forEach(s=>{const v=Math.min(sisa,s.nilai),b=v>0?bulanTelat(due,s.tgl):0;bayar+=v*KMK*b;blnBayar=Math.max(blnBayar,b);sisa-=v});
+const bungaSetor=(wajib,due,ss,hari=HARI)=>{const KMK=PajakInti.tarifKMK(due).v;let sisa=wajib,bayar=0,blnBayar=0;[...ss].sort((a,b)=>a.tgl<b.tgl?-1:1).forEach(s=>{const v=Math.min(sisa,s.nilai),b=v>0?bulanTelat(due,s.tgl):0;bayar+=v*KMK*b;blnBayar=Math.max(blnBayar,b);sisa-=v});
  const kurang=sisa>1000?sisa:0,bln=kurang?bulanTelat(due,hari):0;return {bayar:R(bayar),sisa:R(kurang*KMK*bln),kurang,bln,blnBayar}};`);
   tukar('bunga setoran', 'bunga:R(v*KMK*bln),paid', 'bunga:bungaSetor(v,due,ss).bayar,paid');
   tukar('bunga pemenuhan', 'const bunga=R((kurang>1000?kurang:(lateS?r.wajib:0))*KMK*Math.ceil(lateS/30));', 'const hitung=SIM.bungaSetor(r.wajib,r.setor,ss),bunga=hitung.bayar+hitung.sisa;');
