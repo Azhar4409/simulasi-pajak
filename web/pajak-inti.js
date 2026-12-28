@@ -274,18 +274,28 @@
      PP 58/2023 dan PMK 168/2023. bulan = lama bekerja di tahun itu; hasil kurang bisa minus (lebih potong, dikembalikan ke pegawai) */
   const PTKP21 = Object.freeze({ 'TK/0': 54e6, 'TK/1': 585e5, 'TK/2': 63e6, 'TK/3': 675e5, 'K/0': 585e5, 'K/1': 63e6, 'K/2': 675e5, 'K/3': 72e6 });
   const LAPIS17 = [[6e7, 5], [25e7, 15], [5e8, 25], [5e9, 30], [Infinity, 35]];
-  function pph21Setahun({ bruto, bulan, ptkp, sudah }) {
-    const jabatan = Math.min(Math.round(bruto * 0.05), 5e5 * bulan), neto = bruto - jabatan, batas = PTKP21[ptkp] || PTKP21['TK/0'];
+  /* Iuran JHT 2% dan jaminan pensiun 1% yang dibayar pegawai lewat pemberi kerja (PMK 168/2023 Pasal 10).
+     Pensiun dihitung dari upah paling tinggi menurut BPJS Ketenagakerjaan, berubah tiap Maret. Iuran bagian perusahaan bukan pengurang. */
+  const BATAS_JP = [['2023-03', 9559600], ['2024-03', 10042300], ['2025-03', 10547400], ['2026-03', 11086300]];
+  const batasJP = ym => { let v = BATAS_JP[0][1]; BATAS_JP.forEach(([d, n]) => { if (ym >= d) v = n; }); return v; };
+  /* set = {j: 'jht' | 'jp' (JHT dan pensiun) | 'isi', dasar: upah sebulan, isi: {tahun: jumlah setahun}}, gaji = Map bulan -> gaji (tanpa THR, bonus, lembur) */
+  function iuran21(set, gaji, tahun) {
+    if (!set || !set.j) return 0;
+    if (set.j === 'isi') return Math.max(0, Math.round(+(set.isi || {})[tahun] || 0));
+    return [...gaji].reduce((s, [m, g]) => { const u = +set.dasar || g, b = batasJP(tahun + '-' + String(m).padStart(2, '0')); return s + Math.round(u * 0.02) + (set.j === 'jp' ? Math.round(Math.min(u, b) * 0.01) : 0); }, 0);
+  }
+  function pph21Setahun({ bruto, bulan, ptkp, sudah, iuran = 0 }) {
+    const jabatan = Math.min(Math.round(bruto * 0.05), 5e5 * bulan), neto = bruto - jabatan - iuran, batas = PTKP21[ptkp] || PTKP21['TK/0'];
     const pkp = Math.max(0, Math.floor((neto - batas) / 1000) * 1000);
     let pajak = 0, bawah = 0;
     for (const [atas, t] of LAPIS17) { if (pkp <= bawah) break; pajak += (Math.min(pkp, atas) - bawah) * t / 100; bawah = atas; }
     pajak = Math.floor(pajak + 1e-6);
-    return { bruto, bulan, jabatan, neto, ptkp: batas, pkp, pajak, sudah, kurang: pajak - sudah };
+    return { bruto, bulan, jabatan, iuran, neto, ptkp: batas, pkp, pajak, sudah, kurang: pajak - sudah };
   }
   /* R12 = baris gaji masa m (bawaan Desember), LALU = [[bulan, baris], ...] bulan-bulan sebelumnya (susunan g21).
-     ujung(nama) = bulan terakhir bekerja di tahun itu, 12 bila tidak berhenti; hanya pegawai yang ujungnya m yang dihitung.
+     iur(nama) = pengaturan iuran21 pegawai itu. ujung(nama) = bulan terakhir bekerja di tahun itu, 12 bila tidak berhenti; hanya pegawai yang ujungnya m yang dihitung.
      Mengubah l.p, l.t, r.p, r.kurang di R12. Mengembalikan {ragu: [bulan], orang: [...], berhenti: [...]} */
-  function akhirTahun21(R12, LALU, nama, m0 = 12, ujung = () => 12) {
+  function akhirTahun21(R12, LALU, nama, m0 = 12, ujung = () => 12, iur = () => null, tahun = 0) {
     const tetap = l => l.st !== 'Bukan pegawai', jml = (L, f) => L.reduce((s, x) => s + (+f(x) || 0), 0);
     const ragu = LALU.filter(([, R]) => R.some(r => r.v > .5 && (r.cara === 'anggapan' || r.cara === 'kosong' || (r.cara === 'buku' && !r.L.length)))).map(([m]) => m), O = new Map();
     const catat = (m, r, l, p) => {
@@ -301,10 +311,11 @@
     R12.filter(r => /^(isi|master|deskripsi|buku)$/.test(r.cara)).forEach(r => r.L.filter(tetap).forEach(l => catat(m0, r, l)));
     const orang = [];
     [...O.values()].filter(o => o.D.length).forEach(o => {
-      const h = pph21Setahun({ bruto: o.bruto, bulan: o.B.size, ptkp: o.ptkp, sudah: o.sudah }), B = jml(o.D, d => d[1].b);
+      const G = new Map([...o.B].map(m => [m, 0])); o.R.forEach(r => { if (golongGaji(r.a, r.ket)[0] === 'SalaryPensionJhtTht') G.set(r.m, G.get(r.m) + r.b); });
+      const set = iur(nama(o.n)), h = pph21Setahun({ iuran: iuran21(set, G, tahun), bruto: o.bruto, bulan: o.B.size, ptkp: o.ptkp, sudah: o.sudah }), B = jml(o.D, d => d[1].b);
       let sisa = h.kurang;
       o.D.forEach(([, l], i) => { l.p = i === o.D.length - 1 ? sisa : Math.round(h.kurang * l.b / B); sisa -= l.p; l.t = l.b ? l.p / l.b * 100 : 0; l.th = h; });
-      orang.push({ n: o.n, kode: o.ptkp, awal: Math.min(...o.B), akhir: m0, R: o.R, ...h });
+      orang.push({ n: o.n, kode: o.ptkp, awal: Math.min(...o.B), akhir: m0, R: o.R, iurAda: !!set, ...h });
     });
     R12.forEach(r => { if (!r.L.some(l => l.th)) return; const p = jml(r.L, l => l.p); if (r.cara === 'buku') r.kurang = p - r.pot; else r.p = p; });
     return { ragu, orang, berhenti: [...O.values()].filter(o => !o.D.length).map(o => ({ n: o.n, bulan: Math.max(...o.B) })) };
@@ -344,7 +355,8 @@
       if (!/^(TK|K|HB)\/[0-3]$/.test(o.kode)) galat.push(o.n + ': status PTKP ' + (o.kode || 'kosong') + ' tidak dikenal Coretax');
       if (p && !p.pos) catatan.push(o.n + ': posisi kosong, diisi "Pegawai"');
       if (o.bulan !== o.akhir - o.awal + 1) catatan.push(o.n + ': gaji hanya tercatat ' + o.bulan + ' bulan dari masa ' + BL[o.awal - 1] + ' sampai ' + BL[o.akhir - 1] + '. Hitungan biaya jabatan di Coretax bisa berbeda');
-      BPA1_KOLOM.forEach(k => v[k[1]] = 0);
+      if (p && !o.iurAda) catatan.push(o.n + ': iuran JHT dan pensiun belum diisi, dianggap tidak ikut');
+      BPA1_KOLOM.forEach(k => v[k[1]] = 0); v.PensionContributionJhtThtFee = o.iuran || 0;
       let bulat = 0;
       o.R.forEach(r => { const [k, pasti] = golongGaji(r.a, r.ket); v[k] += r.b; if (!pasti) catatan.push(o.n + ': "' + (r.ket || 'tanpa keterangan') + '" ' + BL[r.m - 1] + ' dimasukkan ke kolom Tantiem, Bonus, THR'); });
       ['SalaryPensionJhtTht', 'OtherBenefit', 'Honorarium', 'InsurancePaidByEmployer', 'Natura', 'TantiemBonusThr'].forEach(k => { v[k] = Math.round(v[k]); bulat += v[k]; });
@@ -360,7 +372,7 @@
   }
 
   root.PajakInti = Object.freeze({
-    pph21Setahun, akhirTahun21, kompensasi21, bpa1, BPA1_KOLOM,
+    pph21Setahun, akhirTahun21, kompensasi21, iuran21, batasJP, bpa1, BPA1_KOLOM,
     mutasiPajak,
     AKUN_PPH, aturan, ppn, tarifKop, objekDariKop, cocokkanTarif, bebas, bacaJurnal, bacaDokumen, tambahRekap,
     ppnJln, sudahKompensasi, setoranJurnal, bupotJurnal, selisihBuku, periksaKesiapan, cekTarif, samarkan

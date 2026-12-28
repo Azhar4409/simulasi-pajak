@@ -86,7 +86,7 @@ const NIK = '1234567890123456', PEG = [{ n: 'Andi', nik: NIK, ptkp: 'K/1', st: '
 const gaji = (m, b, ket, a = '5311-01') => baris('Andi', 'K/1', b, 0, { a, x: { ket, tgl: `2026-${String(m).padStart(2, '0')}-25` } });
 const bpa1 = (akhir, o = {}, sisip = []) => {
   const L = Array.from({ length: akhir - 1 }, (_, i) => [i + 1, [gaji(i + 1, 10e6, 'Gaji'), ...sisip.filter(s => s[0] === i + 1).map(s => gaji(...s))]]);
-  const q = PI.akhirTahun21([gaji(akhir, 10e6, 'Gaji')], L, N, akhir, () => akhir);
+  const q = PI.akhirTahun21([gaji(akhir, 10e6, 'Gaji')], L, N, akhir, () => akhir, () => o.iur || { j: '' }, 2026);
   return salin(PI.bpa1({ orang: q.orang, cari: n => PEG.find(p => p.n === n), npwp: '0012345678901234', tahun: 2026, ...o }));
 };
 
@@ -110,4 +110,20 @@ test('BPA1: XML ditolak bila NIK, data pegawai, atau NPWP belum lengkap; tidak t
   assert.match(g({ cari: () => null }), /belum ada di Pihak lain/);
   assert.match(g({ npwp: '' }), /NPWP perusahaan/);
   const t = bpa1(6, { cari: () => ({ ...PEG[0], st: 'Tidak tetap' }) }); assert.deepEqual([t.baris.length, t.xml], [0, '']); assert.match(t.catatan[0], /BP21/);
+});
+
+/* ---------- iuran JHT dan pensiun ---------- */
+test('iuran pegawai: JHT 2%, pensiun 1% dengan batas upah yang berubah di Maret', () => {
+  const G = new Map(Array.from({ length: 12 }, (_, i) => [i + 1, 20e6])), f = (o, t = 2026) => PI.iuran21(o, G, t);
+  assert.equal(f({ j: 'jht' }), 48e5); assert.equal(f({ j: 'jp' }), 48e5 + 2 * 105474 + 10 * 110863);
+  assert.equal(f({ j: 'jp', dasar: 5e6 }), 18e5); assert.equal(f({ j: 'isi', isi: { 2026: 777 } }), 777);
+  assert.deepEqual([f({ j: 'isi', isi: { 2025: 777 } }), f({ j: '' }), f(null)], [0, 0, 0]);
+});
+
+test('iuran mengurangi penghasilan kena pajak, THR tidak ikut dasar iuran, dan masuk kolom BPA1', () => {
+  const h = bpa1(6, { iur: { j: 'jp' } }, [[3, 10e6, 'THR Idulfitri', '5311-02']]);
+  assert.equal(h.baris[0].v.PensionContributionJhtThtFee, 18e5); assert.deepEqual(h.catatan, []);
+  const L = lalu('Andi', 'K/1', 10e6, 150000, 1600000).slice(0, 5).map(([m, r]) => [m, r.map((x, i) => ({ ...x, a: i ? '5311-02' : '5311-01', x: { ket: i ? 'THR' : 'Gaji' } }))]);
+  const o = PI.akhirTahun21([baris('Andi', 'K/1', 10e6, 0)], L, N, 6, () => 6, () => ({ j: 'jp' }), 2026).orang[0];
+  assert.deepEqual([o.iuran, o.neto, o.pkp, o.pajak, o.kurang], [18e5, 652e5, 22e5, 110000, -2090000]);
 });
