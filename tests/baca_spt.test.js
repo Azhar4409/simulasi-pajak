@@ -344,3 +344,33 @@ test('SPT Badan: Lampiran 10 kosong diabaikan, centang yang tidak terbaca diberi
   const [h] = (await baca(...IND(), C.lampiran10a(D25, L10A), C.lampiran10b(D25, {}), C.lampiran10d(D25, {}))).hasil;
   assert.match(h.catatan.join(' '), /Kotak centang Lampiran 10B dan 10D tidak terbaca/);
 });
+const JT = 1e6, PMK = (() => {
+  const X = [['PT ABC', 'Afiliasi', [800000, 750000, 750000, 750000, 740000, 740000, 740000, 740000, 725000, 725000, 725000, 725000], 96000], ['PT JKL', 'Independen', [900000, 900000, 900000, 900000, 900000, 900000, 660000, 660000, 660000, 660000, 660000, 660000], 20660], ['WWW CO LTD', 'Independen', [2500000, 2500000, 2500000, 2500000, 2500000, 2500000, 1970000, 1970000, 1970000, 1970000, 1970000, 1970000], 100575], ['UTANG DAGANG', 'Independen', [800000, 790000, 750000, 820000, 850000, 720000, 800000, 810000, 845000, 860000, 805000, 810000], 10765]];
+  const M = [['Modal Saham', Array(12).fill(150000)], ['Agio Saham', Array(12).fill(110000)], ['Laba Ditahan', [425000, 425000, 575000, 300000, 300000, 600000, 400000, 400000, 700000, 400000, 400000, 475000]], ['Pinjaman Tanpa Bunga dari XXX Ltd', [50000, 50000, 50000, 50000, 70000, 70000, 70000, 30000, 30000, 30000, 50000, 50000]]];
+  const s = L => Object.fromEntries(L.map((v, i) => ['s' + (i + 1), v * JT]));
+  return { X, M, A: X.map(([nama, hb, L, b], i) => ({ id: '009876543210' + i + '000', nama, hb, ...s(L), bunga: b * JT })), MD: M.map(([jenis, L]) => ({ jenis, ...s(L) })) };
+})();
+const rata = L => L.reduce((a, b) => a + b, 0) / 12, jumlahKol = R => Array.from({ length: 13 }, (_, i) => R.reduce((n, r) => n + r[r.length - 13 + i], 0));
+const U11 = (() => {
+  const A = PMK.X.map(([n, h, L], i) => ['009876543210' + i + '000', n, h, ...L.map(v => v * JT), rata(L) * JT]), M = PMK.M.map(([n, L]) => [n, ...L.map(v => v * JT), rata(L) * JT]), III = [[64000, 32000], [13773, 6887], [67050, 33525], [7177, 3588]].map(([b, t], i) => [PMK.X[i][0], rata(PMK.X[i][2]) * JT, PMK.X[i][3] * JT, b * JT, t * JT]);
+  return { e: [900000 * JT, 50000 * JT, 220000 * JT, 228000 * JT], A, M, III, jA: jumlahKol(A), jM: jumlahKol(M), j3: [1, 2, 3, 4].map(c => III.reduce((n, r) => n + r[c], 0)), ln: 1 };
+})(), C11 = [['WWW CO LTD', 'Main St 1', 'Singapura', 'USD', 16500, 2500000 * JT, 0, 530000 * JT, 1970000 * JT, '01-07-2023', '30-06-2028', 4.5, 100000 * JT, 575 * JT, 'Modal kerja']], J11 = [2500000 * JT, 0, 530000 * JT, 1970000 * JT, 100000 * JT, 575 * JT];
+test('SPT Badan: Lampiran 11B dan 11C terbaca (contoh PMK 169)', async () => {
+  const S = global.SptBadan, [h] = (await baca(...IND(), C.lampiran11b(D25, U11), C.lampiran11c(D25, C11, J11))).hasil, L = h.lb.LU;
+  assert.deepEqual(h.catatan, []);
+  assert.deepEqual(L.A, PMK.A.map((r, i) => ({ ...r, boleh: U11.III[i][3] })));
+  assert.deepEqual(L.M, PMK.MD);
+  assert.deepEqual(L.B, { e1: 900000 * JT, e2: 50000 * JT, e3: 220000 * JT, e4: 228000 * JT, ln: 1 });
+  assert.deepEqual(L.C, [{ nama: 'WWW CO LTD', alamat: 'Main St 1', negara: 'Singapura', mata: 'USD', kurs: 16500, awal: 2500000 * JT, tambah: 0, kurang: 530000 * JT, akhir: 1970000 * JT, mulai: '2023-07-01', tempo: '2028-06-30', persen: 4.5, bunga: 100000 * JT, biaya: 575 * JT, untuk: 'Modal kerja' }]);
+  assert.doesNotMatch(S.cekLU(L).join(' '), /di SPT/, 'selisih karena PMK membulatkan DER menjadi 6 masih wajar');
+});
+test('SPT Badan: Lampiran 11B dan 11C kosong, salah, dan bagian tahun', async () => {
+  const [k] = (await baca(...IND(), C.lampiran11b(D25, {}), C.lampiran11c(D25, []))).hasil;
+  assert.deepEqual([k.lb, k.catatan], [undefined, []]);
+  const [s] = (await baca(...IND(), C.lampiran11b(D25, { ...U11, jA: [...U11.jA.slice(0, 12), 5], j3: [1, 2, 3, 4] }), C.lampiran11c(D25, C11, [1, 0, 1, 1, 1, 1]))).hasil;
+  assert.match(s.catatan.join(' '), /II\.A ada di PDF.*Lampiran 11C ada di PDF/); assert.deepEqual([s.lb.LU.A, s.lb.LU.C, s.lb.LU.M.length], [[], [], 4]);
+  const [t] = (await baca(...IND(), C.lampiran11b(D25, { ...U11, j3: [1, 2, 3, 4] }))).hasil;
+  assert.match(t.catatan.join(' '), /Bagian III tidak terbaca/); assert.ok(t.lb.LU.A.every(r => r.bunga === 0 && !('boleh' in r)));
+  const enam = [['1', 'BANK', 'Independen', ...Array(6).fill(6e6), ...Array(6).fill(0), 6e6]], [b] = (await baca(...IND(), C.lampiran11b(D25, { A: enam, jA: enam[0].slice(3) }))).hasil;
+  assert.deepEqual([b.lb.LU.B.bulan, b.lb.LU.A.length], [6, 1]);
+});

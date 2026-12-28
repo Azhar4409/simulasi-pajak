@@ -131,7 +131,7 @@ test('Lampiran 4 dan 11A: pengisi Induk dan pemeriksaan daftar nominatif', () =>
   assert.deepEqual(S.cekNominatif(null, null), {});
 });
 test('Semua daftar lampiran: judul di format dibaca balik', () => {
-  const N = { teks: 'x', npwp: '1', nomor: '2', tgl: '05-01-2025', bln: '01/2025', thn: 2024, rp: 9, pct: 2, va: 3, kel: 'Kelompok 1', mk: 1, mf: 1, mp: 'Beban langsung', bh: 'saham', jt: 'Biaya bunga', mt: 'CUP' };
+  const N = { teks: 'x', npwp: '1', nomor: '2', tgl: '05-01-2025', bln: '01/2025', thn: 2024, rp: 9, pct: 2, va: 3, kel: 'Kelompok 1', mk: 1, mf: 1, mp: 'Beban langsung', bh: 'saham', jt: 'Biaya bunga', mt: 'CUP', hb: 'Afiliasi' };
   Object.entries(S.DAFTAR).forEach(([f, D]) => { const h = S.daftarDari(f, [D.kolom.map(k => k[1]), D.kolom.map(k => N[k[2]])]); assert.deepEqual([f, h.salah, h.rows.length], [f, [], 1]); D.kolom.forEach(([k, , j]) => assert.ok(h.rows[0][k], f + ' ' + k + ' ' + j)); });
 });
 test('Lampiran 2: persentase, neraca Lampiran 1, dan jawaban Induk', () => {
@@ -164,4 +164,29 @@ test('Lampiran 10: pemeriksaan silang', () => {
   const x = cek({ A: [{ ...a, metode: '', hub: 'Penguasaan' }], C: [{ nama: 'PT A' }], B: { '1a': 1, '1b': 0, '3b': 1, '3e': 1, '4a': 1, m1: 1, tgl1: '2026-05-01' } }, { '21b': [0] }, { B: [{ nama: 'PT B', piutang: 1, pb: 2 }] });
   [/"Penguasaan", jadi 10B angka 1b seharusnya Ya/, /1a dijawab Ya, tetapi/, /1 transaksi di Lampiran 10A belum/, /PT B punya utang/, /periksa jawaban 10B angka 3d/, /Bagian II belum dijawab/, /angka 3b dijawab Ya.*21b seharusnya Ya/, /4b \(dokumen lokal\) belum/, /laporan per negara/, /Bagian I: 4 dari 5/, /Bagian II: 5 dari 5/, /Dokumen induk tersedia lewat dari 4 bulan/, /tersedianya dokumen lokal/].forEach(re => assert.match(x, re));
   const { rinci } = S.dariLampiran(null, { L10: rapi }); assert.deepEqual([rinci['21a'], rinci['21b']], [[1, null], [1, null]]);
+});
+const JT = 1e6, PMK = (() => {
+  const X = [['PT ABC', 'Afiliasi', [800000, 750000, 750000, 750000, 740000, 740000, 740000, 740000, 725000, 725000, 725000, 725000], 96000], ['PT JKL', 'Independen', [900000, 900000, 900000, 900000, 900000, 900000, 660000, 660000, 660000, 660000, 660000, 660000], 20660], ['WWW CO LTD', 'Independen', [2500000, 2500000, 2500000, 2500000, 2500000, 2500000, 1970000, 1970000, 1970000, 1970000, 1970000, 1970000], 100575], ['UTANG DAGANG', 'Independen', [800000, 790000, 750000, 820000, 850000, 720000, 800000, 810000, 845000, 860000, 805000, 810000], 10765]];
+  const M = [['Modal Saham', Array(12).fill(150000)], ['Agio Saham', Array(12).fill(110000)], ['Laba Ditahan', [425000, 425000, 575000, 300000, 300000, 600000, 400000, 400000, 700000, 400000, 400000, 475000]], ['Pinjaman Tanpa Bunga dari XXX Ltd', [50000, 50000, 50000, 50000, 70000, 70000, 70000, 30000, 30000, 30000, 50000, 50000]]];
+  const s = L => Object.fromEntries(L.map((v, i) => ['s' + (i + 1), v * JT]));
+  return { X, M, A: X.map(([nama, hb, L, b], i) => ({ id: '009876543210' + i + '000', nama, hb, ...s(L), bunga: b * JT })), MD: M.map(([jenis, L]) => ({ jenis, ...s(L) })) };
+})();
+test('Lampiran 11B: hasilnya sama dengan contoh PMK 169, tanpa pembulatan DER', () => {
+  const l = { A: PMK.A, M: PMK.MD, C: [], B: {} }, h = S.hitungLU(l);
+  assert.deepEqual([h.U, h.M, h.bunga], [4562500 * JT, 760000 * JT, 228000 * JT]);
+  assert.deepEqual(h.rows.map(r => r.rata / JT), [742500, 780000, 2235000, 805000]);
+  assert.equal(h.der.toFixed(2), '6.00');
+  assert.ok(Math.abs(h.hit / JT - 152000) < 100, 'PMK membulatkan 6,003 menjadi 6: 152.000');
+  assert.equal(h.hit + h.tidak, h.bunga);
+  assert.deepEqual([S.hitungLU({ ...l, B: { kena: 0 } }).tidak, S.hitungLU({ ...l, M: [] }).boleh], [0, null]);
+  assert.equal(S.hitungLU({ ...l, M: [{ jenis: 'Laba ditahan', s1: -5 }] }).boleh, 0, 'modal minus: semua tidak boleh');
+  assert.equal(S.hitungLU({ ...l, M: [{ jenis: 'Modal', ...Object.fromEntries(Array.from({ length: 12 }, (_, i) => ['s' + (i + 1), 2e12])) }] }).tidak, 0, 'di bawah 4:1');
+  assert.equal(S.hitungLU({ A: [{ nama: 'x', s1: 6, s2: 12 }], M: [], C: [], B: { bulan: 2 } }).U, 9);
+});
+test('Lampiran 11B dan 11C: pemeriksaan silang', () => {
+  const l = { A: [...PMK.A, { nama: 'PT Z', hb: 'Afiliasi', s1: 1, bunga: 0 }, { nama: 'TOKO', hb: 'Independen', bunga: 0 }], M: PMK.MD, C: [{ nama: 'QQ', mata: 'IDR', awal: 5, tambah: 0, kurang: 0, akhir: 50, bunga: 1, mulai: '2025-02-01', tempo: '2025-01-01' }], B: {} }, l1 = { s: 'C', LR: { 4002: [1e12], 5314: [7], 5316: [228000 * JT, null, null, null, 5] }, NR: { 3102: [735000 * JT] } }, x = S.cekLU(l, { l1, L10: { A: [] }, L2: { B: [{ nama: 'PT Y', utang: 1, ub: 2 }] } }).join('|');
+  [/6 : 1, melebihi batas 4 : 1/, /akun 5316\) di Lampiran 1 baru Rp5/, /PT Z tidak ada bunganya/, /TOKO belum ada biaya/, /PT ABC \(afiliasi\) tidak ada di Lampiran 10A/, /PT Y punya utang berbunga/, /seharusnya Ya/, /QQ ada di Lampiran 11C/, /QQ: pokok/, /QQ: tanggal/].forEach(re => assert.match(x, re));
+  assert.match(S.cekLU({ A: [], M: [], C: [], B: { ln: 1 } }).join(), /11C kosong/); assert.deepEqual(S.cekLU({ A: [], M: [], C: [], B: {} }), []);
+  assert.deepEqual(S.isiEbitda(l, l1, { 12: [null, 9] }), { e1: 1e12 - 7 - 228000 * JT, e2: 7, e3: 9, e4: 228000 * JT });
+  assert.deepEqual(S.cocokkan({}, l1, { LU: { ...l, A: PMK.A } }).filter(q => /11B/.test(q.b)).map(q => [q.nama, q.st]), [['Biaya pinjaman', 'cocok'], ['Modal akhir tahun', 'cocok']]);
 });
