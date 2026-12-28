@@ -30,3 +30,25 @@ test('hanya Direktur yang boleh menampilkan lagi Isi form dan Scan', async () =>
   assert.ok(requiredPermissions(book, { ...book, caraInput: { form: true } }).includes('input-method:manage'));
   assert.deepEqual(Object.values(ROLES).filter(r => roleHasPermission(r, 'input-method:manage')), [ROLES.DIREKTUR]);
 });
+
+/* nota lama dari Saldo awal: potongan fungsi yang sama dengan layar */
+test('nota saldo awal dikenali per nomor, pembayaran "Saldo awal" mengurangi nota terlama dulu', () => {
+  const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '../web/app.js'), 'utf8').replace(/\r\n/g, '\n');
+  const isi = app.slice(app.indexOf('function notaAwal('), app.indexOf("PG['terima-bayar']=", app.indexOf('function notaAwal(')));
+  const buat = (docs, DRAFT = []) => new Function('docs', 'DRAFT', 'SS', 'SA', isi + ';return {notaAwal,bayarAwal,saldoAwalSisa}')(docs, DRAFT, () => ({ saInv: [{ j: 'Piutang', mitra: 'PT A', no: 'L-2', tgl: '2025-12-20', v: 300 }, { j: 'Piutang', mitra: 'PT B', no: 'L-1', tgl: '2025-11-01', v: 100 }, { j: 'Utang', mitra: 'PT C', no: 'U-1', tgl: '2025-12-01', v: 50 }] }), { '1122-01': 400, '2102-01': -50 });
+  const sisa = (m, d) => m.notaAwal('Terima', d).map(x => [x.no, x.mitra, x.sisa]), t = (ref, total, jenis = 'Terima') => ({ jenis, ref, total });
+  assert.deepEqual(sisa(buat([])), [['L-1', 'PT B', 100], ['L-2', 'PT A', 300]]);
+  const m = buat([t('L-2', 120), t('Saldo awal', 130), t('INV-9', 999), t('U-1', 20, 'Bayar')], [t('L-2', 50)]);
+  assert.deepEqual(sisa(m), [['L-1', 'PT B', 0], ['L-2', 'PT A', 150]]);
+  assert.deepEqual(sisa(m, true)[1], ['L-2', 'PT A', 100]);
+  assert.deepEqual([m.saldoAwalSisa('Terima'), m.saldoAwalSisa('Bayar')], [150, 30]);
+  assert.deepEqual([t('L-2', 1), t('INV-9', 1), t('U-1', 1), t('U-1', 1, 'Bayar')].map(m.bayarAwal), [true, false, false, true]);
+  /* nomor yang dipakai lagi oleh penjualan tahun ini bukan nota lama */
+  assert.deepEqual(sisa(buat([{ jenis: 'Penjualan', no: 'L-1' }])), [['L-2', 'PT A', 300]]);
+});
+
+test('teks contoh Toko Sinar Jaya tidak tampil di perusahaan lain', () => {
+  const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '../web/app.js'), 'utf8');
+  assert.doesNotMatch(app, /<b>Halo, Toko Sinar Jaya|sampai tanggal 14/);
+  assert.match(app, /pid!=='contoh'\?window\.__waPesan\(\)/); assert.match(app, /pid!=='contoh'\?window\.__portalStatus\(\)/);
+});

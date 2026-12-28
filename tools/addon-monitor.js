@@ -22,6 +22,10 @@ function data(){const P=window.__allPem().filter(r=>r.m>=mulai()),L=[],BR=SIM.ba
 const kata=r=>({hitung:'Belum bisa dihitung, perlu data pegawai',tepat:r.jalur==='setor'?'Disetor tepat waktu':'Dilapor tepat waktu',telat:(r.jalur==='setor'?'Disetor':'Dilapor')+' telat '+r.telat+' hari',lewat:(r.jalur==='setor'?(r.bayar?'Kurang setor':'Belum disetor'):'Belum dilapor')+', lewat '+r.telat+' hari',segera:'Batas '+fd(r.due),nanti:'Belum waktunya'})[r.st];
 const pendek=r=>({hitung:'Hitung',tepat:'Tepat',telat:'Telat',lewat:r.jalur==='setor'&&r.bayar?'Kurang':'Belum',segera:fds(r.due).slice(0,5),nanti:'Nanti'})[r.st];
 window.__monitorRows=data;
+/* Pengingat WhatsApp dan Portal klien: isi contohnya dari kewajiban perusahaan yang sedang dibuka */
+const terbuka=()=>data().filter(r=>r.st==='lewat'||r.st==='segera').sort((x,y)=>x.due<y.due?-1:x.due>y.due?1:0),sebutR=r=>(r.jalur==='setor'?'Setoran '+r.n:r.n)+(r.m?(r.jalur==='setor'?' masa ':' ')+BLNL[r.m-1]:'');
+window.__waPesan=()=>{const nm=SS().setup.nama,L=terbuka().slice(0,3),t=fd(HR());return L.length?L.map(r=>[t,`Halo ${nm}. ${sebutR(r)}${r.jalur==='setor'?' sebesar Rp'+rp(r.kurang||r.nilai):''} ${r.st==='segera'?'paling lambat '+fd(r.due)+'.':(r.jalur==='setor'?'belum tercatat disetor':'belum tercatat dilapor')+', padahal batasnya '+fd(r.due)+'. Kalau sudah, mohon kirim '+(r.jalur==='setor'?'bukti setornya.':'bukti lapornya (BPE).')}`]):[[t,`Halo ${nm}. Tidak ada setor atau lapor pajak yang perlu dikerjakan saat ini.`]]};
+window.__portalStatus=()=>{const L=terbuka().slice(0,3);return L.length?L.map(r=>[sebutR(r),kata(r),W[r.st]]):[['Setor dan lapor pajak','Beres','p-ok']]};
 
 const pilih=()=>{const v=+ST.km;return v>=mulai()&&v<=ST.per?v:Math.min(ST.per,Math.max(mulai(),window.__masaAwal()))};
 function tabel(L){const grup=(jalur,judul,nama)=>{const N=[...new Set(L.filter(r=>r.jalur===jalur).map(r=>r.n))];if(!N.length)return '';
