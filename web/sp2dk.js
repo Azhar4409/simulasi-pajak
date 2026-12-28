@@ -308,6 +308,11 @@
     return kas > 0 && x.J.some(j => /^(40|1122)/.test(j.a) && j.k > j.d) ? Math.min(kas, Math.max(0, lawan)) : 0;
   });
 
-  root.Eku = { teks: teksCatatan, tarif, kasJurnal };
+  /* uang muka pelanggan yang diterima, dikurangi retur penjualan yang uangnya dikembalikan.
+     Uang muka tanpa PPN baru masuk peredaran saat dipakai, jadi dihitung di saat itu */
+  const kasMuka = L => jml(L, x => x.um && x.um.arah === 'J' ? (x.um.ppn ? !x.um.pakai : x.um.pakai) ? x.um.dpp + (x.um.ppn || 0) : 0
+    : x.retur && x.retur.arah === 'J' && x.retur.sel !== 'potong' ? -(x.retur.dpp + (x.retur.ppn || 0)) : 0);
+
+  root.Eku = { teks: teksCatatan, tarif, kasJurnal, kasMuka };
   root.Sp2dk = Object.freeze({ TAHAP, CARA, KIRIM, JENIS, PASANG, HARI_JAWAB, HARI_TAMBAH, indikasi, ringkas, jawab, batas, baru, ubah, periksa, samarkan, periksaAi, surat, docx, nomor, rp });
 })(typeof window !== 'undefined' ? window : globalThis);

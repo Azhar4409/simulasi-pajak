@@ -52,3 +52,16 @@ test('teks contoh Toko Sinar Jaya tidak tampil di perusahaan lain', () => {
   assert.doesNotMatch(app, /<b>Halo, Toko Sinar Jaya|sampai tanggal 14/);
   assert.match(app, /pid!=='contoh'\?window\.__waPesan\(\)/); assert.match(app, /pid!=='contoh'\?window\.__portalStatus\(\)/);
 });
+
+/* potongan ujiList dan stok di file yang sama ada di web/app.js hasil rakitan */
+test('Ringkasan uji memakai data Monitoring, dan upload Terima mengenal PPh yang dipotong pelanggan', () => {
+  const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '../web/app.js'), 'utf8').replace(/\r\n/g, '\n');
+  const isi = app.slice(app.indexOf('function ujiList('), app.indexOf('function eqCause('));
+  const uji = (MR, ind, cells = [{ m: 1, st: 'OK' }]) => new Function('ekual', 'sanksi', 'badan', 'E', 'pered', 'window', 'rp', 'inPer', 'BLNL', 'cntBad', 'Sp2dk', isi + ';return ujiList()')(() => Array.from({ length: 5 }, () => ({ cells })), () => ({ lapor: [], bayar: [] }), () => ({ p29: 0 }), () => ({}), () => ({ buku: 0, spt: 0 }), { __ambang: () => 1000, __monitorRows: () => MR, __indikasiSp2dk: () => [] }, String, () => true, ['Januari'], () => 0, { ringkas: () => ind });
+  const st = L => Object.fromEntries(L.map(u => [u[1], u[2]]));
+  assert.deepEqual(st(uji([], { skor: 0, tinggi: 0 })), { 'U-2': 'OK', 'U-3': 'OK', 'U-4': 'OK', 'U-5': 'OK', 'L-1': 'OK', 'S-2': 'OK', 'L-7': 'OK', 'U-7': 'OK' });
+  const L = uji([{ jalur: 'lapor', n: 'SPT Masa PPN', m: 2, st: 'lewat', sanksi: 500 }, { jalur: 'setor', n: 'PPh 25', m: 2, st: 'telat', sanksi: 40 }, { jalur: 'lapor', n: 'SPT Masa PPh 21/26', m: 1, st: 'lewat', sanksi: 100 }], { skor: 25, tinggi: 1 }, [{ m: 1, st: 'BELUM' }]);
+  assert.deepEqual([st(L)['U-3'], st(L)['U-4'], st(L)['L-1'], st(L)['S-2'], st(L)['U-7']], ['BELUM', 'BELUM', 'PERIKSA', 'PERIKSA', 'PERIKSA']);
+  assert.match(L[4][3], /^2 SPT belum dilapor, perkiraan sanksi Rp600$/);
+  assert.match(app, /'No bukti potong dari pelanggan'\];window\.__UPCOLS/);
+});

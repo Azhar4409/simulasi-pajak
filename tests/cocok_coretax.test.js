@@ -180,3 +180,18 @@ test('uji kewajiban: tanpa angka Coretax tidak pernah disebut cocok', () => {
   assert.deepEqual([h({ b: 5, st: 'Belum lapor' }), h({ perlu: true }), h({}), h({ b: 5, berakhir: false }), h({ b: 5, c: 5, st: 'Sama' }), h({ b: 5, c: 9000, st: 'Beda' }), h({ b: 5, c: 9000, st: 'Dijelaskan' }), h({ c: 0, st: 'Sama', perlu: true }), h({ c: 0, st: 'Sama' })],
     ['belum', 'belum', 'tidak', 'nanti', 'cocok', 'beda', 'jelas', 'cocok', 'tidak']);
 });
+
+test('retur berpasangan dengan nota retur, uang muka mengurangi faktur pelunasan', () => {
+  const x = (id, tgl, dpp, extra) => ({ id, tgl, mitra: 'PT A', jenis: 'Lain', no: '', dpp, ppn: dpp * .11, ...extra }), masa = d => +d.tgl.slice(5, 7);
+  const L = [x(1, '2026-01-07', 5e6, { um: { arah: 'J' }, no: 'DP-1' }), x(2, '2026-01-10', 54e6, { jenis: 'Penjualan', no: 'INV-1' }), x(3, '2026-01-11', -5e6, { um: { arah: 'J', pakai: 1 }, potJ: 'Penjualan', potRef: 'INV-1' }), x(4, '2026-01-15', -4.5e6, { retur: { arah: 'J' }, no: 'RJ-1' }), x(5, '2026-02-02', -1e6, { um: { pakai: 1 }, potJ: 'Penjualan', potRef: 'INV-1' })];
+  const D1 = CC.dokFaktur(L, masa);
+  assert.deepEqual(D1.map(d => [d.id, Math.round(d.ppn)]), [[1, 550000], [2, 5390000], [4, -495000]]);
+  assert.equal(Math.round(L[1].ppn), 5940000, 'transaksi asal tidak ikut berubah');
+  const B = [['F1', '2026-01-07', 5e6], ['F2', '2026-01-10', 49e6], ['NR', '2026-01-15', -4.5e6]].map(([no, tgl, dpp]) => ({ no, tgl, nama: 'PT A', dpp, ppn: dpp * .11 }));
+  const O2 = { no: d => d.nfp, rno: r => r.no, v: d => d.ppn, rv: r => r.ppn, sama: (d, r) => d.mitra === r.nama, tanpaNama: () => false, md: masa, mr: masa };
+  assert.deepEqual(CC.pasangkan(D1, B, O2).pairs.map(p => [p.d.id, p.r.no]).sort(), [[1, 'F1'], [2, 'F2'], [4, 'NR']]);
+  /* nilai minus tidak pernah dipasangkan dengan faktur biasa */
+  assert.equal(CC.pasangkan([D1[2]], [B[0]], O2).pairs.length, 0);
+  assert.match(CC.saran({ jenis: 'buku', efek: -1, d: { v: -1 } }, 'ppnM'), /nota retur/);
+  assert.match(CC.saran({ jenis: 'coretax', efek: 1, r: { v: -1 } }, 'ppnK'), /retur penjualan/);
+});

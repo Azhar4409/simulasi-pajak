@@ -21,6 +21,17 @@
     return v;
   }
 
+  /* Dokumen buku yang pasangannya satu faktur atau nota retur di Coretax. Uang muka yang dipakai di masa notanya mengurangi faktur nota itu
+     (faktur uang muka dan faktur pelunasan dibuat terpisah). Retur tetap berdiri sendiri dan nilainya minus. */
+  function dokFaktur(L, masa) {
+    const pakai = x => !!(x.um && x.um.pakai), out = L.filter(x => !pakai(x)).map(x => ({ ...x }));
+    L.filter(pakai).forEach(p => {
+      const n = out.find(x => x.jenis === p.potJ && x.no === p.potRef && x.mitra === p.mitra && masa(x) === masa(p));
+      if (n) { n.ppn += p.ppn; n.dpp += p.dpp; }
+    });
+    return out.filter(x => x.ppn >= .5 || (x.retur && x.ppn <= -.5));
+  }
+
   /* ---------- pasangan dokumen buku dengan baris Coretax ----------
      o: {no(d), rno(r), v(d), rv(r), sama(d, r), tanpaNama(d), md(d), mr(r)}. Hasil pairs: {d, r, how, yakin} */
   function pasangkan(D, R, o) {
@@ -48,7 +59,7 @@
     /* 5. pihak sama, tanggal berdekatan, nilai berbeda */
     D.forEach(d => {
       if (pd.has(d)) return;
-      const f = (x, r) => o.sama(x, r) && hari(r.tgl, x.tgl) <= 10, L = bebasR().filter(r => f(d, r));
+      const f = (x, r) => o.sama(x, r) && hari(r.tgl, x.tgl) <= 10 && (o.rv(r) < 0) === (o.v(x) < 0), L = bebasR().filter(r => f(d, r));
       if (!L.length) return;
       const r = L.slice().sort((a, b) => Math.abs(o.rv(a) - o.v(d)) - Math.abs(o.rv(b) - o.v(d)))[0];
       const besar = Math.max(Math.abs(o.rv(r)), Math.abs(o.v(d)));
@@ -108,6 +119,10 @@
   const DOK = { ppnK: 'faktur', ppnM: 'faktur', pph: 'bukti potong' };
   function saran(s, pos) {
     const dok = DOK[pos] || 'dokumen';
+    if (/^ppn/.test(pos) && s.efek && ((s.jenis === 'buku' && s.d.v < 0) || (s.jenis === 'coretax' && s.r.v < 0))) {
+      if (s.jenis === 'buku') return pos === 'ppnM' ? 'Buat nota returnya di Coretax, lalu buat pembetulan SPT.' : 'Minta pembeli membuat nota retur di Coretax, lalu buat pembetulan SPT.';
+      return pos === 'ppnM' ? 'Nota retur Anda belum tercatat. Bila memang terjadi, catat retur pembeliannya.' : 'Pembeli sudah membuat nota retur. Bila memang terjadi, catat retur penjualannya.';
+    }
     switch (s.jenis) {
       case 'nilai': return pos === 'ppnM' ? 'Cek tagihan dan faktur pemasok. Bila buku yang salah, buat usulan koreksi. Bila fakturnya salah, minta faktur pengganti.'
         : `Cek ${dok}nya. Bila buku yang salah, buat usulan koreksi. Bila ${dok}nya salah, betulkan di Coretax lalu buat pembetulan SPT.`;
@@ -168,5 +183,5 @@
     return out;
   }
 
-  root.CocokCoretax = Object.freeze({ AMBANG, SUMBER, KATEGORI, ambang, periksaAmbang, pasangkan, tebak, sebab, saran, status, hasilUji, jelaskan, cabut, koreksi, kode, digit });
+  root.CocokCoretax = Object.freeze({ AMBANG, SUMBER, KATEGORI, ambang, periksaAmbang, dokFaktur, pasangkan, tebak, sebab, saran, status, hasilUji, jelaskan, cabut, koreksi, kode, digit });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -259,3 +259,11 @@ test('core: surat yang tidak lengkap tidak bisa disetujui lewat jalan lain', asy
   await c.simpan(c.buku({ sp2dk: [s] }));
   await c.salah(c.buku({ sp2dk: [{ ...s, st: 'setuju', setuju: { oleh: 'x' }, riwayat: [...s.riwayat, { a: 'setuju' }] }] }), /belum lengkap/);
 });
+
+test('uang muka pelanggan dan retur yang uangnya dikembalikan ikut di arus kas peredaran', () => {
+  const um = (dpp, ppn, pakai, arah = 'J') => ({ um: { arah, dpp, ppn, ...(pakai ? { pakai: 1 } : {}) } }), rt = (sel, arah = 'J') => ({ retur: { arah, sel, dpp: 100, ppn: 11 } });
+  assert.equal(Eku.kasMuka([um(5000, 550), um(5000, 550, true), um(9000, 990, false, 'B')]), 5550);
+  assert.equal(Eku.kasMuka([um(5000, 0)]), 0);
+  assert.equal(Eku.kasMuka([um(5000, 0), um(5000, 0, true)]), 5000);
+  assert.equal(Eku.kasMuka([rt('potong'), rt('Bank'), rt('Kas', 'B')]), -111);
+});

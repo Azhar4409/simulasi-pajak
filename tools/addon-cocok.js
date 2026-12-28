@@ -27,7 +27,9 @@ function semuaDok(){if(SIMPAN.a===docs[0]&&SIMPAN.n===docs.length)return SIMPAN;
 window.__dokPajak=k=>{const L=semuaDok()[k]||[];if(!PSL[k]||!window.__bupotRows||SS().pid==='contoh'||L.every(x=>x.nbp))return L;
  const no=new Map(window.__bupotRows().filter(b=>b.no&&b.jenis===PSL[k]).map(b=>[b.id,b.no]));return L.map(x=>x.nbp||!no.has(x.id)?x:{...x,nbp:no.get(x.id)})};
 window.__bagianKoreksi=(k,id)=>semuaDok().bagian[k.replace('unif','pph')+'|'+id]||[];
-window.__berfaktur=x=>x.ppn>0&&(B.mitraNo(x.mitra).length===16||(x.jenis==='Lain'&&!!CC.kode(x.nfp)));
+window.__berfaktur=x=>(x.ppn>0||!!x.retur)&&(B.mitraNo(x.mitra).length===16||(x.jenis==='Lain'&&!!CC.kode(x.nfp)));
+
+window.__dokFaktur=k=>{const L=CC.dokFaktur(window.__dokPajak(k),blnTgl);return k==='ppnK'?L.filter(window.__berfaktur):L};
 
 /* ---------- satu cara memasangkan untuk semua layar ---------- */
 const opsi=o=>({...o,sama:(d,r)=>B.samePartner(d.mitra,r.npwp,r.nama),tanpaNama:d=>!d.mitra||d.mitra==='–',md:blnTgl,mr:r=>r.m||blnTgl(r)});
@@ -42,8 +44,8 @@ window.__pasangFM=(D,rows,C)=>{const h=CC.pasangkan(D,rows,opsi(OFM)),pakai=new 
 const pasalDari=k=>/^unif/.test(k)?k.slice(4):'';
 const posDok=k=>/^unif/.test(k)?'pph':k;
 function bahan(k){const C=B.CK(),p=pasalDari(k);
- if(k==='ppnK')return {D:window.__dokPajak('ppnK').filter(window.__berfaktur),R:C.fk,o:OFM,up:'fk'};
- if(k==='ppnM')return {D:window.__dokPajak('ppnM').filter(x=>x.ppn>0),R:C.fm.filter(r=>!r.ign),o:OFM,up:'fm'};
+ if(k==='ppnK')return {D:window.__dokFaktur('ppnK'),R:C.fk,o:OFM,up:'fk'};
+ if(k==='ppnM')return {D:window.__dokFaktur('ppnM'),R:C.fm.filter(r=>!r.ign),o:OFM,up:'fm'};
  if(p)return {D:window.__dokPajak('pph'+p).filter(x=>x.pph>0),R:C.bpd.filter(r=>window.__uniC(r.jenis)===p),o:{no:d=>d.nbp,rno:r=>r.no,v:d=>d.pph,rv:r=>r.pph},up:'bpd'};
  if(k==='bp')return {D:window.__dokPajak('hak'),R:C.bp.filter(r=>!r.ign),o:{no:d=>d.nbp,rno:r=>r.no,v:d=>d.pphPel,rv:r=>r.pph},up:'bp'};
  return null}
@@ -68,7 +70,7 @@ function aksi(s,k,i){const d=s.d,L=[];
   if(u)L.push('<a class="btn s o" href="#verifikasi">Menunggu persetujuan</a>');
   else if(z)L.push(`<small class="hint">Sudah dikoreksi di ${BLNL[mon(z.tgl)-1]}</small>`);
   else if(s.yakin&&boleh('transaction:create'))L.push(`<button type="button" class="btn s" data-cc="koreksi" data-i="${i}">Buat usulan koreksi</button>`)}
- if(s.jenis==='coretax'&&k==='ppnM'&&boleh('transaction:create'))L.push('<a class="btn s o" href="#jual">Catat pembelian</a>');
+ if(s.jenis==='coretax'&&k==='ppnM'&&boleh('transaction:create'))L.push(s.r.v<0?'<a class="btn s o" href="#transaksi-lain">Catat retur pembelian</a>':'<a class="btn s o" href="#jual">Catat pembelian</a>');
  if(k==='bp')L.push('<a class="btn s o" href="#bupot-pelanggan">Bukti potong pelanggan</a>');
  if(d)L.push(`<button type="button" class="btn s o" data-sim="ck-buka" data-no="${esc(d.x.no||d.x.vch||'')}">Buka transaksi</button>`);
  return L.join(' ')||'–'}
