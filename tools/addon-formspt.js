@@ -8,7 +8,7 @@ const pilihM=()=>`<label class="hint" style="display:inline-flex;gap:8px;align-i
 
 /* ---------- tiga SPT, satu cara kerja. tb: lampiran yang disimpan di daftar milik Uji kewajiban ---------- */
 const NM={dppK:'DPP penyerahan',ppnK:'PPN keluaran',dppM:'DPP masukan',ppnM:'PPN masukan',pph23:'PPh 23',pph42:'PPh 4(2)',pph22:'PPh 22',pph26:'PPh 26',pph:'PPh 21/26 dipotong'};
-const SK={'dk-ppn':{F:FormSpt.ppn,J:PPN,sim:'ppn',tb:{A2:'fk',B2:'fm'},berkas:['spt-ppn','fk','fm','pib'],desk:'Isi SPT yang dilaporkan di Coretax, disusun seperti formulir resminya: Induk dan lampiran A1 sampai C.',
+const SK={'dk-ppn':{F:FormSpt.ppn,J:PPN,sim:'ppn',tb:{A2:'fk',B2:'fm'},dok:{spt:'spt-ppn',kb:m=>{const z=window.__kkp.susun().ppn[m];return z&&z.spt&&z.spt.kb||0},daftar:{fk:'A2',fm:'B2'},pajak:['PPN'],lain:['pib']},desk:'Isi SPT yang dilaporkan di Coretax, disusun seperti formulir resminya: Induk dan lampiran A1 sampai C.',
   tab:f=>f+' '+FormSpt.LAMPIRAN[f].nama,ket:D=>' Jumlahnya masuk ke Induk butir '+D.induk+'.',ringkas:n=>({IC:[n.dppK],IIIA:[null,null,n.ppnK],IIG:[n.dppM]}),catRingkas:n=>'PPN masukan yang tercatat Rp'+rp(+n.ppnM||0)+', belum termasuk kompensasi.',tanpa:h=>h.tanpa.A2+h.tanpa.B2?(h.tanpa.A2+h.tanpa.B2)+' faktur nomornya tidak 17 angka atau kode transaksinya tidak dikenali, jadi belum masuk ke baris mana pun.':'',
   wajib:(f,r)=>r.tgl&&(r.nfp||r.no)&&(r.dpp||r.ppn)?'':'Isi nomor, tanggal, dan nilainya dulu',kaki:'Kolom dan rumusnya sama di PER-12/PJ/2026 yang berlaku sejak 1 Oktober 2026.'},
  'dk-uni':{F:FormSpt.uni,J:UNI_,sim:'uni',tb:{D1A:'bpd',D1B:'bpd'},berkas:['spt-uni','bpd'],desk:'PPh 4(2), 15, 22, 23, dan 26 dilaporkan dalam satu SPT. Susunannya seperti formulir resminya: Induk, Daftar-I, Daftar-II, dan Lampiran-I.',
@@ -76,9 +76,9 @@ const unggah=()=>bisa()?window.__bsLayar():'<p class="note" style="margin:0 0 16
 function halForm(key){const k=SK[key],m=kini(),s=sptM(k.J,m),FM=FMx(k),t=FM.includes((ST.fsF||{})[key])?ST.fsF[key]:'I',ciri=f=>{const n=barisL(k,f,m).length;return n?` <small>${n}</small>`:''};
  return ph('Pajak',k.J,k.desk,pilihM())+
  (key==='dk-ppn'&&SS().setup.pkp===false?'<p class="note" style="margin:0 0 16px">Perusahaan ini bukan PKP, jadi biasanya tidak ada SPT Masa PPN.</p>':'')+
- kartuStatus(k.J,m,s)+unggah()+
+ (k.dok?window.__dokKartu(m,k,bisa()):kartuStatus(k.J,m,s)+unggah())+
  `<div class="chips fsC" role="group" aria-label="Bagian ${k.J}">${[['I','Induk'],...FM.map(f=>[f,k.tab(f)])].map(([q,l])=>`<button type="button" class="chip${t===q?' on':''}" data-fs="tab" data-f="${q}" aria-pressed="${t===q}">${esc(l)}${q==='I'?'':ciri(q)}</button>`).join('')}</div>`+
- (t==='I'?kartuInduk(k,m,s):kartuL(k,t,m))+kartuCocok(k,m,s)+window.__dokBerkas(m,k.berkas)+
+ (t==='I'?kartuInduk(k,m,s):kartuL(k,t,m))+kartuCocok(k,m,s)+(k.dok?'':window.__dokBerkas(m,k.berkas))+
  `<p class="hint" style="margin-top:12px">Susunan formulir mengikuti lampiran PER-11/PJ/2025. ${k.kaki}</p>`}
 
 function halNtpn(){const m=kini(),L=SETOR.filter(s=>s.masa===m);
@@ -112,10 +112,12 @@ function simpanInduk(f){const E=ST.fsE,m=E.m,k=SK[kunciS(E.J)],s=sptM(k.J,m),r=k
  ST.fsE=null;beres('Mengisi rincian '+k.J,BLNL[m-1]+' '+Y,'Induk SPT disimpan')}
 
 const tabelExcel=async file=>{const X=await loadXLSX(),wb=X.read(await file.arrayBuffer(),{type:'array',cellDates:true,raw:/\.csv$/i.test(file.name)});return X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''})};
+async function bacaL(k,f,file){const h=k.F.dariTabel(f,await tabelExcel(file));
+ if(h.salah.length)throw new Error('Belum disimpan. Perbaiki '+h.salah.slice(0,5).join(', ')+(h.salah.length>5?' dan '+(h.salah.length-5)+' lainnya':'')+'.');if(!h.rows.length)throw new Error('Tidak ada baris yang berisi.');return h.rows}
+window.__bacaLamp=(j,f,file)=>bacaL(SK[kunciS(j)],f,file);
 async function unggahL(t){const k=aktif(),f=t.dataset.fsx,file=t.files[0],m=kini(),pid=SS().pid;if(!jaga())return;
- try{const h=k.F.dariTabel(f,await tabelExcel(file));if(SS().pid!==pid)return;
-  if(h.salah.length)throw new Error('Belum disimpan. Perbaiki '+h.salah.slice(0,5).join(', ')+(h.salah.length>5?' dan '+(h.salah.length-5)+' lainnya':'')+'.');if(!h.rows.length)throw new Error('Tidak ada baris yang berisi.');
-  const l=k.F.LAMPIRAN[f].label;taruhL(k,f,m,h.rows,file.name);beres('Mengunggah lampiran '+k.J,l+' · '+BLNL[m-1]+' · '+h.rows.length+' baris',h.rows.length+' baris masuk ke '+l)}
+ try{const rows=await bacaL(k,f,file);if(SS().pid!==pid)return;
+  const l=k.F.LAMPIRAN[f].label;taruhL(k,f,m,rows,file.name);beres('Mengunggah lampiran '+k.J,l+' · '+BLNL[m-1]+' · '+rows.length+' baris',rows.length+' baris masuk ke '+l)}
  catch(e){t.value='';toast(e.message)}}
 async function format(sk,f){const lb=sk.F.LAMPIRAN[f].label,K=sk.F.LAMPIRAN[f].kolom,X=await loadXLSX(),C={nama:'PT Contoh',namaB:'PT Contoh Pembeli',npwp:'0000000000000000',npwpB:'0000000000000000',nfp:'04002600000000009',no:'010999',tgl:Y+'-01-15',dpp:12000000,nl:11000000,ppn:1320000,bm:0,ganti:'',tipe:'001',ket:f==='A1'?sk.F.KET.A1[0]:'',...(sk.contoh?{fas:'Tanpa Fasilitas',up:'',nitku:'',status:'NORMAL',akun:'',akunB:'',...sk.contoh,...(f==='L3'?sk.contohL3:{})}:{})},ws=X.utils.aoa_to_sheet([K.map(k=>k[1]),K.map(k=>C[k[0]])]);
  ws['!cols']=K.map(k=>({wch:Math.min(34,k[1].length+2)}));const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,lb.slice(0,31));await saveFile('Format_'+lb.replace(/\W+/g,'_')+'.xlsx',new Uint8Array(X.write(wb,{bookType:'xlsx',type:'array'})),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}

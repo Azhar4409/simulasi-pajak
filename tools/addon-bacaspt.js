@@ -50,12 +50,14 @@ function kartu(p,i){const q=periksa(p),ls=lampN(p),sl=susul(p,q),J=nmJ(p),thn=p.
  ${q.sudah?'':`<div class="form" style="margin-bottom:10px">${!thn&&(!p.masa||p.pilih)?`<label>Masa<select data-bs="${i}|masa"><option value="0">pilih masa</option>${BLNL.map((x,m)=>`<option value="${m+1}"${p.masa===m+1?' selected':''}>${x}</option>`).join('')}</select></label>`:''}<label>Nomor BPE<input data-bs="${i}|bpe" value="${esc(p.bpe||'')}" autocomplete="off"></label><label>Tanggal lapor<input type="date" max="${SIM.HARI}" data-bs="${i}|lapor" value="${esc(p.lapor||'')}"></label></div>
  ${tbl(thn?['Isian','>Menurut SPT']:['Isian','>Menurut SPT','>Menurut pembukuan','Hasil'],isi,'stack')}`}
  <div class="acts" style="margin-top:12px">${sl?`<button type="button" class="btn" data-bsa="susul" data-i="${i}">Simpan rincian formulirnya</button>`:''}${q.sudah?'':`<button type="button" class="btn" data-bsa="simpan" data-i="${i}"${n?' disabled':''}>Simpan SPT ini</button>`}<button type="button" class="btn o" data-bsa="buang" data-i="${i}">${q.sudah?'Tutup':'Batal'}</button></div></div>`}
-function layar(){const h=st(),siap=h.L.filter(p=>{const q=periksa(p);return !q.sudah&&!q.stop.length&&!q.cek.length}).length;
+function layar(ringkas){const h=st(),siap=h.L.filter(p=>{const q=periksa(p);return !q.sudah&&!q.stop.length&&!q.cek.length}).length;
+ if(ringkas)return (h.sibuk?'<p class="note i" style="margin:0 0 16px">Membaca PDF…</p>':'')+h.gagal.map(t=>`<p class="note w" style="margin:0 0 16px">${esc(t)}</p>`).join('')+(siap>1?`<div class="acts" style="margin:0 0 16px"><button type="button" class="btn" data-bsa="semua">Simpan ${siap} yang siap</button></div>`:'')+h.L.map(kartu).join('');
  return `<div class="card" style="margin-bottom:16px"><h3>Unggah PDF SPT dari Coretax</h3><p class="hint" style="margin-top:0">Pilih PDF SPT dan BPE-nya sekaligus, boleh beberapa masa. Angkanya terbaca sendiri, lalu periksa sebelum disimpan. Untuk PPN, PPh Unifikasi, PPh 21/26, dan PPh Badan.</p>
  <div class="acts" style="justify-content:flex-start"><label class="btn" style="cursor:pointer">${h.sibuk?'Membaca…':'Pilih PDF'}<input type="file" id="bsIn" multiple accept=".pdf,application/pdf" style="display:none"${h.sibuk?' disabled':''}></label>${siap>1?`<button type="button" class="btn o" data-bsa="semua">Simpan ${siap} yang siap</button>`:''}</div>
  ${h.gagal.map(t=>`<p class="note w" style="margin:10px 0 0">${esc(t)}</p>`).join('')}
  <p class="hint">Pakai PDF asli hasil unduh dari Coretax. Hasil scan atau foto tidak bisa dibaca, jadi isi manual di bawah.</p></div>${h.L.map(kartu).join('')}`}
-window.__bsLayar=()=>'<div id="bsHasil">'+layar()+'</div>';
+/* ringkas: hanya hasil bacaannya, karena tombol pilih berkasnya ada di kartu Dokumen masa ini */
+window.__bsLayar=ringkas=>'<div id="bsHasil">'+layar(ringkas)+'</div>';window.__bsSibuk=()=>!!st().sibuk;
 const lama=PG['upload-spt'];PG['upload-spt']=()=>{const h=lama(),i=h.indexOf('<div class="grid g21">');return i<0?h:h.slice(0,i)+window.__bsLayar()+h.slice(i)};
 
 async function terima(files,simpanan){const h=st();h.sibuk=1;h.gagal=[];rerender();const daftar=[];
