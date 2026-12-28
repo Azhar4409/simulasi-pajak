@@ -70,7 +70,7 @@
         const status = no ? (rec.st === 'terbit' && rec.konfirmasi && nomor(rec.no) === no ? 'terbit' : 'nomor') : contoh ? 'terbit' : rec.st === 'batal' ? 'batal' : rec.st === 'siap' ? 'siap' : 'draft';
         const row = {
           kunci, id: x.id, x, satu, jenis: b.jenis, akun: b.akun, orang: !!b.orang, tgl: x.tgl, masa: +x.tgl.slice(5, 7), nama,
-          bukti: b.jenis === 'PPh 21' ? (st === 'Tetap' ? (+x.tgl.slice(5, 7) === 12 ? 'BPA1' : 'BPMP') : 'BP21') : b.jenis === 'PPh 26' ? 'BPNR' : 'BPPU',
+          bukti: b.jenis === 'PPh 21' ? (st === 'Tetap' ? (+x.tgl.slice(5, 7) === 12 || (p && p.akhir === x.tgl.slice(0, 7)) ? 'BPA1' : 'BPMP') : 'BP21') : b.jenis === 'PPh 26' ? 'BPNR' : 'BPPU',
           identitas: digit((p && p.nik) || m.id), negara: m.negara || '', pegawai: p, ptkp: (p && p.ptkp) || b.ptkp || '', st,
           kop: rec.kop || teks.satu, kopDipilih: !!rec.kop, kopPilihan: teks.pilihan.length || !k.saranKop ? teks.pilihan : k.saranKop(b.akun, b.jenis), dpp: b.dpp, pph: b.pph,
           tarif: b.tarif != null ? b.tarif : b.dpp ? b.pph / b.dpp : 0, bedaRincian: b.bedaRincian || 0,

@@ -270,7 +270,7 @@
       .filter(r => (tampil || []).includes(r.a) || r.J.length || Math.abs(r.awal) >= 0.5).sort((x, y) => (x.a < y.a ? -1 : 1));
   }
 
-  /* ---------- PPh 21 pegawai di masa pajak terakhir (Desember): pajak setahun Pasal 17 dikurangi yang sudah dipotong ----------
+  /* ---------- PPh 21 pegawai di masa pajak terakhir (Desember, atau bulan berhenti bekerja): pajak setahun Pasal 17 dikurangi yang sudah dipotong ----------
      PP 58/2023 dan PMK 168/2023. bulan = lama bekerja di tahun itu; hasil kurang bisa minus (lebih potong, dikembalikan ke pegawai) */
   const PTKP21 = Object.freeze({ 'TK/0': 54e6, 'TK/1': 585e5, 'TK/2': 63e6, 'TK/3': 675e5, 'K/0': 585e5, 'K/1': 63e6, 'K/2': 675e5, 'K/3': 72e6 });
   const LAPIS17 = [[6e7, 5], [25e7, 15], [5e8, 25], [5e9, 30], [Infinity, 35]];
@@ -282,21 +282,23 @@
     pajak = Math.floor(pajak + 1e-6);
     return { bruto, bulan, jabatan, neto, ptkp: batas, pkp, pajak, sudah, kurang: pajak - sudah };
   }
-  /* R12 = baris gaji Desember, LALU = [[bulan, baris], ...] Januari sampai November (susunan g21).
+  /* R12 = baris gaji masa m (bawaan Desember), LALU = [[bulan, baris], ...] bulan-bulan sebelumnya (susunan g21).
+     ujung(nama) = bulan terakhir bekerja di tahun itu, 12 bila tidak berhenti; hanya pegawai yang ujungnya m yang dihitung.
      Mengubah l.p, l.t, r.p, r.kurang di R12. Mengembalikan {ragu: [bulan], orang: [...], berhenti: [...]} */
-  function akhirTahun21(R12, LALU, nama) {
+  function akhirTahun21(R12, LALU, nama, m0 = 12, ujung = () => 12) {
     const tetap = l => l.st !== 'Bukan pegawai', jml = (L, f) => L.reduce((s, x) => s + (+f(x) || 0), 0);
     const ragu = LALU.filter(([, R]) => R.some(r => r.v > .5 && (r.cara === 'anggapan' || r.cara === 'kosong' || (r.cara === 'buku' && !r.L.length)))).map(([m]) => m), O = new Map();
     const catat = (m, r, l, p) => {
-      const k = nama(l.n), o = O.get(k) || { n: l.n, bruto: 0, sudah: 0, B: new Set(), D: [] };
-      O.set(k, o); o.bruto += l.b; o.B.add(m); if (m === 12) { o.D.push([r, l]); o.ptkp = l.ptkp; } else o.sudah += p;
+      const k = nama(l.n); if (ujung(k) !== m0) return;
+      const o = O.get(k) || { n: l.n, bruto: 0, sudah: 0, B: new Set(), D: [] };
+      O.set(k, o); o.bruto += l.b; o.B.add(m); if (m === m0) { o.D.push([r, l]); o.ptkp = l.ptkp; } else o.sudah += p;
     };
     if (ragu.length) return { ragu, orang: [], berhenti: [] };
     LALU.forEach(([m, R]) => R.forEach(r => {
       const P = jml(r.L, l => l.p), B = jml(r.L, l => l.b);
-      r.L.filter(tetap).forEach(l => catat(m, r, l, r.cara === 'buku' && r.pot > P ? Math.round(r.pot * (P ? l.p / P : B ? l.b / B : 0)) : l.p));
+      r.L.filter(tetap).forEach(l => catat(m, r, l, r.cara === 'buku' && r.pot > P && !r.L.some(x => x.th) ? Math.round(r.pot * (P ? l.p / P : B ? l.b / B : 0)) : l.p));
     }));
-    R12.filter(r => /^(isi|master|deskripsi|buku)$/.test(r.cara)).forEach(r => r.L.filter(tetap).forEach(l => catat(12, r, l)));
+    R12.filter(r => /^(isi|master|deskripsi|buku)$/.test(r.cara)).forEach(r => r.L.filter(tetap).forEach(l => catat(m0, r, l)));
     const orang = [];
     [...O.values()].filter(o => o.D.length).forEach(o => {
       const h = pph21Setahun({ bruto: o.bruto, bulan: o.B.size, ptkp: o.ptkp, sudah: o.sudah }), B = jml(o.D, d => d[1].b);
@@ -308,8 +310,19 @@
     return { ragu, orang, berhenti: [...O.values()].filter(o => !o.D.length).map(o => ({ n: o.n, bulan: Math.max(...o.B) })) };
   }
 
+  /* PPh 21 sebulan bisa minus (pegawai berhenti dan lebih potong). Kelebihannya mengurangi setoran bulan-bulan sesudahnya.
+     v[1..12] = PPh 21 per masa. bayar = yang harus disetor, pakai = kompensasi yang dipakai, sisa = yang dibawa ke masa berikut */
+  function kompensasi21(v) {
+    const bayar = [0], pakai = [0], sisa = [0];
+    for (let m = 1; m <= 12; m++) {
+      const x = +v[m] || 0, ada = sisa[m - 1];
+      pakai[m] = Math.min(ada, Math.max(0, x)); bayar[m] = Math.max(0, x) - pakai[m]; sisa[m] = ada - pakai[m] + Math.max(0, -x);
+    }
+    return { bayar, pakai, sisa };
+  }
+
   root.PajakInti = Object.freeze({
-    pph21Setahun, akhirTahun21,
+    pph21Setahun, akhirTahun21, kompensasi21,
     mutasiPajak,
     AKUN_PPH, aturan, ppn, tarifKop, objekDariKop, cocokkanTarif, bebas, bacaJurnal, bacaDokumen, tambahRekap,
     ppnJln, sudahKompensasi, setoranJurnal, bupotJurnal, selisihBuku, periksaKesiapan, cekTarif, samarkan

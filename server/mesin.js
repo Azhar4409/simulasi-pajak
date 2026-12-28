@@ -511,8 +511,8 @@ function laporRows(){const rows=[];
  const b=SPT.find(x=>x.masa===0);const bd=(''+TAHUN.Y+'-04-30');
  rows.push(b?{jenis:('SPT Tahunan PPh Badan '+TAHUN.lalu),masa:0,due:bd,lapor:b.lapor,st:b.lapor>bd?'Terlambat '+dDiff(bd,b.lapor)+' hari':'Tepat waktu',cls:b.lapor>bd?'p-bad':'p-ok',denda:b.lapor>bd?1000000:0,bpe:b.bpe}:{jenis:('SPT Tahunan PPh Badan '+TAHUN.lalu),masa:0,due:bd,lapor:'',st:bd<HARI?'Belum lapor':'Jatuh tempo '+fd(bd),cls:bd<HARI?'p-bad':'p-warn',denda:0,potensi:bd<HARI?1000000:0,bpe:''});
  return rows}
-function bayarRows(){const rows=[];const p25=+S.setup.pph25||0;
- for(let m=1;m<=12;m++){[['PPN',PPNKB[m],dueEnd(m)],['PPh 21',TX.pph21[m],due15(m)],['PPh 23',TX.pph23[m],due15(m)],['PPh 4(2)',TX.pph42[m],due15(m)],['PPh 22',TX.pph22[m],due15(m)],['PPh 26',TX.pph26[m],due15(m)],['PPN JLN',TX.jln[m],due15(m)],['PPh 25',p25,due15(m)],...(S.setup.skema==='final'?[['PPh final 0,5%',finalBln()[m],due15(m)]]:[])].forEach(([pj,v,due])=>{
+function bayarRows(){const rows=[],K21=PajakInti.kompensasi21(TX.pph21).bayar;const p25=+S.setup.pph25||0;
+ for(let m=1;m<=12;m++){[['PPN',PPNKB[m],dueEnd(m)],['PPh 21',K21[m],due15(m)],['PPh 23',TX.pph23[m],due15(m)],['PPh 4(2)',TX.pph42[m],due15(m)],['PPh 22',TX.pph22[m],due15(m)],['PPh 26',TX.pph26[m],due15(m)],['PPN JLN',TX.jln[m],due15(m)],['PPh 25',p25,due15(m)],...(S.setup.skema==='final'?[['PPh final 0,5%',finalBln()[m],due15(m)]]:[])].forEach(([pj,v,due])=>{
    if(pj==='PPN'&&S.setup.pkp===false)return;if(pj==='PPh 25'&&S.setup.skema==='final')return;if(!v&&pj!=='PPN')return;
    const ss=SETOR.filter(x=>x.pajak===pj&&x.masa===m);const s=ss[ss.length-1];const paid=ss.reduce((a,x)=>a+x.nilai,0);const late=s?Math.max(0,dDiff(due,s.tgl)):0;const bln=late>0?Math.ceil(late/30):0;
    let st,cls;if(!v){st='Nihil';cls='p-mute'}else if(s&&paid+1000<v){st='Kurang setor '+rp(v-paid);cls='p-bad'}else if(s){st=late>0?'Telat '+late+' hari':'Tepat waktu';cls=late>0?'p-bad':'p-ok'}else if(due<HARI){st='Belum setor';cls='p-bad'}else{st='Jatuh tempo '+fd(due);cls=dDiff(HARI,due)<=31?'p-warn':'p-mute'}

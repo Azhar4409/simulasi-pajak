@@ -60,3 +60,23 @@ test('jurnal gaji Desember yang lebih potong mendebit utang PPh 21', () => {
   assert.match(app, /x\.pph<0\?\[PPH_AK\[x\.pphJ\],-x\.pph,0\]/);
   assert.match(app, /if\(a==='semua'\)[\s\S]{0,700}S\(\)\.docs\.find\(d=>d\.id===r\.id\)/);
 });
+
+test('berhenti di Juni: setahun dihitung di bulan itu, 6 bulan bekerja, pegawai lain tetap TER', () => {
+  const L = lalu('Andi', 'K/1', 10e6, 150000, 1600000).slice(0, 5).map(([m, r]) => [m, [...r, baris('Rina', 'TK/0', 6e6, 45000)]]);
+  const R = [baris('Andi', 'K/1', 10e6, 150000), baris('Rina', 'TK/0', 6e6, 45000)];
+  const q = PI.akhirTahun21(R, L, N, 6, n => (N(n) === 'andi' ? 6 : 12));
+  assert.deepEqual([R[0].p, R[1].p, q.orang.length], [-2000000, 45000, 1]);
+  const o = q.orang[0]; assert.deepEqual([o.bulan, o.bruto, o.jabatan, o.pkp, o.pajak, o.sudah], [6, 70e6, 3e6, 4e6, 200000, 2200000]);
+});
+
+test('Desember: yang sudah berhenti di Juni tidak dihitung lagi', () => {
+  const L = lalu('Andi', 'K/1', 10e6, 150000, 1600000).slice(0, 6), R = [baris('Rina', 'TK/0', 6e6, 45000)];
+  const q = PI.akhirTahun21(R, L, N, 12, n => (N(n) === 'andi' ? 6 : 12));
+  assert.deepEqual(salin([q.orang.map(o => o.n), q.berhenti.length]), [['Rina'], 0]);
+});
+
+test('kelebihan PPh 21 dikompensasikan ke masa berikutnya sampai habis', () => {
+  const k = salin(PI.kompensasi21([0, 100, -250, 80, 90, 100, 50, 0, 0, 0, 0, 0, -20]));
+  assert.deepEqual(k.bayar.slice(1), [100, 0, 0, 0, 20, 50, 0, 0, 0, 0, 0, 0]);
+  assert.deepEqual(k.sisa.slice(1, 6), [0, 250, 170, 80, 0]); assert.equal(k.sisa[12], 20);
+});

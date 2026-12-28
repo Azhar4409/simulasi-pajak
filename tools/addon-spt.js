@@ -18,7 +18,7 @@ function setoran(m,j){const P=PJ[j],ini=x=>x.tgl&&+x.tgl.slice(0,4)===Y,dep=x=>m
   if(x.sub==='Bayar pajak')return +x.masa===q&&P.includes(x.pajak)?[{id:x.id,pajak:x.pajak,tgl:x.tgl,nilai:jml(x.jl||[],l=>/^1101/.test(l[0])?0:l[1]),ntpn:x.ntpn||''}]:[];
   return PI.bebas(x)?PI.bacaDokumen(x).setor.filter(s=>s.masa===q&&P.includes(s.pajak)).map(s=>({id:x.id,pajak:s.pajak,tgl:x.tgl,nilai:s.nilai,ntpn:x.ntpn||''})):[]})}
 const nilaiBuku=(j,m)=>{const v=fromBuku(j,m),o={};Object.entries(v).forEach(([k,x])=>o[k]=R(+x||0));if(j==='SPT Masa PPh Unifikasi')window.__uniTot(o);return o};
-function satu(j,m){const nilai=nilaiBuku(j,m),bersih=nilai.ppnK-nilai.ppnM,kb=j==='SPT Masa PPN'?Math.max(0,PPNKB[m]||0):nilai.pph||0,set=setoran(m,j);
+function satu(j,m){const nilai=nilaiBuku(j,m),bersih=nilai.ppnK-nilai.ppnM,kb=j==='SPT Masa PPN'?Math.max(0,PPNKB[m]||0):/21/.test(j)?PajakInti.kompensasi21(TX.pph21).bayar[m]:nilai.pph||0,set=setoran(m,j);
  return SM.baca({jenis:j,masa:m,alur:SS().sptAlur,spt:SS().spt.find(s=>s.jenis===j&&s.masa===m)||null,nilai,kb,kompensasi:j==='SPT Masa PPN'?Math.max(0,bersih-Math.max(0,PPNKB[m]||0)):0,lebih:j==='SPT Masa PPN'?Math.max(0,-bersih):0,disetor:jml(set,s=>s.nilai),set,contoh:contoh(),ambang:window.__ambang(),due:j==='SPT Masa PPN'?dueEnd(m):due20(m),ada:window.__adaObjek(j,m)})}
 const tanpaDraf=m=>SS().drafts.filter(x=>x.tgl&&x.tgl.slice(0,7)===akhir(m).slice(0,7)).length;
 function syarat(r){const m=r.masa,o={npwp:SS().setup.npwp,akhirMasa:akhir(m),hariIni:SIM.HARI,draf:tanpaDraf(m),dikunci:!!SS().setup.kunci&&SS().setup.kunci>=akhir(m)};
