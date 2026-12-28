@@ -80,3 +80,34 @@ test('kelebihan PPh 21 dikompensasikan ke masa berikutnya sampai habis', () => {
   assert.deepEqual(k.bayar.slice(1), [100, 0, 0, 0, 20, 50, 0, 0, 0, 0, 0, 0]);
   assert.deepEqual(k.sisa.slice(1, 6), [0, 250, 170, 80, 0]); assert.equal(k.sisa[12], 20);
 });
+
+/* ---------- file BPA1 ---------- */
+const NIK = '1234567890123456', PEG = [{ n: 'Andi', nik: NIK, ptkp: 'K/1', st: 'Tetap', pos: 'Gudang & Kirim', kop: '21-100-01' }];
+const gaji = (m, b, ket, a = '5311-01') => baris('Andi', 'K/1', b, 0, { a, x: { ket, tgl: `2026-${String(m).padStart(2, '0')}-25` } });
+const bpa1 = (akhir, o = {}, sisip = []) => {
+  const L = Array.from({ length: akhir - 1 }, (_, i) => [i + 1, [gaji(i + 1, 10e6, 'Gaji'), ...sisip.filter(s => s[0] === i + 1).map(s => gaji(...s))]]);
+  const q = PI.akhirTahun21([gaji(akhir, 10e6, 'Gaji')], L, N, akhir, () => akhir);
+  return salin(PI.bpa1({ orang: q.orang, cari: n => PEG.find(p => p.n === n), npwp: '0012345678901234', tahun: 2026, ...o }));
+};
+
+test('BPA1: berhenti Juni, THR dan lembur masuk kolomnya, jumlah kolom sama dengan bruto', () => {
+  const h = bpa1(6, {}, [[3, 10e6, 'THR Idulfitri', '5311-02'], [4, 5e5, 'Lembur April', '5311-02'], [5, 1e6, '', '5311-02']]), v = h.baris[0].v;
+  assert.deepEqual(h.galat, []); assert.equal(h.catatan.length, 1); assert.match(h.catatan[0], /tanpa keterangan.*Mei/);
+  assert.deepEqual([v.TaxPeriodMonthStart, v.TaxPeriodMonthEnd, v.StatusOfWithholding, v.NumberOfMonths, v.WithholdingDate], [1, 6, 'PartialYear', 0, '2026-06-25']);
+  assert.deepEqual([v.SalaryPensionJhtTht, v.TantiemBonusThr, v.OtherBenefit, h.baris[0].bruto], [60e6, 11e6, 5e5, 715e5]);
+  assert.equal(v.Article21IncomeTax, 0); assert.equal(v.IDPlaceOfBusinessActivity, '0012345678901234000000');
+});
+
+test('BPA1: urutan elemen XML mengikuti skema A1Bulk DJP, setahun penuh memakai FullYear', () => {
+  const x = bpa1(12).xml, el = [...x.slice(x.indexOf('<A1>') + 4).matchAll(/<([A-Za-z0-9]+)[ >]/g)].map(m => m[1]);
+  assert.deepEqual(el, 'WorkForSecondEmployer TaxPeriodMonthStart TaxPeriodMonthEnd TaxPeriodYear CounterpartOpt CounterpartPassport CounterpartTin TaxExemptOpt StatusOfWithholding CounterpartPosition TaxObjectCode NumberOfMonths SalaryPensionJhtTht GrossUpOpt IncomeTaxBenefit OtherBenefit Honorarium InsurancePaidByEmployer Natura TantiemBonusThr PensionContributionJhtThtFee Zakat PrevWhTaxSlip TaxCertificate Article21IncomeTax IDPlaceOfBusinessActivity WithholdingDate'.split(' '));
+  assert.match(x, /<StatusOfWithholding>FullYear</); assert.match(x, /<TIN>0012345678901234<\/TIN>/); assert.match(x, /Gudang &amp; Kirim/);
+});
+
+test('BPA1: XML ditolak bila NIK, data pegawai, atau NPWP belum lengkap; tidak tetap tidak ikut', () => {
+  const g = o => { const h = bpa1(6, o); assert.equal(h.xml, ''); return h.galat.join(); };
+  assert.match(g({ cari: () => ({ ...PEG[0], nik: '123' }) }), /NIK belum 16 digit/);
+  assert.match(g({ cari: () => null }), /belum ada di Pihak lain/);
+  assert.match(g({ npwp: '' }), /NPWP perusahaan/);
+  const t = bpa1(6, { cari: () => ({ ...PEG[0], st: 'Tidak tetap' }) }); assert.deepEqual([t.baris.length, t.xml], [0, '']); assert.match(t.catatan[0], /BP21/);
+});

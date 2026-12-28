@@ -290,8 +290,8 @@
     const ragu = LALU.filter(([, R]) => R.some(r => r.v > .5 && (r.cara === 'anggapan' || r.cara === 'kosong' || (r.cara === 'buku' && !r.L.length)))).map(([m]) => m), O = new Map();
     const catat = (m, r, l, p) => {
       const k = nama(l.n); if (ujung(k) !== m0) return;
-      const o = O.get(k) || { n: l.n, bruto: 0, sudah: 0, B: new Set(), D: [] };
-      O.set(k, o); o.bruto += l.b; o.B.add(m); if (m === m0) { o.D.push([r, l]); o.ptkp = l.ptkp; } else o.sudah += p;
+      const o = O.get(k) || { n: l.n, bruto: 0, sudah: 0, B: new Set(), D: [], R: [] };
+      O.set(k, o); o.bruto += l.b; o.B.add(m); o.R.push({ m, b: l.b, a: r.a || '', ket: (r.x && r.x.ket) || '', tgl: (r.x && r.x.tgl) || '' }); if (m === m0) { o.D.push([r, l]); o.ptkp = l.ptkp; } else o.sudah += p;
     };
     if (ragu.length) return { ragu, orang: [], berhenti: [] };
     LALU.forEach(([m, R]) => R.forEach(r => {
@@ -304,7 +304,7 @@
       const h = pph21Setahun({ bruto: o.bruto, bulan: o.B.size, ptkp: o.ptkp, sudah: o.sudah }), B = jml(o.D, d => d[1].b);
       let sisa = h.kurang;
       o.D.forEach(([, l], i) => { l.p = i === o.D.length - 1 ? sisa : Math.round(h.kurang * l.b / B); sisa -= l.p; l.t = l.b ? l.p / l.b * 100 : 0; l.th = h; });
-      orang.push({ n: o.n, kode: o.ptkp, ...h });
+      orang.push({ n: o.n, kode: o.ptkp, awal: Math.min(...o.B), akhir: m0, R: o.R, ...h });
     });
     R12.forEach(r => { if (!r.L.some(l => l.th)) return; const p = jml(r.L, l => l.p); if (r.cara === 'buku') r.kurang = p - r.pot; else r.p = p; });
     return { ragu, orang, berhenti: [...O.values()].filter(o => !o.D.length).map(o => ({ n: o.n, bulan: Math.max(...o.B) })) };
@@ -321,8 +321,46 @@
     return { bayar, pakai, sisa };
   }
 
+  /* ---------- BPA1 ----------
+     Kolom menurut template DJP "BPA1 Excel to XML" (sheet DATA, urutan Excel) dan nama elemennya di skema A1Bulk.
+     Urutan XML berbeda satu tempat: StatusOfWithholding sebelum CounterpartPosition dan TaxObjectCode. */
+  const BPA1_KOLOM = [['Pemberi Kerja Selanjutnya', 'WorkForSecondEmployer'], ['Masa Pajak Awal', 'TaxPeriodMonthStart'], ['Masa Pajak Akhir', 'TaxPeriodMonthEnd'], ['Tahun Pajak', 'TaxPeriodYear'], ['WNI/WNA', 'CounterpartOpt'], ['No. Paspor', 'CounterpartPassport'], ['NPWP', 'CounterpartTin'], ['Status PTKP', 'TaxExemptOpt'], ['Posisi', 'CounterpartPosition'], ['Kode Objek Pajak', 'TaxObjectCode'], ['Status Bukti Potong', 'StatusOfWithholding'], ['Jumlah Bulan Bekerja', 'NumberOfMonths'], ['Gaji', 'SalaryPensionJhtTht'], ['Opsi Gross Up', 'GrossUpOpt'], ['Tunjangan PPh', 'IncomeTaxBenefit'], ['Tunjangan Lainnya / Lembur', 'OtherBenefit'], ['Honorarium', 'Honorarium'], ['Asuransi', 'InsurancePaidByEmployer'], ['Natura', 'Natura'], ['Tantiem, Bonus, Gratifikasi, THR', 'TantiemBonusThr'], ['Iuran Pensiun atau Biaya THT/JHT', 'PensionContributionJhtThtFee'], ['Zakat', 'Zakat'], ['Nomor Bukti Potong Sebelumnya', 'PrevWhTaxSlip'], ['Fasilitas Pajak', 'TaxCertificate'], ['PPh Pasal 21*', 'Article21IncomeTax'], ['ID TKU Pemotong', 'IDPlaceOfBusinessActivity'], ['Tanggal Pemotongan', 'WithholdingDate']];
+  const BPA1_XML = (() => { const u = BPA1_KOLOM.map(k => k[1]), i = u.indexOf('StatusOfWithholding'); u.splice(i, 1); u.splice(u.indexOf('CounterpartPosition'), 0, 'StatusOfWithholding'); return u; })();
+  /* jenis penghasilan dari keterangan transaksi, lalu dari akunnya. pasti = false bila hanya tebakan dari akun campuran */
+  function golongGaji(akun, ket) {
+    const t = String(ket || '').toLowerCase(), campur = /^5311-02/.test(akun);
+    if (!/\bgaji\b|\bupah\b/.test(t)) for (const [k, re] of [['InsurancePaidByEmployer', /\b(jkk|jkm|bpjs|asuransi)\b/], ['Natura', /natura|kenikmatan/], ['TantiemBonusThr', /\bthr\b|hari raya|bonus|tantiem|gratifikasi/], ['OtherBenefit', /tunjangan|lembur|transport|uang makan|insentif|komisi/], ['Honorarium', /honor/]]) if (re.test(t)) return [k, true];
+    return campur ? ['TantiemBonusThr', false] : ['SalaryPensionJhtTht', true];
+  }
+  /* orang = hasil akhirTahun21, cari(nama) = data pegawai. galat = yang membuat XML ditolak, catatan = perlu diperiksa */
+  function bpa1({ orang, cari, npwp, tahun, tku }) {
+    const galat = [], catatan = [], baris = [], pemotong = String(npwp || '').replace(/\D/g, ''), BL = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    if (!/^\d{15,16}$/.test(pemotong) || /^0+$/.test(pemotong)) galat.push('NPWP perusahaan belum 16 digit');
+    (orang || []).forEach(o => {
+      const p = cari(o.n) || null;
+      if (p && p.st === 'Tidak tetap') { catatan.push(o.n + ' berstatus tidak tetap: memakai BP21, bukan BPA1'); return; }
+      const nik = String((p && p.nik) || '').replace(/\D/g, ''), v = {}, penuh = o.awal === 1 && o.akhir === 12;
+      if (!p) galat.push(o.n + ' belum ada di Pihak lain > Karyawan'); else if (!/^\d{16}$/.test(nik) || /^0+$/.test(nik)) galat.push(o.n + ': NIK belum 16 digit');
+      if (!/^(TK|K|HB)\/[0-3]$/.test(o.kode)) galat.push(o.n + ': status PTKP ' + (o.kode || 'kosong') + ' tidak dikenal Coretax');
+      if (p && !p.pos) catatan.push(o.n + ': posisi kosong, diisi "Pegawai"');
+      if (o.bulan !== o.akhir - o.awal + 1) catatan.push(o.n + ': gaji hanya tercatat ' + o.bulan + ' bulan dari masa ' + BL[o.awal - 1] + ' sampai ' + BL[o.akhir - 1] + '. Hitungan biaya jabatan di Coretax bisa berbeda');
+      BPA1_KOLOM.forEach(k => v[k[1]] = 0);
+      let bulat = 0;
+      o.R.forEach(r => { const [k, pasti] = golongGaji(r.a, r.ket); v[k] += r.b; if (!pasti) catatan.push(o.n + ': "' + (r.ket || 'tanpa keterangan') + '" ' + BL[r.m - 1] + ' dimasukkan ke kolom Tantiem, Bonus, THR'); });
+      ['SalaryPensionJhtTht', 'OtherBenefit', 'Honorarium', 'InsurancePaidByEmployer', 'Natura', 'TantiemBonusThr'].forEach(k => { v[k] = Math.round(v[k]); bulat += v[k]; });
+      const d = Math.round(o.bruto) - bulat; if (d) v.SalaryPensionJhtTht += d;
+      Object.assign(v, { WorkForSecondEmployer: 'No', TaxPeriodMonthStart: o.awal, TaxPeriodMonthEnd: o.akhir, TaxPeriodYear: +tahun, CounterpartOpt: 'Resident', CounterpartPassport: null, CounterpartTin: nik, TaxExemptOpt: o.kode, CounterpartPosition: (p && p.pos) || 'Pegawai', TaxObjectCode: (p && /^21-100-(01|02|32)$/.test(p.kop) && p.kop) || '21-100-01', StatusOfWithholding: penuh ? 'FullYear' : 'PartialYear', GrossUpOpt: 'No', PrevWhTaxSlip: null, TaxCertificate: 'N/A', IDPlaceOfBusinessActivity: tku || pemotong + '000000', WithholdingDate: o.R.filter(r => r.m === o.akhir).map(r => r.tgl).sort().pop() || '' });
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(v.WithholdingDate)) galat.push(o.n + ': tanggal pemotongan kosong');
+      baris.push({ n: o.n, bruto: Math.round(o.bruto), v });
+    });
+    const S = new Map(); baris.forEach(b => { const k = b.v.CounterpartTin; if (/^\d{16}$/.test(k)) { if (S.has(k)) galat.push('NIK ' + S.get(k) + ' dan ' + b.n + ' sama'); S.set(k, b.n); } });
+    const x = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const xml = galat.length || !baris.length ? '' : '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<A1Bulk xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">\n\t<TIN>' + pemotong + '</TIN>\n\t<ListOfA1>\n' + baris.map(b => '\t\t<A1>\n' + BPA1_XML.map(k => '\t\t\t' + (b.v[k] == null ? '<' + k + ' xsi:nil="true"/>' : '<' + k + '>' + x(b.v[k]) + '</' + k + '>')).join('\n') + '\n\t\t</A1>').join('\n') + '\n\t</ListOfA1>\n</A1Bulk>\n';
+    return { baris, galat: [...new Set(galat)], catatan: [...new Set(catatan)], xml };
+  }
+
   root.PajakInti = Object.freeze({
-    pph21Setahun, akhirTahun21, kompensasi21,
+    pph21Setahun, akhirTahun21, kompensasi21, bpa1, BPA1_KOLOM,
     mutasiPajak,
     AKUN_PPH, aturan, ppn, tarifKop, objekDariKop, cocokkanTarif, bebas, bacaJurnal, bacaDokumen, tambahRekap,
     ppnJln, sudahKompensasi, setoranJurnal, bupotJurnal, selisihBuku, periksaKesiapan, cekTarif, samarkan
