@@ -449,7 +449,7 @@
     });
     if (l1.LR || l1.NR) h.l1 = l1;
   }
-  /* Lampiran 3 (kredit pajak), 7 (kompensasi rugi), 8 (Pasal 31E), dan 9 (penyusutan). Diambil hanya bila jumlah barisnya sama dengan baris JUMLAH di formulir */
+  /* Lampiran 3 (kredit pajak), 4 (final dan bukan objek), 6 (angsuran), 7 (kompensasi rugi), 8 (Pasal 31E), 9 (penyusutan), dan 11A (biaya tertentu). Diambil hanya bila jumlah barisnya sama dengan baris JUMLAH di formulir */
   function bacaLampiranBadan(h, L) {
     const F = root.SptBadan;
     if (!F) return;
@@ -463,15 +463,47 @@
       t.gagal = t.gagal || H.gagal;
       H.rows.forEach((r, i) => {
         if (f === 'L9') { const a = H.awal[i]; Object.assign(r, { kode: F.kodeHarta(a.s), kel: tanda(a.y), harta: r.harta.replace(/^\d+\.\s*/, ''), peroleh: F.bulanTahun(r.peroleh), mk: F.metode(r.mk, F.METODE) || '', mf: F.metode(r.mf, F.METODEF) || '' }); } else if (kol.every(([k]) => !r[k])) return;
-        if (f === 'L7') r.tahun = +(/(?:19|20)\d{2}/.exec(r.tahun) || [0])[0];
+        if (r.tahun != null) r.tahun = +(/(?:19|20)\d{2}/.exec(r.tahun) || [0])[0];
         if (F.kurangIsi(f, r).length) t.gagal = true;
         t.rows.push(r);
       });
     };
     [...new Set(L.map(b => b.p))].slice(1).forEach(p => {
       const B = L.filter(b => b.p === p), j = B.slice(0, 14).map(b => b.t.match(/LAMPIRAN\s+(\d{1,2})\s*([A-L])?\b/) || []).find(m => m[1]);
-      if (j) { const l = j[2] ? '' : j[1]; if (l !== lam) { bag = ''; kel = ''; } lam = l; }
-      if (lam === '3') {
+      if (j) { const l = j[1] + (j[2] || ''); if (l !== lam) { bag = ''; kel = ''; } lam = l; }
+      if (lam === '4') {
+        let isi = []; const tutup = () => { if (/^[AB]$/.test(bag)) olah('L4' + bag, isi); isi = []; };
+        B.forEach(b => {
+          const m = b.t.match(/^([AB])\.\s*PENGHASILAN YANG (?:DIKENAKAN|TIDAK)/i);
+          if (m) { tutup(); bag = m[1].toUpperCase(); return; }
+          if (/^JUMLAH\b/i.test(b.t) && /^[AB]$/.test(bag)) { const k = b.i.reduce((q, i) => (/[a-z]/i.test(i.s) ? Math.max(q, i.x) : q), 0), a = angkaBaris(b).filter(x => x.x > k); if (a.length) { J['f' + bag] = a[0].v; if (bag === 'A' && a[1]) J.fP = a[a.length - 1].v; } tutup(); bag = '-'; return; }
+          isi.push(b);
+        });
+        tutup();
+      } else if (lam === '6') {
+        const X = [/PENGHASILAN YANG MENJADI DASAR/i, /KOMPENSASI KERUGIAN FISKAL/i, /PENGHASILAN KENA PAJAK/i, /PPh YANG TERUTANG/i, /KREDIT PAJAK TAHUN PAJAK YANG LALU/i, /PPh YANG HARUS DIBAYAR SENDIRI/i, /ANGSURAN PPh PASAL 25/i]; let k = 0;
+        B.some(b => {
+          if (/^Pindahkan/i.test(b.t)) return true;
+          const n = X.findIndex((x, i) => i === k && x.test(b.t)); if (n >= 0) k = n + 1;
+          if (k === 7) { const m = b.t.match(/1\s*\/\s*(\d{1,2})/); if (m) J.bulan = +m[1]; }
+          const kiri = b.i.reduce((m, i) => (/[a-z]/i.test(i.s) || (/\)$/.test(i.s) && angka(i.s) === null) ? Math.max(m, i.x) : m), 0), a = angkaBaris(b).filter(x => x.x > kiri && !(k === 7 && x.i.s === '7'));
+          if (k && a.length && J['s' + k] == null && !(a.length === 1 && a[0].i === b.i[0])) J['s' + k] = a[a.length - 1].v;
+          return false;
+        });
+      } else if (lam === '11A') {
+        let isi = []; const tutup = () => { if (bag && bag !== 'B') olah('L11' + bag, isi); isi = []; };
+        B.forEach(b => {
+          const m = b.t.match(/^(IV\.A|IV\.B|III|II|IV|I|V)\.?\s+(?:DAFTAR|RINCIAN)/i);
+          if (m) { tutup(); bag = { 'IV.A': 'A4', 'IV.B': 'B', IV: '' }[m[1].toUpperCase()] ?? m[1].toUpperCase(); return; }
+          if (bag !== 'B') { isi.push(b); return; }
+          const D = J.daerah = J.daerah || {}, sesudah = (re, akhiri) => { const i = b.i.findIndex(q => re.test(q.s)), z = akhiri ? b.i.findIndex(q => akhiri.test(q.s)) : -1; return i < 0 ? '' : b.i.slice(i + 1, z < 0 ? undefined : z).map(q => q.s).join(' ').replace(/^:\s*/, ''); };
+          if (/Alamat Lokasi/i.test(b.t)) D.alamat = sesudah(/:/) || '';
+          else if (/Keputusan (Perpanjangan )?Penetapan/i.test(b.t)) { const n = /Perpanjangan/i.test(b.t) ? 2 : 1; D['no' + n] = sesudah(/^Nomor$/i, /^Tanggal$/i); D['tgl' + n] = tanggal(sesudah(/^Tanggal$/i)); } else {
+            const q = F.DAERAH.find(x => b.t.toLowerCase().includes(x[1].slice(0, 14))), v = akhir(b); if (v != null) { if (/^Jumlah Biaya/i.test(b.t)) J.jmlDaerah = v; else if (q) D[q[0]] = v; }
+          }
+        });
+        tutup();
+      } else if (lam === '3') {
         let isi = []; const tutup = () => { if (bag) olah('L3' + bag, isi); isi = []; };
         B.forEach(b => {
           if (/^A\.\s*PENGHASILAN DARI LUAR/i.test(b.t)) { tutup(); bag = 'A'; return; }
@@ -520,6 +552,20 @@
     if (J.p1 || J.p4) {
       const pkp = (J.p2a || 0) + (J.p2b || 0), n = F.hitung8({ bruto: J.p1, pkp }), u = n && F.hitung8({ bruto: J.p1, pkp, a2: J.p2a || 0 });
       if (n && Math.abs(n.a - (J.p2a || 0)) <= 1000 && Math.abs(u.jml - J.p4) <= 222) lb.L8 = { bruto: J.p1, pkp, a2: n.a === J.p2a ? null : J.p2a || 0 }; else h.catatan.push('Lampiran 8 ada di PDF, tetapi angkanya tidak sesuai rumus formulir. Isi lampiran ini sendiri.');
+    }
+    if (T.L4A || T.L4B) {
+      const l = { A: (T.L4A || { rows: [] }).rows, B: (T.L4B || { rows: [] }).rows }, n = F.jumlah4(l), rusak = (T.L4A || {}).gagal || (T.L4B || {}).gagal;
+      if (l.A.length || l.B.length || rusak || J.fA || J.fB) { if (!rusak && (!l.A.length || J.fA != null) && (!l.B.length || J.fB != null) && pas(n.dpp, J.fA) && pas(n.pph, J.fP) && pas(n.bruto, J.fB)) lb.L4 = l; else tolak('Lampiran 4', rusak); }
+    }
+    if ([1, 4, 5, 6, 7].some(k => J['s' + k])) {
+      const [s1, s2, s3, s4, s5, s6, s7] = [1, 2, 3, 4, 5, 6, 7].map(k => J['s' + k] || 0), bulan = J.bulan || 12, dekat = (a, b) => Math.abs(a - b) <= 2;
+      if ((dekat(s3, s1 - s2) || (s1 < s2 && !s3) || (s3 % 1000 === 0 && Math.abs(s1 - s2 - s3) < 1000)) && dekat(s6, s4 - s5) && dekat(s7, Math.max(0, s6) / bulan)) lb.L6 = { dasar: s1, rugi: s2, pph: s4, kredit: s5, bulan }; else h.catatan.push('Lampiran 6 ada di PDF, tetapi angkanya tidak sesuai rumus formulir. Isi lampiran ini sendiri.');
+    }
+    {
+      const K = ['I', 'II', 'III', 'A4', 'V'], D = J.daerah || {}, isiD = Object.values(D).some(Boolean), rusak = K.filter(k => (T['L11' + k] || {}).gagal), l = Object.fromEntries(K.map(k => [k, rusak.includes(k) ? [] : (T['L11' + k] || { rows: [] }).rows]));
+      rusak.forEach(k => tolak(F.DAFTAR['L11' + k].label, true));
+      const cocokD = !isiD || pas(F.jumlahDaerah(D), J.jmlDaerah); if (!cocokD) tolak('Lampiran 11A Bagian IV.B', false);
+      if (K.some(k => l[k].length) || (isiD && cocokD)) { lb.L11 = { ...l, B: cocokD ? D : {} }; h.catatan.push('Lampiran 11A tidak punya baris jumlah di formulirnya, jadi bandingkan isinya dengan PDF.'); }
     }
     if (Object.keys(lb).length) h.lb = lb;
   }

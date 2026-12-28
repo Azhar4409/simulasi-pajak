@@ -114,3 +114,23 @@ test('Lampiran 7 dari Excel dengan judul bertahun', () => {
   const h = S.daftarDari('L7', [['Tahun pajak', 'Laba (rugi) neto fiskal (Rp)', 'Kompensasi 2021 (Y-4)', 'Kompensasi 2022 (Y-3)', 'Kompensasi 2023 (Y-2)', 'Kompensasi 2024 (Y-1)', 'Kompensasi 2025 (tahun ini)', 'Kompensasi 2026 (tahun berjalan)'], [2023, -9, 1, 2, 3, 4, 5, 6], ['Jumlah', '', '', '', '', '', 5, 6]]);
   assert.deepEqual(h, { rows: [{ tahun: 2023, nilai: -9, k4: 1, k3: 2, k2: 3, k1: 4, k0: 5, kb: 6 }], salah: [] });
 });
+test('Lampiran 6: rugi dari Lampiran 7, tarif dari Induk, dibagi jumlah bulan', () => {
+  const L7 = { rows: [{ k0: 1, kb: 100000000 }] }, l = { dasar: 1000000500, kredit: 24000000, bulan: 12 };
+  assert.deepEqual(S.hitung6(l, { 11: [1] }, { L7 }), { rugi: 100000000, pkp: 900000500, hit: 198000000, pph: 198000000, kredit: 24000000, sendiri: 174000000, bulan: 12, angsuran: 14500000 });
+  assert.equal(S.hitung6({ dasar: 1e9 }, { 11: [3] }, { L8: { bruto: 9.6e9 } }).pph, 165000000);
+  assert.equal(S.hitung6({ dasar: 1e9 }, { 11: [3] }, {}).angsuran, null);
+  assert.equal(S.hitung6({ dasar: 1e9, rugi: 0, pph: 6, kredit: 60 }, {}, { L7 }).angsuran, 0, 'kredit lebih besar: tidak ada angsuran');
+  assert.equal(S.hitung6({ dasar: 1e9, bulan: 6 }, {}, {}).angsuran, Math.round(22e7 / 6));
+});
+test('Lampiran 4 dan 11A: pengisi Induk dan pemeriksaan daftar nominatif', () => {
+  const L4 = { A: [{ dpp: 100000, tarif: 10, pph: 10000 }, { nama: 'x', dpp: 1e8, tarif: 10, pph: 1 }], B: [{ bruto: 7 }] }, l1 = { s: 'C', LR: { 4002: [1000, 0, 0], 5321: [500, null, null, null, 100], 5320: [30] } };
+  const { rinci } = S.dariLampiran(l1, { L4, L11: { I: [], II: [{ nilai: 1 }], III: [] } });
+  assert.deepEqual([rinci.C2, rinci.C3, rinci['21f'], rinci['4'][1]], [[1, 100100000], [1, 7], [1, null], 570]);
+  assert.equal(S.cekFinal(L4).length, 1);
+  assert.deepEqual(S.cekNominatif({ I: [{ nilai: 30 }], II: [{ nilai: 150 }] }, l1), { II: { nama: 'Biaya entertainment', akun: '5321', biaya: 400, daftar: 150 } });
+  assert.deepEqual(S.cekNominatif(null, null), {});
+});
+test('Semua daftar lampiran: judul di format dibaca balik', () => {
+  const N = { teks: 'x', npwp: '1', nomor: '2', tgl: '05-01-2025', bln: '01/2025', thn: 2024, rp: 9, pct: 2, va: 3, kel: 'Kelompok 1', mk: 1, mf: 1, mp: 'Beban langsung' };
+  Object.entries(S.DAFTAR).forEach(([f, D]) => { const h = S.daftarDari(f, [D.kolom.map(k => k[1]), D.kolom.map(k => N[k[2]])]); assert.deepEqual([f, h.salah, h.rows.length], [f, [], 1]); D.kolom.forEach(([k, , j]) => assert.ok(h.rows[0][k], f + ' ' + k + ' ' + j)); });
+});

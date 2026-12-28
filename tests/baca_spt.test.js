@@ -279,3 +279,35 @@ test('SPT Badan: Lampiran 7 dan 8 yang tidak sesuai ditolak, yang kosong diabaik
   const [m] = (await baca(...IND(), C.lampiran8(d, [30000000000, 480000000, 2520000000, 52800000, 554400000, 607200000]))).hasil;
   assert.deepEqual(m.lb.L8, { bruto: 30000000000, pkp: 3000000000, a2: null });
 });
+
+const D25 = { npwp: NPWP, tahun: 2025 }, L4A = [['0098765432101000', 'BANK CONTOH', '28-404-01', 'Bunga deposito', 50000000, 20, 10000000], ['0098765432102000', 'PT SEWA', '28-403-02', 'Sewa bangunan', 30000000, 0.5, 150000]], L4B = [['01', 'Dividen', 'PT ANAK', 20000000]];
+test('SPT Badan: Lampiran 4 dan Lampiran 6 terbaca', async () => {
+  const S = global.SptBadan, [h] = (await baca(...IND({ C2: 80000000, C3: 20000000, 20: 14500000 }), C.lampiran4(D25, L4A, L4B, [80000000, 10150000, 20000000]), C.lampiran6(D25, [1000000000, 100000000, 900000000, 198000000, 24000000, 174000000, 14500000]))).hasil;
+  assert.deepEqual(h.catatan, []);
+  assert.deepEqual(h.lb.L4.A.map(r => [r.npwp, r.nama, r.kop, r.objek, r.dpp, r.tarif, r.pph]), L4A);
+  assert.deepEqual(h.lb.L4.B, [{ kjp: '01', jenis: 'Dividen', sumber: 'PT ANAK', bruto: 20000000 }]);
+  assert.deepEqual(h.lb.L6, { dasar: 1000000000, rugi: 100000000, pph: 198000000, kredit: 24000000, bulan: 12 });
+  assert.deepEqual(S.cekFinal(h.lb.L4), []);
+  assert.deepEqual(S.cocokkan(h.rinci, null, h.lb).filter(x => /Rincian|Angsuran/.test(x.nama)).map(x => x.st), ['cocok', 'cocok', 'cocok']);
+});
+test('SPT Badan: Lampiran 4 dan 6 yang salah ditolak, yang kosong diabaikan', async () => {
+  const [h] = (await baca(...IND(), C.lampiran4(D25, L4A, L4B, [1, 10150000, 20000000]), C.lampiran6(D25, [1000000000, 0, 1000000000, 220000000, 0, 220000000, 5]))).hasil;
+  assert.equal(h.lb, undefined);
+  assert.match(h.catatan.join(' '), /Lampiran 4 ada di PDF.*Lampiran 6 ada di PDF/);
+  const [k] = (await baca(...IND(), C.lampiran4(D25, [], [], [0, 0, 0]), C.lampiran6(D25, [null, null, null, null, null, null, null]), C.lampiran11a(D25, {}))).hasil;
+  assert.deepEqual([k.lb, k.catatan], [undefined, []]);
+  const [m] = (await baca(...IND(), C.lampiran6(D25, [600000000, 0, 600000000, 132000000, 12000000, 120000000, 20000000], 6))).hasil;
+  assert.equal(m.lb.L6.bulan, 6);
+});
+test('SPT Badan: Lampiran 11A terbaca per bagian', async () => {
+  const x = { I: [['0098765432101000', 'PT IKLAN', 'Jl. A 1', '05-02-2025', 'Iklan', 25000000, 'Kontrak 7', 500000, '2500AAA01'], ['3201010101010001', 'BUDI', 'Jl. B 2', '06-03-2025', 'Pameran', 5000000]], II: [['10-04-2025', 'Resto Z', 'Jl. C 3', 'Jamuan', 3000000, 'ANDI', 'Direktur', 'PT RELASI', 'Dagang', 'Rapat'], ['11-05-2025', 'Resto Y', 'Jl. D 4', 'Jamuan', 2000000, 'SITI', 'Manajer', 'PT MITRA', 'Jasa']],
+    III: [['0098765432103000', 'CV MACET', 'Jl. E 5', 50000000, 20000000, 'Beban langsung', 'Perjanjian']], A4: [['Mes pegawai', '2022', 400000000, 60000000, 20000000, 80000000]], B: { alamat: 'Pulau Contoh', no1: 'KEP-9', tgl1: '02-01-2024', a: 7000000, d: 1000000, jml: 8000000 }, V: [['0098765432104000', 'CV KREDIT', 'Jl. F 6', 9000000, 8000000, 700000, 'Macet']] };
+  const [h] = (await baca(...IND(), C.lampiran11a(D25, x))).hasil, L = h.lb.L11;
+  assert.deepEqual(h.catatan, ['Lampiran 11A tidak punya baris jumlah di formulirnya, jadi bandingkan isinya dengan PDF.']);
+  assert.deepEqual(L.I, [{ id: '0098765432101000', nama: 'PT IKLAN', alamat: 'Jl. A 1', tgl: '2025-02-05', jenis: 'Iklan', nilai: 25000000, ket: 'Kontrak 7', pph: 500000, bupot: '2500AAA01' }, { id: '3201010101010001', nama: 'BUDI', alamat: 'Jl. B 2', tgl: '2025-03-06', jenis: 'Pameran', nilai: 5000000, ket: '', pph: 0, bupot: '' }]);
+  assert.deepEqual(L.II.map(r => [r.tgl, r.tempat, r.nilai, r.nama, r.jabatan, r.usaha, r.bidang, r.ket]), [['2025-04-10', 'Resto Z', 3000000, 'ANDI', 'Direktur', 'PT RELASI', 'Dagang', 'Rapat'], ['2025-05-11', 'Resto Y', 2000000, 'SITI', 'Manajer', 'PT MITRA', 'Jasa', '']]);
+  assert.deepEqual(L.III, [{ id: '0098765432103000', nama: 'CV MACET', alamat: 'Jl. E 5', plafon: 50000000, piutang: 20000000, metode: 'Beban langsung', dok: 'Perjanjian' }]);
+  assert.deepEqual(L.A4, [{ harta: 'Mes pegawai', tahun: 2022, nilai: 400000000, lalu: 60000000, ini: 20000000, sd: 80000000 }]);
+  assert.deepEqual(L.B, { alamat: 'Pulau Contoh', no1: 'KEP-9', tgl1: '2024-01-02', no2: '', tgl2: '', a: 7000000, d: 1000000 });
+  assert.deepEqual(L.V, [{ id: '0098765432104000', nama: 'CV KREDIT', alamat: 'Jl. F 6', awal: 9000000, akhir: 8000000, bunga: 700000, kategori: 'Macet' }]);
+});
