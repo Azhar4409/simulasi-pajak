@@ -221,8 +221,11 @@ PG[IND]=halSemua;PG.kkp=()=>PG[IND]();HL.kkp=IND;SUB.forEach(([k,l,f])=>{PG[k]=f
 const _sb=sidebar;sidebar=function(c){const G=MENU.find(g=>g[1].some(i=>i[0]===IND)),buka=c===IND||SUBP[c]===IND||HL[c]===IND;
  if(G){for(let i=G[1].length-1;i>=0;i--)if(SUBP[G[1][i][0]]===IND)G[1].splice(i,1);if(buka)G[1].splice(G[1].findIndex(i=>i[0]===IND)+1,0,...SUB.map(([k,l])=>[k,l,'','']))}
  _sb(c===IND||c==='kkp'?SEMUA:c)};
-/* tab Faktur masukan, Ekualisasi, SP2DK, dan lainnya cukup di Ringkasan */
 const _cb=window.__caraBar;window.__caraBar=(k,html)=>{if(k!=='kkp'&&SUBP[k]!==IND)return _cb(k,html);const h=_cb(IND,html);return k===SEMUA||k==='kkp'?h:h.replace(/<nav class="mtabs"[\s\S]*?<\/nav>/,'')};
+/* tiga kertas kerja lama tidak ada di menu, dibuka dari halaman SP2DK karena penjelasan selisihnya dipakai untuk menjawab surat */
+const LAMA=[['ekual-coa','Ekualisasi per akun','tiap akun disandingkan dengan pajaknya, juga penyusutan, afiliasi, dan ekuitas'],['ekualisasi','Ekualisasi per masa','selisih buku dan SPT per masa, dan tempat menulis penjelasannya'],['peredaran','Uji peredaran','omzet menurut buku, SPT PPN, dan arus kas']];
+LAMA.forEach(([k])=>{HL[k]='sp2dk';const a=ALL.find(z=>z.k===k);if(a)a.g='Pajak › SP2DK';const f=PG[k];PG[k]=()=>'<p style="margin:0 0 12px"><a href="#sp2dk">Kembali ke SP2DK</a></p>'+f()});
+{const f=PG.sp2dk;PG.sp2dk=()=>f()+`<div class="card" style="margin-top:16px"><h3>Kertas kerja pendukung</h3><div class="rows">${LAMA.map(([k,l,t])=>`<div><span><a href="#${k}"><b>${l}</b></a><br><small class="hint">${t}</small></span></div>`).join('')}</div></div>`}
 /* Ringkasan uji dan Uji PPN & PPh potput sudah tercakup di KKP dan Ekualisasi per masa: alamat lamanya dialihkan */
 [['uji',IND],['uji-ppn','ekualisasi']].forEach(([k,ke])=>{PG[k]=()=>{setTimeout(()=>{if(location.hash==='#'+k)location.replace('#'+ke)},0);return ''}});
 /* satu pintu untuk semua tombol Telusuri dan kotak hasil uji */

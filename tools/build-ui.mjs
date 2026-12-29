@@ -403,12 +403,16 @@ const due20=m=>D(m+1,20)`],
   ['kkp 3: alur, tautan', "[['buku-vs-coretax','Buku vs Coretax'],['sp2dk','Potensi SP2DK']]", "[['buku-vs-coretax','KKP'],['sp2dk','Potensi SP2DK']]"],
   ['kkp 4: cara kerja', "['4. Uji kewajiban perpajakan','Buku vs Coretax: sama, beda, dijelaskan'", "['4. KKP (kertas kerja pajak)','Buku vs Coretax: sama, beda, dijelaskan'"],
   ['kkp 5: menu', "['buku-vs-coretax','Uji kewajiban perpajakan','scale',[['buku-vs-coretax','Buku vs Coretax']", "['buku-vs-coretax','KKP (kertas kerja pajak)','list',[['buku-vs-coretax','Ringkasan']"],
+  /* tab di KKP: faktur masukan dan bupot pelanggan jadi submenu Dokumen Coretax (addon-formspt), SP2DK menu sendiri, tiga ekualisasi lama ditautkan dari SP2DK (addon-kkp) */
+  ['kkp 13: tab dipindah', "[['buku-vs-coretax','Ringkasan'],['faktur-masukan','Faktur masukan'],['bupot-pelanggan','Bupot pelanggan'],['ekual-coa','Ekualisasi per akun'],['ekualisasi','Ekualisasi per masa'],['peredaran','Uji peredaran'],['sp2dk','Potensi SP2DK'],['tanggapan-sp2dk','Tanggapan SP2DK']]]", "[['buku-vs-coretax','Ringkasan']]]"],
+  ['kkp 14: menu SP2DK', "['rekap-pph','PPh Badan'],['simulasi','Simulasi pajak']]]];", "['rekap-pph','PPh Badan'],['simulasi','Simulasi pajak']]],\n ['sp2dk','SP2DK','warn',[['sp2dk','Potensi SP2DK'],['tanggapan-sp2dk','Surat dan tanggapan']]]];"],
+  ['kkp 15: cara kerja', "'Buku vs SPT per akun, potensi SP2DK','ekual-coa'", "'Buku vs SPT per akun, potensi SP2DK','sp2dk'"],
   ['kkp 6: pencarian', "'Uji kewajiban perpajakan: buku vs Coretax','scale','baru'", "'KKP (kertas kerja pajak): uji kewajiban, buku vs Coretax','list','baru'"],
   ['kkp 7: kembali', 'Kembali ke <a href="#buku-vs-coretax">Uji kewajiban perpajakan</a>', 'Kembali ke <a href="#buku-vs-coretax">KKP</a>'],
   ['kkp 8: penjelasan dokumen', "di menu Uji kewajiban perpajakan.", "di menu KKP."],
   ['kkp 9: lanjut', '>5. Buku vs Coretax</a>', '>KKP</a>'],
   ['kkp 10: lanjut', '>C. Buku vs Coretax</a>', '>KKP</a>'],
-  ['kkp 11: bupot', "Uji kewajiban perpajakan › Bupot pelanggan", "KKP › Bupot pelanggan"],
+  ['kkp 11: bupot', "Uji kewajiban perpajakan › Bupot pelanggan", "Dokumen pajak dari Coretax › Bupot pelanggan"],
   ['kkp 12: telusuri', "ST.kmc=+m;ST.bvc=k;if(location.hash!=='#buku-vs-coretax')location.hash='buku-vs-coretax';else rerender()", "window.__telusur(+m,k)"],
   ['pintu untuk jembatan', 'window.ST=ST;route();', 'window.ST=ST;window.__ui={toast:t=>toast(t),rerender:()=>rerender()};\n/*ADDON*/\nSIM.segarTahun();route();']
 ];

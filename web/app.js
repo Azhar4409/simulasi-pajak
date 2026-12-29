@@ -4169,7 +4169,7 @@ V.addEventListener('change',e=>{const t=e.target;if(!t.dataset||!t.dataset.sb)re
 const _rp2=readPay;readPay=function(f){const x=_rp2(f);if(f.elements.pphPelJ){const j=f.elements.pphPelJ.value;const v=nv(f.elements.pphPel.value);if(j&&v>0){x.pphPelJ=j;x.pphPel=Math.min(v,x.total||v);x.nbp=f.elements.nbp.value.trim()}}return x};
 window.__pphPelFlds=x=>`<label>PPh dipotong pelanggan<select name="pphPelJ">${[['','Tidak dipotong'],['PPh 23','PPh 23 (jasa/sewa)'],['PPh 22','PPh 22 (pembeli pemungut)']].map(([v,l])=>`<option value="${v}"${(x.pphPelJ||'')===v?' selected':''}>${l}</option>`).join('')}</select></label>
  <label>Nilai PPh dipotong (Rp)<input name="pphPel" type="number" min="0" step="any" value="${esc(x.pphPel||'')}" placeholder="mis. 2% × DPP"></label><label>No bukti potong dari pelanggan<input name="nbp" value="${esc(x.nbp||'')}" placeholder="bisa diisi nanti di Simpan balik"></label>
- <p class="hint" style="grid-column:1/-1;margin:0">Kalau pelanggan memotong PPh: Jumlah = piutang yang dilunasi (termasuk PPh). Uang masuk = Jumlah − PPh. Bupotnya dicocokkan di <a href="#bupot-pelanggan">KKP › Bupot pelanggan</a>.</p>`;
+ <p class="hint" style="grid-column:1/-1;margin:0">Kalau pelanggan memotong PPh: Jumlah = piutang yang dilunasi (termasuk PPh). Uang masuk = Jumlah − PPh. Bupotnya dicocokkan di <a href="#bupot-pelanggan">Dokumen pajak dari Coretax › Bupot pelanggan</a>.</p>`;
 
 /* ---------- B. MENURUT CORETAX: SPT & lampiran yang dilaporkan ---------- */
 const sptOf=(j,m)=>SPT.find(s=>s.jenis===j&&s.masa===m)||null;
@@ -4327,7 +4327,7 @@ TAHAP.splice(0,TAHAP.length,
  ['Simpan nomor ke buku','No faktur, bupot & NTPN dicatat ke transaksi','simpan-balik','Konsultan'],
  ['3. Monitoring pelaporan & potensi sanksi','Masa yang belum disetor atau dilapor, dan dendanya','pemenuhan','Aplikasi'],
  ['4. KKP (kertas kerja pajak)','Buku vs Coretax: sama, beda, dijelaskan','buku-vs-coretax','Aplikasi'],
- ['Ekualisasi & SP2DK','Buku vs SPT per akun, potensi SP2DK','ekual-coa','Aplikasi']]];
+ ['Ekualisasi & SP2DK','Buku vs SPT per akun, potensi SP2DK','sp2dk','Aplikasi']]];
  const iy=ALUR.findIndex(a=>a[0]==='Akhir tahun');if(iy>=0&&!ALUR[iy][2].some(s=>s[2]==='bupot-pelanggan'))ALUR[iy][2].splice(2,0,['Lengkapi bupot pelanggan','Semua bupot diterima jadi kredit pajak','bupot-pelanggan','Konsultan'])}
 const DIAG=()=>{const J=[['Tgl 1–10',[['1','Hak & kewajiban menurut pembukuan'],['1','Excel → XML → impor Coretax','cetakan-djp']]],['≤ 15',[['3','Setor PPh 21, 23/4(2), 25 → NTPN','bayar']]],['≤ 20',[['3','Lapor SPT PPh 21 & Unifikasi']]],['≤ akhir bulan',[['3','Setor & lapor SPT Masa PPN']]],['Sesudah lapor',[['2','Unggah SPT & lampiran'],['4','Buku vs Coretax'],['4','Ekualisasi & SP2DK','ekual-coa']]]];
  return `<div class="card" style="margin-bottom:16px"><h3>Alur pajak bulanan <span class="m">contoh: buku Februari = masa pajak Februari, dikerjakan bulan Maret</span></h3>
@@ -4741,8 +4741,9 @@ const PJK=window.__menuPajak=[
  ['kewajiban','Hak & kewajiban perpajakan menurut pembukuan','pct',[['kewajiban','Menurut pembukuan'],['perkiraan-pajak','Perkiraan & pemeriksaan'],['rincian-pajak','Rincian per transaksi'],['bukti-potong','Pemotongan & bukti potong'],['cetakan-djp','Excel untuk converter XML']]],
  ['spt-coretax','Dokumen pajak dari Coretax','up',[['spt-coretax','SPT & lampiran per masa'],['upload-spt','Unggah SPT & bupot'],['bayar','Bukti setor (NTPN)'],['unggah-dok','Unggah dokumen lain'],['data-spt','Data SPT & bupot'],['simpan-balik','Simpan nomor ke buku']]],
  ['pemenuhan','Monitoring pelaporan & potensi sanksi','cal',[['pemenuhan','Status setor & lapor'],['spt-masa','Tahap SPT Masa'],['lapor','Status lapor & denda'],['kalender','Kalender & parameter']]],
- ['buku-vs-coretax','KKP (kertas kerja pajak)','list',[['buku-vs-coretax','Ringkasan'],['faktur-masukan','Faktur masukan'],['bupot-pelanggan','Bupot pelanggan'],['ekual-coa','Ekualisasi per akun'],['ekualisasi','Ekualisasi per masa'],['peredaran','Uji peredaran'],['sp2dk','Potensi SP2DK'],['tanggapan-sp2dk','Tanggapan SP2DK']]],
- ['rekap-pph','PPh Badan tahunan','',[['rekon-fiskal','Rekonsiliasi fiskal'],['rekap-pph','PPh Badan'],['simulasi','Simulasi pajak']]]];
+ ['buku-vs-coretax','KKP (kertas kerja pajak)','list',[['buku-vs-coretax','Ringkasan']]],
+ ['rekap-pph','PPh Badan tahunan','',[['rekon-fiskal','Rekonsiliasi fiskal'],['rekap-pph','PPh Badan'],['simulasi','Simulasi pajak']]],
+ ['sp2dk','SP2DK','warn',[['sp2dk','Potensi SP2DK'],['tanggapan-sp2dk','Surat dan tanggapan']]]];
 PJK.forEach(f=>f[3].forEach(t=>{MINI[t[0]]=f[3]}));
 const it={};MENU.forEach(([g,L])=>L.forEach(i=>it[i[0]]=i));
 const OF={};FAM.forEach(f=>{OF[f[0]]=f;(f[4]||[]).forEach(m=>OF[m[0]]=f);(f[5]||[]).forEach(k=>OF[k]=f)});
@@ -8138,8 +8139,8 @@ function halNtpn(){const m=kini(),L=SETOR.filter(s=>s.masa===m);
  return ph('Pajak','Bukti setor (NTPN)','Setoran pajak untuk satu masa, semua jenis pajak.',pilihM())+window.__dkSetor()+`<div class="card"><h3>Setoran masa ${BLNL[m-1]} ${Y} <span class="m">${L.length}</span></h3>${L.length?tbl(['Pajak','KAP','Tanggal','>Nilai','NTPN'],L.map(s=>`<tr><td>${esc(s.pajak)}</td><td>${window.__kap(s.pajak)}</td><td>${fds(s.tgl)}</td><td class="r">${rp(s.nilai)}</td><td>${s.ntpn?esc(s.ntpn):pill('belum ada','p-warn')}</td></tr>`),'stack'):'<p class="hint">Belum ada setoran yang dicatat untuk masa ini.</p>'}<div class="acts" style="margin-top:12px"><a class="btn s" href="#bayar">Catat setoran</a><a class="btn s o" href="#unggah-dok">Unggah bukti setor</a></div></div>`+window.__dokBerkas(m,['ntpn'])+(TH=>TH.length?`<div class="card" style="margin-top:16px"><h3>Setoran PPh 29 tahun pajak ${TAHUN.lalu}</h3>${tbl(['Pajak','KAP','Tanggal','>Nilai','NTPN'],TH.map(s=>`<tr><td>${esc(s.pajak)}</td><td>${window.__kap(s.pajak)}</td><td>${fds(s.tgl)}</td><td class="r">${rp(s.nilai)}</td><td>${s.ntpn?esc(s.ntpn):pill('belum ada','p-warn')}</td></tr>`),'stack')}</div>`:'')(SETOR.filter(s=>s.pajak==='PPh 29'))}
 
 /* ---------- submenu, terbuka hanya selama berada di keluarga Dokumen pajak ---------- */
-const IND='spt-coretax',SUBD=[['dk-semua','Seluruh dokumen',()=>PG[IND]()],['dk-ppn',PPN,()=>halForm('dk-ppn')],['dk-21',P21_,()=>halForm('dk-21')],['dk-uni',UNI_,()=>halForm('dk-uni')],['dk-badan','SPT Tahunan PPh Badan',()=>''],['dk-ntpn','Bukti setor (NTPN)',halNtpn]];
-SUBD.forEach(([k,l,f])=>{PG[k]=f;SUBP[k]=IND;ALL.push({k,l:k==='dk-semua'?'Seluruh dokumen pajak dari Coretax':l+' (dokumen Coretax)',ic:'up',g:'Pajak › Dokumen pajak dari Coretax'})});
+const IND='spt-coretax',SUBD=[['dk-semua','Seluruh dokumen',()=>PG[IND]()],['dk-ppn',PPN,()=>halForm('dk-ppn')],['dk-21',P21_,()=>halForm('dk-21')],['dk-uni',UNI_,()=>halForm('dk-uni')],['dk-badan','SPT Tahunan PPh Badan',()=>''],['dk-ntpn','Bukti setor (NTPN)',halNtpn],...['faktur-masukan','bupot-pelanggan'].map((k,i)=>[k,['Faktur masukan','Bupot pelanggan'][i],PG[k]])];
+SUBD.forEach(([k,l,f])=>{PG[k]=f;SUBP[k]=IND;const a=ALL.find(z=>z.k===k);if(a)a.g='Pajak › Dokumen pajak dari Coretax';else ALL.push({k,l:k==='dk-semua'?'Seluruh dokumen pajak dari Coretax':l+' (dokumen Coretax)',ic:'up',g:'Pajak › Dokumen pajak dari Coretax'})});
 const _sb=sidebar;sidebar=function(c){const G=MENU.find(g=>g[1].some(i=>i[0]===IND)),buka=c===IND||SUBP[c]===IND||HL[c]===IND;
  if(G){for(let i=G[1].length-1;i>=0;i--)if(SUBP[G[1][i][0]]===IND)G[1].splice(i,1);if(buka)G[1].splice(G[1].findIndex(i=>i[0]===IND)+1,0,...SUBD.map(([k,l])=>[k,l,'','']))}
  _sb(c===IND?'dk-semua':c)};
@@ -8422,8 +8423,11 @@ PG[IND]=halSemua;PG.kkp=()=>PG[IND]();HL.kkp=IND;SUB.forEach(([k,l,f])=>{PG[k]=f
 const _sb=sidebar;sidebar=function(c){const G=MENU.find(g=>g[1].some(i=>i[0]===IND)),buka=c===IND||SUBP[c]===IND||HL[c]===IND;
  if(G){for(let i=G[1].length-1;i>=0;i--)if(SUBP[G[1][i][0]]===IND)G[1].splice(i,1);if(buka)G[1].splice(G[1].findIndex(i=>i[0]===IND)+1,0,...SUB.map(([k,l])=>[k,l,'','']))}
  _sb(c===IND||c==='kkp'?SEMUA:c)};
-/* tab Faktur masukan, Ekualisasi, SP2DK, dan lainnya cukup di Ringkasan */
 const _cb=window.__caraBar;window.__caraBar=(k,html)=>{if(k!=='kkp'&&SUBP[k]!==IND)return _cb(k,html);const h=_cb(IND,html);return k===SEMUA||k==='kkp'?h:h.replace(/<nav class="mtabs"[\s\S]*?<\/nav>/,'')};
+/* tiga kertas kerja lama tidak ada di menu, dibuka dari halaman SP2DK karena penjelasan selisihnya dipakai untuk menjawab surat */
+const LAMA=[['ekual-coa','Ekualisasi per akun','tiap akun disandingkan dengan pajaknya, juga penyusutan, afiliasi, dan ekuitas'],['ekualisasi','Ekualisasi per masa','selisih buku dan SPT per masa, dan tempat menulis penjelasannya'],['peredaran','Uji peredaran','omzet menurut buku, SPT PPN, dan arus kas']];
+LAMA.forEach(([k])=>{HL[k]='sp2dk';const a=ALL.find(z=>z.k===k);if(a)a.g='Pajak › SP2DK';const f=PG[k];PG[k]=()=>'<p style="margin:0 0 12px"><a href="#sp2dk">Kembali ke SP2DK</a></p>'+f()});
+{const f=PG.sp2dk;PG.sp2dk=()=>f()+`<div class="card" style="margin-top:16px"><h3>Kertas kerja pendukung</h3><div class="rows">${LAMA.map(([k,l,t])=>`<div><span><a href="#${k}"><b>${l}</b></a><br><small class="hint">${t}</small></span></div>`).join('')}</div></div>`}
 /* Ringkasan uji dan Uji PPN & PPh potput sudah tercakup di KKP dan Ekualisasi per masa: alamat lamanya dialihkan */
 [['uji',IND],['uji-ppn','ekualisasi']].forEach(([k,ke])=>{PG[k]=()=>{setTimeout(()=>{if(location.hash==='#'+k)location.replace('#'+ke)},0);return ''}});
 /* satu pintu untuk semua tombol Telusuri dan kotak hasil uji */
