@@ -223,6 +223,8 @@ const _sb=sidebar;sidebar=function(c){const G=MENU.find(g=>g[1].some(i=>i[0]===I
  _sb(c===IND||c==='kkp'?SEMUA:c)};
 /* tab Faktur masukan, Ekualisasi, SP2DK, dan lainnya cukup di Ringkasan */
 const _cb=window.__caraBar;window.__caraBar=(k,html)=>{if(k!=='kkp'&&SUBP[k]!==IND)return _cb(k,html);const h=_cb(IND,html);return k===SEMUA||k==='kkp'?h:h.replace(/<nav class="mtabs"[\s\S]*?<\/nav>/,'')};
+/* Ringkasan uji dan Uji PPN & PPh potput sudah tercakup di KKP dan Ekualisasi per masa: alamat lamanya dialihkan */
+[['uji',IND],['uji-ppn','ekualisasi']].forEach(([k,ke])=>{PG[k]=()=>{setTimeout(()=>{if(location.hash==='#'+k)location.replace('#'+ke)},0);return ''}});
 /* satu pintu untuk semua tombol Telusuri dan kotak hasil uji */
 window.__telusur=(m,k,id)=>{const h=window.__uji.hal(k);ST.kmc=m;ST.bvc=k;if(h){ST.km=m;ST.kkT=0;ST.kkS=0}const t='#'+(h||SEMUA);if(location.hash===t||!h&&location.hash==='#'+IND)rerender();else location.hash=t;
  setTimeout(()=>{const e=id&&document.getElementById(id)||document.getElementById('ccTelusur')||document.getElementById('kkUtama');if(e)e.scrollIntoView({block:'start',behavior:'smooth'})},120)};

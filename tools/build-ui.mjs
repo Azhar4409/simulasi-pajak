@@ -384,6 +384,19 @@ const due20=m=>D(m+1,20)`],
   ["opname 3: pengingat", "if(!e.fifo&&!SIM.S.opname)it.push(['Stok opname akhir tahun belum diisi',", "const opI=window.__opIngat?window.__opIngat():'';if(opI)it.push([opI,"],
   ["opname 4: tutup bulan", "out.push({t:'Persediaan & HPP',ok:e.fifo||m<12||!!e.op,info:e.fifo?'HPP '+S.setup.metode+' dihitung per penjualan':m===12?(e.op?'Stok opname '+fd(e.op.tgl):'Akhir tahun wajib stok opname'):'Periodik: persediaan akhir = saldo buku × harga rata-rata '+rp(e.akhir),", "const opT=e.fifo?{ok:true,info:'HPP '+S.setup.metode+' dihitung per penjualan'}:window.__opTutup(m);out.push({t:'Persediaan & HPP',ok:opT.ok,info:opT.info,"],
   ["opname 5: ganti nama barang", "const q=S.opname&&(S.opname.q||S.opname);if(q&&typeof q==='object'&&old in q){q[n]=q[old];delete q[old]}", "TahunBuku.daftarOpname(S).forEach(o=>{if(old in o.qty){o.qty[n]=o.qty[old];delete o.qty[old]}})"],
+  /* tab yang isinya sama dengan KKP dan ekualisasi dilebur; tautan lamanya dialihkan di addon-kkp.js */
+  ["tab 1: kkp","['ekualisasi','KK ekualisasi'],['uji-ppn','Uji PPN & PPh potput'],['peredaran','Uji peredaran'],['uji','Ringkasan uji'],","['ekualisasi','Ekualisasi per masa'],['peredaran','Uji peredaran'],"],
+  ["tab 2: tahap","[['uji','Ringkasan uji'],['ekualisasi','Ekualisasi'],","[['ekualisasi','Ekualisasi per masa'],"],
+  ["tab 3: tahap","['ekualisasi','KK per masa'],['uji-ppn','Uji PPN & potput']]","['ekualisasi','Ekualisasi per masa']]"],
+  ["tab 4: menu cepat","['shield','Ringkasan uji','uji'],['chart','Uji peredaran','peredaran'],['scale','Uji PPN','uji-ppn'],['grid','KK ekualisasi','ekualisasi']","['chart','Uji peredaran','peredaran'],['grid','Ekualisasi per masa','ekualisasi']"],
+  ["tab 5: judul","'KK ekualisasi (U-5)'","'Ekualisasi per masa'"],
+  ["tab 6: teks","Telusuri per masa di KK ekualisasi,","Telusuri di Ekualisasi per masa,"],
+  ["tab 7: teks","'KK ekualisasi','Bukti setor + NTPN'","'Ekualisasi per masa','Bukti setor + NTPN'"],
+  ["tab 8: teks","membuka KK ekualisasi lama di bulan itu","membuka Ekualisasi per masa di bulan itu"],
+  ["tab 9: teks","lalu lihat selisihnya di KK ekualisasi.","lalu lihat selisihnya di KKP."],
+  ["tab 10: menu","['uji','Ringkasan uji','shield','U-1'],['ekualisasi','KK ekualisasi','grid','U-5'],['uji-ppn','Uji PPN & PPh potput','scale','U-3/4'],","['ekualisasi','Ekualisasi per masa','grid','U-5'],"],
+  ["tab 11: menu","['ekual-coa','ekualisasi','uji-ppn','peredaran','uji']","['ekual-coa','ekualisasi','peredaran']"],
+  ["tab 12: menu","'ekual-coa','ekualisasi','uji-ppn','peredaran','uji','sp2dk'","'ekual-coa','ekualisasi','peredaran','sp2dk'"],
   /* Uji kewajiban digabung ke KKP: kunci menunya tetap buku-vs-coretax, isinya digambar addon-kkp.js */
   ['kkp 1: langkah', "['4','Uji kewajiban','buku-vs-coretax']", "['4','KKP','buku-vs-coretax']"],
   ['kkp 2: alur', "['4','Uji kewajiban perpajakan','sesudah lapor'", "['4','KKP (kertas kerja pajak)','sesudah lapor'"],
@@ -559,6 +572,7 @@ fs.writeFileSync(path.join(ROOT, 'index.html'), `<!DOCTYPE html>
 <script src="web/buku-klien.js"></script>
 <script src="web/hak-wajib.js"></script>
 <script src="web/kkp.js"></script>
+<script src="web/opname.js"></script>
 <script src="web/excel-kertas.js"></script>
 <script type="module" src="web/bridge.mjs"></script>
 </body>
