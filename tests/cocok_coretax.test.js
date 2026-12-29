@@ -195,3 +195,13 @@ test('retur berpasangan dengan nota retur, uang muka mengurangi faktur pelunasan
   assert.match(CC.saran({ jenis: 'buku', efek: -1, d: { v: -1 } }, 'ppnM'), /nota retur/);
   assert.match(CC.saran({ jenis: 'coretax', efek: 1, r: { v: -1 } }, 'ppnK'), /retur penjualan/);
 });
+
+test('tindak lanjut: keputusan diperiksa, riwayat disimpan, status mengikuti selisih', () => {
+  const d = { putusan: 'dua', sebab: 'Sewa Februari belum dipotong', siapa: 'Rina', batas: '2026-04-15', selisih: 500000, oleh: 'Uji', waktu: 'w1' };
+  assert.throws(() => CC.putuskan(null, { ...d, putusan: '' }), /keputusan/); assert.throws(() => CC.putuskan(null, { ...d, putusan: 'toString' }), /keputusan/);
+  assert.throws(() => CC.putuskan(null, { ...d, sebab: 'ok' }), /minimal/); assert.throws(() => CC.putuskan(null, { ...d, siapa: ' ' }), /mengerjakan/); assert.throws(() => CC.putuskan(null, { ...d, batas: '15/4' }), /Batas/);
+  const a = CC.putuskan(null, d), s = (ada, v, r, h = '2026-04-01') => CC.statusTL(ada, v, r, h, 1000);
+  assert.deepEqual([s(true, 5e5, null), s(true, 5e5, a), s(true, 5e5, a, '2026-04-16'), s(true, 7e5, a), s(false, 0, a), s(false, 0, null)], ['belum', 'proses', 'lewat', 'tinjau', 'selesai', '']);
+  const b = CC.putuskan(a, { ...d, putusan: 'jelas', siapa: '' }); assert.equal(b.riwayat.length, 2); assert.equal(b.batas, ''); assert.equal(s(true, 5e5, b, '2027-01-01'), 'jelas');
+  const c = CC.batalkan(b, { oleh: 'Uji', waktu: 'w2' }); assert.equal(c.riwayat.length, 3); assert.equal(s(true, 5e5, c), 'belum'); assert.equal(s(false, 0, c), '');
+});

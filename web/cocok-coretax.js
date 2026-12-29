@@ -163,6 +163,30 @@
     return { teks: '', riwayat: [...dulu, { cabut: true, oleh: d.oleh || '', waktu: d.waktu || '' }] };
   }
 
+  /* ---------- tindak lanjut KKP ----------
+     Keputusan untuk satu koreksi: disimpan bersama nilai selisihnya, jadi kalau nilainya berubah harus ditinjau lagi. */
+  const PUTUSAN = Object.freeze({ spt: 'Pembetulan SPT', jurnal: 'Betulkan jurnal', dua: 'Betulkan jurnal dan SPT', jelas: 'Dijelaskan, tidak dikoreksi' });
+  function putuskan(lama, d) {
+    const sebab = String(d.sebab || '').trim(), siapa = String(d.siapa || '').trim(), batas = String(d.batas || '');
+    if (!Object.hasOwn(PUTUSAN, d.putusan)) gagal('Pilih keputusannya.');
+    if (sebab.length < 10) gagal('Tulis penyebabnya minimal 10 huruf supaya bisa dipahami nanti.');
+    if (d.putusan !== 'jelas' && !siapa) gagal('Isi siapa yang mengerjakan.');
+    if (batas && !/^\d{4}-\d{2}-\d{2}$/.test(batas)) gagal('Batas waktunya belum benar.');
+    if (!Number.isFinite(d.selisih)) gagal('Selisih belum bisa dihitung.');
+    const isi = { putusan: d.putusan, sebab, siapa: d.putusan === 'jelas' ? '' : siapa, batas: d.putusan === 'jelas' ? '' : batas, selisih: Math.round(d.selisih), oleh: d.oleh || '', waktu: d.waktu || '' };
+    return { ...isi, riwayat: [...((lama && lama.riwayat) || []), isi] };
+  }
+  const batalkan = (lama, d) => ({ riwayat: [...((lama && lama.riwayat) || []), { batal: true, oleh: d.oleh || '', waktu: d.waktu || '' }] });
+  /* ada = selisihnya masih ada, v = nilainya sekarang. Selesai tidak diisi manual: terjadi sendiri begitu selisihnya hilang */
+  function statusTL(ada, v, r, hariIni, batasSelisih) {
+    const isi = r && r.putusan;
+    if (!ada) return isi ? 'selesai' : '';
+    if (!isi) return 'belum';
+    if (Math.abs((+r.selisih || 0) - v) > ambang(batasSelisih)) return 'tinjau';
+    if (r.putusan === 'jelas') return 'jelas';
+    return r.batas && r.batas < hariIni ? 'lewat' : 'proses';
+  }
+
   /* ---------- usulan koreksi ----------
      Menyesuaikan satu transaksi dengan nilai di Coretax. d: {dpp, pajak, J (jurnal asal), jenis}, r: {dpp, pajak}. Hasil: baris [akun, debit, kredit] */
   const UTANG_PPH = { 23: '2191-05', 42: '2191-06', 22: '2191-07', 26: '2191-08' };
@@ -183,5 +207,5 @@
     return out;
   }
 
-  root.CocokCoretax = Object.freeze({ AMBANG, SUMBER, KATEGORI, ambang, periksaAmbang, dokFaktur, pasangkan, tebak, sebab, saran, status, hasilUji, jelaskan, cabut, koreksi, kode, digit });
+  root.CocokCoretax = Object.freeze({ AMBANG, SUMBER, KATEGORI, ambang, periksaAmbang, dokFaktur, pasangkan, tebak, sebab, saran, status, hasilUji, jelaskan, cabut, PUTUSAN, putuskan, batalkan, statusTL, koreksi, kode, digit });
 })(typeof window !== 'undefined' ? window : globalThis);
