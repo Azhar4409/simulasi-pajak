@@ -14,6 +14,7 @@ async function teksPdf(file){const m=await pustaka(),tugas=m.getDocument({data:n
  try{for(let p=1;p<=Math.min(d.numPages,80);p++){const h=await d.getPage(p),v=h.getViewport({scale:1}),t=await h.getTextContent();t.items.forEach(i=>{if(!i.str)return;const q=v.convertToViewportPoint(i.transform[4],i.transform[5]);out.push({p,x:q[0],y:q[1],w:i.width,s:i.str})})}}finally{tugas.destroy()}
  return out}
 
+window.__teksPdf=teksPdf;
 /* yang menahan penyimpanan (stop) dan yang cukup diperhatikan (cek) */
 function periksa(p){const stop=[],cek=[],S=SS(),npwp=S.setup.npwp,thn=p.jenis===BADAN,mau=thn?+TAHUN.lalu:Y,J=nmJ(p);
  if(p.npwp&&npwp&&!BS.samaNpwp(p.npwp,npwp))stop.push('NPWP di dokumen ('+p.npwp+') bukan NPWP '+(S.setup.nama||'perusahaan ini')+'.');

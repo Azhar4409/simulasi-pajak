@@ -806,5 +806,41 @@
   }
   const samaNpwp = (a, b) => { const n = v => { const t = String(v || '').replace(/\D/g, ''); return t.length === 15 ? `0${t}` : t.slice(0, 16); }; return n(a) === n(b); };
 
-  root.BacaSpt = Object.freeze({ angka, tanggal, masaDari, baca, pasangkan, tanpaDobel, samaNpwp });
+  /* ---------- bukti setor (BPN) ----------
+     Bentuknya berbeda-beda di tiap bank, jadi yang dicari labelnya, bukan letaknya. Yang tidak ketemu dibiarkan kosong. */
+  function pajakDariKap(kap, kjs) {
+    if (/^[35]/.test(kjs || '')) return null; /* STP, SKP, dan sejenisnya bukan setoran masa */
+    if (kap === '411128') return kjs === '420' ? 'PPh final 0,5%' : 'PPh 4(2)';
+    if (kap === '411126') return kjs === '200' ? 'PPh 29' : kjs === '100' ? 'PPh 25' : null;
+    if (kap === '411211') return /^9/.test(kjs || '') ? null : kjs === '101' || kjs === '102' ? 'PPN JLN' : 'PPN';
+    return { 411121: 'PPh 21', 411122: 'PPh 22', 411124: 'PPh 23', 411127: 'PPh 26' }[kap] || null;
+  }
+  /* 02022026 dan 0202-2026 = Februari 2026; 01122025 = satu tahun, masa 0 */
+  function masaSetor(s) {
+    const t = rapi(s), a = t.match(/(?:^|\D)(0[1-9]|1[0-2])\s*[-/ ]?\s*(0[1-9]|1[0-2])\s*[-/ ]?\s*(20\d{2})(?!\d)/) || t.match(/^(0[1-9]|1[0-2])\s*[-/]?\s*(0[1-9]|1[0-2])$/);
+    if (a) return { masa: a[1] === a[2] ? +a[1] : 0, tahun: +a[3] || 0 };
+    return masaDari(t);
+  }
+  function bacaSetor(items) {
+    const L = baris(items), T = L.map(b => b.t), semua = T.join('\n');
+    const sisa = pola => { /* isi di kanan label, atau baris di bawahnya kalau kanannya kosong */
+      for (let i = 0; i < T.length; i++) { const m = pola.exec(T[i]); if (m) { const s = T[i].slice(m.index + m[0].length).replace(/^[\s:.)-]+/, ''); return s || T[i + 1] || ''; } }
+      return ''; };
+    const uang = s => { const L2 = [...String(s).matchAll(/(?:^|[\s:Rp.])(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?|\d{4,})(?![\d.,]*\d)/g)].map(m => angka(m[1])).filter(v => v > 0); return L2.length ? L2[L2.length - 1] : null; };
+    const npwp = ((sisa(/\bNPWP\b(?:\s*(?:16|15)\s*digit)?/i).match(/\d[\d.\- ]{13,26}\d/) || [''])[0]).replace(/\D/g, '');
+    const kode = s => (String(s).toUpperCase().match(/(?<![A-Z0-9])[A-Z0-9]{16}(?![A-Z0-9])/g) || []).find(k => /\d/.test(k) && k !== npwp) || '';
+    let ntpn = '';
+    T.forEach((t, i) => { if (ntpn) return; const m = /\bNTPN\b|Nomor Transaksi Penerimaan Negara/i.exec(t); if (m) ntpn = kode(t.slice(m.index + m[0].length)) || kode(T[i + 1] || ''); });
+    let tgl = '';
+    for (const p of [/tanggal\s*(?:dan|\/|&)?\s*(?:jam|waktu)?\s*(?:bayar|pembayaran|setor|penyetoran|transaksi)/i, /tgl\.?\s*(?:\/?\s*jam)?\s*(?:bayar|pembayaran|setor|transaksi|trx)/i, /(?:waktu|tanggal|tgl\.?)\s*(?:penerimaan|terima|buku)/i]) tgl = tgl || tanggal(sisa(p));
+    const thn = +(sisa(/tahun\s*pajak/i).match(/20\d{2}/) || [0])[0], ms = masaSetor(sisa(/masa\s*(?:\/\s*tahun\s*)?pajak|masa\s*setoran/i)), M = { masa: ms.masa, tahun: ms.tahun || thn };
+    const nilai1 = uang(sisa(/(?:jumlah|nilai|total)\s*(?:setoran|setor|pembayaran|bayar|disetor|nominal)|nominal/i)) || uang(sisa(/\b(?:jumlah|total)\b/i));
+    /* satu bukti bisa memuat beberapa kode akun pajak: tiap baris tabel yang punya kode dan nilai jadi satu setoran */
+    const pol = /(?<!\d)(41[1-9]\d{3})(?!\d)(?:\s*[-/ ]?\s*(\d{3})(?![\d.,]))?/;
+    let R = T.map(t => { const m = pol.exec(t); if (!m) return null; const s = t.slice(m.index + m[0].length), q = masaSetor(s); return { kap: m[1], kjs: m[2] || '', nilai: uang(s.replace(/(?:^|\s)(?:0[1-9]|1[0-2]){2}[-/ ]?20\d{2}(?=\s|$)/g, ' ')), masa: q.tahun ? q.masa : M.masa, tahun: q.tahun || M.tahun }; }).filter(r => r && r.nilai > 0);
+    if (!R.length) { const m = pol.exec(semua); if (m) R = [{ kap: m[1], kjs: m[2] || (sisa(/kode\s*jenis\s*setoran|\bKJS\b/i).match(/(?<!\d)\d{3}(?!\d)/) || [''])[0], nilai: nilai1, ...M }]; }
+    return { ada: /\bNTPN\b|penerimaan negara|bukti\s*(?:setor|bayar)|kode\s*billing/i.test(semua), npwp, ntpn, tgl, rows: R.map(r => ({ ...r, pajak: pajakDariKap(r.kap, r.kjs) })) };
+  }
+
+  root.BacaSpt = Object.freeze({ angka, tanggal, masaDari, baca, pasangkan, tanpaDobel, samaNpwp, bacaSetor, pajakDariKap });
 })(typeof window !== 'undefined' ? window : globalThis);

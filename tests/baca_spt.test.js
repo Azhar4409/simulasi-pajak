@@ -440,3 +440,26 @@ test('PDF yang terunggah dua kali jadi satu kartu, normal dan pembetulan tetap d
   assert.equal(B.tanpaDobel([k(), k({ masa: 4 })]).length, 2);
   assert.equal(B.tanpaDobel([k({ nilai: {}, bpe: '' }), k({ nilai: {}, bpe: '' })]).length, 2);
 });
+
+/* bukti setor: susunan tiap bank berbeda, jadi diuji dengan beberapa bentuk */
+const kata = L => L.flatMap((r, i) => r.map(([x, s]) => ({ p: 1, x, y: 40 + i * 20, w: s.length * 5, s })));
+test('Bukti setor: label di kiri, isi di kanan', () => {
+  const h = B.bacaSetor(kata([[[40, 'BUKTI PENERIMAAN NEGARA']], [[40, 'NTPN'], [200, ': 1A2B3C4D5E6F7G8H']], [[40, 'NTB'], [200, ': 000000123456']], [[40, 'Kode Billing'], [200, ': 126021234567890']], [[40, 'Tanggal dan Jam Bayar'], [200, ': 10-03-2026 09:15:00']],
+    [[40, 'NPWP'], [200, ': ' + NPWP]], [[40, 'Kode Akun Pajak'], [200, ': 411121']], [[40, 'Kode Jenis Setoran'], [200, ': 100']], [[40, 'Masa Pajak'], [200, ': 02022026']], [[40, 'Jumlah Setoran'], [200, ': Rp 165.000,00']]]));
+  assert.deepEqual([h.ada, h.npwp, h.ntpn, h.tgl], [true, NPWP, '1A2B3C4D5E6F7G8H', '2026-03-10']);
+  assert.deepEqual(h.rows, [{ kap: '411121', kjs: '100', nilai: 165000, masa: 2, tahun: 2026, pajak: 'PPh 21' }]);
+});
+test('Bukti setor: beberapa kode akun pajak dalam satu NTPN', () => {
+  const h = B.bacaSetor(kata([[[40, 'NPWP : ' + NPWP]], [[40, 'NTPN']], [[40, 'ABCD1234EFGH5678']], [[40, 'Tanggal Pembayaran : 26 Maret 2026']], [[40, 'KAP'], [120, 'KJS'], [200, 'Masa Pajak'], [300, 'Nilai']],
+    [[40, '411124'], [120, '100'], [200, '02022026'], [300, '40.000']], [[40, '411128'], [120, '403'], [200, 'Februari 2026'], [300, '500.000']], [[40, 'Total'], [300, '540.000']]]));
+  assert.equal(h.ntpn, 'ABCD1234EFGH5678');
+  assert.deepEqual(h.rows.map(r => [r.pajak, r.masa, r.tahun, r.nilai]), [['PPh 23', 2, 2026, 40000], ['PPh 4(2)', 2, 2026, 500000]]);
+});
+test('Bukti setor: yang tidak terbaca dibiarkan kosong, dan kode yang bukan setoran masa ditandai', () => {
+  const h = B.bacaSetor(kata([[[40, 'Kode Billing : 126021234567890']], [[40, 'NPWP : ' + NPWP]], [[40, 'Akun 411211-300']]]));
+  assert.deepEqual([h.ntpn, h.tgl, h.rows], ['', '', [{ kap: '411211', kjs: '300', nilai: null, masa: 0, tahun: 0, pajak: null }]]);
+  assert.deepEqual(B.bacaSetor([]), { ada: false, npwp: '', ntpn: '', tgl: '', rows: [] });
+  assert.deepEqual([['411126', '100'], ['411126', '200'], ['411128', '420'], ['411128', '403'], ['411211', '100'], ['411211', '102'], ['411211', '900'], ['411122', '900'], ['411618', '100']].map(k => B.pajakDariKap(...k)), ['PPh 25', 'PPh 29', 'PPh final 0,5%', 'PPh 4(2)', 'PPN', 'PPN JLN', null, 'PPh 22', null]);
+  const th = B.bacaSetor(kata([[[40, 'KAP-KJS : 411126-200']], [[40, 'Masa Pajak : 01122025']], [[40, 'Nominal : 5.000.000']]])).rows[0];
+  assert.deepEqual([th.pajak, th.masa, th.tahun, th.nilai], ['PPh 29', 0, 2025, 5000000]);
+});

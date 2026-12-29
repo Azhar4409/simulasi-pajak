@@ -376,6 +376,8 @@ const due20=m=>D(m+1,20)`],
   ["PPh 29: saldo akun", "if(pj.length&&a!=='1423-03'&&a!=='2191-01'){", "if(pj.length&&a!=='1423-03'&&a!=='2191-01'&&a!=='2191-03'){"],
   ["PPh 29: unggah Excel", "if(ms==='')err.push('Isi kolom Masa pajak (bulan 1-12)');", "if(k==='PPh 29')E.masa=0;else if(ms==='')err.push('Isi kolom Masa pajak (bulan 1-12)');"],
   ["PPh 29: aktivitas", "txt:`Setor ${s.pajak} ${s.masa?", "txt:`Setor ${s.pajak} ${s.pajak==='PPh 29'?'tahun '+TAHUN.lalu:s.masa?"],
+  /* setoran yang sama bisa sudah masuk lewat PDF bukti setor atau form, dengan keterangan yang berbeda */
+  ["Unggah Excel: setoran yang NTPN-nya sudah dicatat","const L=M.get(sidik(g.x,nilaiDok(g.x)));","const nt=x=>String(x.ntpn||'').toUpperCase().replace(/\\s/g,'');if(g.x.sub==='Bayar pajak'&&nt(g.x)){const sm=x=>x.sub==='Bayar pajak'&&x.pajak===g.x.pajak&&nt(x)===nt(g.x),d=SS().docs.some(sm);if(d||SS().drafts.some(sm)){g.ada=true;g.dibuku=d;return}}const L=M.get(sidik(g.x,nilaiDok(g.x)));"],
   ['pintu untuk jembatan', 'window.ST=ST;route();', 'window.ST=ST;window.__ui={toast:t=>toast(t),rerender:()=>rerender()};\n/*ADDON*/\nSIM.segarTahun();route();']
 ];
 
