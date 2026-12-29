@@ -366,6 +366,16 @@ const due20=m=>D(m+1,20)`],
   ["menu pajak: judul kecil tanpa nomor", "+' · '+n+'. '+STEPS[+n-1][1]+c)", "+' · '+STEPS[+n-1][1]+c)"],
   ['tarif bunga di layar bayar', "Bunga = pokok × ${pct(KMK).replace('%','')}% per bulan (tarif KMK bulan berjalan, contoh) × jumlah bulan terlambat.", "Bunga = pokok × tarif KMK pada bulan jatuh tempo × jumlah bulan terlambat."],
   ['tarif bunga di parameter', "['Bunga 9(2a) per bulan (contoh, ikut KMK)','1,05%']", "['Bunga Pasal 8 dan 9 per bulan','Tarif KMK pada bulan jatuh tempo']"],
+  ["PPh 29: akun", "PAJAK_AK['PPN JLN']='2191-09';", "PAJAK_AK['PPN JLN']='2191-09';PAJAK_AK['PPh 29']='2191-03';"],
+  ["PPh 29: kode akun pajak", "'PPh 25':'411126','PPh final 0,5%':'411128'}", "'PPh 25':'411126','PPh 29':'411126','PPh final 0,5%':'411128'}"],
+  ["PPh 29: bukan pajak Desember", "return L.filter(x=>x.sub==='Bayar pajak'&&+x.masa===0).map(", "return L.filter(x=>x.sub==='Bayar pajak'&&+x.masa===0&&x.pajak!=='PPh 29').map("],
+  ["PPh 29: bukan pajak Desember, jurnal", "PajakInti.setoranJurnal(L).filter(s=>s.masa===0).map(", "PajakInti.setoranJurnal(L).filter(s=>s.masa===0&&s.pajak!=='PPh 29').map("],
+  ["PPh 29: isian", "const pj=g('pajak'),m=+g('masa');x.pajak=pj;", "const pj=g('pajak'),m=pj==='PPh 29'?0:+g('masa');x.pajak=pj;"],
+  ["PPh 29: keterangan","x.ket=x.ket||'Setor '+pj+' masa '+(m?","x.ket=x.ket||'Setor '+pj+(pj==='PPh 29'?' tahun pajak '+TAHUN.lalu:'')+(pj==='PPh 29'?'':' masa ')+(pj==='PPh 29'?'':m?"],
+  ["PPh 29: pratinjau", "function previewLain(f){const x=buildLain(f);", "function previewLain(f){if(window.__masa29)window.__masa29(f);const x=buildLain(f);"],
+  ["PPh 29: saldo akun", "if(pj.length&&a!=='1423-03'&&a!=='2191-01'){", "if(pj.length&&a!=='1423-03'&&a!=='2191-01'&&a!=='2191-03'){"],
+  ["PPh 29: unggah Excel", "if(ms==='')err.push('Isi kolom Masa pajak (bulan 1-12)');", "if(k==='PPh 29')E.masa=0;else if(ms==='')err.push('Isi kolom Masa pajak (bulan 1-12)');"],
+  ["PPh 29: aktivitas", "txt:`Setor ${s.pajak} ${s.masa?", "txt:`Setor ${s.pajak} ${s.pajak==='PPh 29'?'tahun '+TAHUN.lalu:s.masa?"],
   ['pintu untuk jembatan', 'window.ST=ST;route();', 'window.ST=ST;window.__ui={toast:t=>toast(t),rerender:()=>rerender()};\n/*ADDON*/\nSIM.segarTahun();route();']
 ];
 

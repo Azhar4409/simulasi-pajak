@@ -47,9 +47,9 @@ const PPH_AK={'PPh 21':'2191-04','PPh 23':'2191-05','PPh 4(2)':'2191-06','PPh 22
 const PAJAK_AK={'PPN':'2191-01','PPh 21':'2191-04','PPh 23':'2191-05','PPh 4(2)':'2191-06','PPh 25':'1423-03'};
 /* ===== 2026-12-18: SPT Unifikasi per pasal. Coretax: SATU SPT Masa PPh Unifikasi per masa, tetapi induknya merinci per pasal
    dan setoran/kode billing per KAP-KJS. Di simulasi: nilai SPT disimpan dpp23/pph23, dpp42/pph42, dpp22/pph22, dpp26/pph26 (+ dpp/pph total). ===== */
-PAJAK_AK['PPN JLN']='2191-09';PAJAK_AK['PPh final 0,5%']='5399-02';PAJAK_AK['PPh 22']='2191-07';PAJAK_AK['PPh 26']='2191-08';
+PAJAK_AK['PPN JLN']='2191-09';PAJAK_AK['PPh 29']='2191-03';PAJAK_AK['PPh final 0,5%']='5399-02';PAJAK_AK['PPh 22']='2191-07';PAJAK_AK['PPh 26']='2191-08';
 const UNI=['23','42','22','26'],UNIN={'23':'PPh 23','42':'PPh 4(2)','22':'PPh 22','26':'PPh 26'},UNIK={'23':'411124','42':'411128','22':'411122','26':'411127'};
-const KAPP={'PPN':'411211','PPh 21':'411121','PPh 23':'411124','PPh 4(2)':'411128','PPh 22':'411122','PPh 26':'411127','PPh 25':'411126','PPh final 0,5%':'411128'};
+const KAPP={'PPN':'411211','PPh 21':'411121','PPh 23':'411124','PPh 4(2)':'411128','PPh 22':'411122','PPh 26':'411127','PPh 25':'411126','PPh 29':'411126','PPh final 0,5%':'411128'};
 window.UNI=UNI;window.UNIN=UNIN;window.UNIK=UNIK;window.__kap=p=>KAPP[p]||'–';
 window.__uniC=j=>{j=String(j||'');return /4\s*\(\s*2\s*\)|4\s*ayat|^28-/i.test(j)?'42':/PPh\s*22|^22-/i.test(j)?'22':/PPh\s*26|^27-/i.test(j)?'26':'23'};
 window.__uniSpt=s=>{const v=(s&&s.nilai)||{},o={};const has=UNI.some(c=>v['pph'+c]!=null||v['dpp'+c]!=null);
@@ -361,7 +361,7 @@ function engine(cut){
 }
 const cutOf=m=>m>=mon(POS)?POS:D(m,lastDay(m));
 const setoranDes=()=>{const L=S.docs.filter(x=>x.tgl&&x.tgl.slice(0,4)===String(Y+1)&&x.tgl<=HARI);
- return L.filter(x=>x.sub==='Bayar pajak'&&+x.masa===0).map(x=>({pajak:x.pajak,masa:12,tgl:x.tgl,nilai:calc(clone(x)).total,ntpn:x.ntpn||''})).concat(PajakInti.setoranJurnal(L).filter(s=>s.masa===0).map(s=>({...s,masa:12})))};
+ return L.filter(x=>x.sub==='Bayar pajak'&&+x.masa===0&&x.pajak!=='PPh 29').map(x=>({pajak:x.pajak,masa:12,tgl:x.tgl,nilai:calc(clone(x)).total,ntpn:x.ntpn||''})).concat(PajakInti.setoranJurnal(L).filter(s=>s.masa===0&&s.pajak!=='PPh 29').map(s=>({...s,masa:12})))};
 const geser=t=>{const h=new Date(t+'T00:00:00').getDay();return h===6?addD(t,2):h===0?addD(t,1):t};
 const due15=m=>geser(D(m+1,15)),due20=m=>geser(D(m+1,20)),dueEnd=m=>geser(D(m+1,lastDay(m+1)));
 const bulanTelat=(due,tgl)=>{if(!tgl||tgl<=due)return 0;const [y,m,d]=due.split('-').map(Number),[Y1,M1,D1]=tgl.split('-').map(Number);return Math.min(24,Math.max(1,(Y1-y)*12+M1-m+(D1>d?1:0)))};

@@ -128,6 +128,11 @@
       else h.jln = jln; /* pembatalan atau jurnal balik */
     }
     if ((N[PPH_25] || 0) >= 1 && kas >= 1) setor('PPh 25', Math.min(N[PPH_25], kas));
+    /* kurang bayar SPT Tahunan tahun lalu. Akunnya bisa juga dipakai untuk angsuran, jadi keterangannya harus menyebut PPh 29 atau tahunan */
+    const thn29 = (/\b20\d\d\b/.exec(ket) || [])[0];
+    if ((N['2191-03'] || 0) >= 1 && kas >= 1 && /pph[\s.]*(pasal\s*|ps\.?\s*)?29\b|tahunan|pph\s+badan/i.test(ket) && !/angsuran|pph[\s.]*(pasal\s*)?25\b/i.test(ket) && (!thn29 || +thn29 === tahun - 1)) {
+      const v = Math.min(N['2191-03'], kas); h.setor.push({ pajak: 'PPh 29', masa: 0, nilai: v }); kas -= v;
+    }
     ['1423-02', '1423-04', '1423-05'].forEach(a => { if (Math.abs(N[a] || 0) >= 1) h.hak.push({ akun: a, pph: N[a] }); });
     return h;
   }

@@ -160,3 +160,10 @@ test('Tahun sebelumnya yang ditawarkan paling jauh lima tahun ke belakang', () =
   const T = open(book(), { sekarang: '2026-12-24' }).TahunBuku, t = pertama => plain(T.tanggal({ pertama, sekarang: new Date('2026-12-26T10:00:00') }).sebelum);
   assert.deepEqual([t(2026), t(2023), t(2021), t(2018)], [[2025, 2024, 2023, 2022, 2021], [2022, 2021], [], []]);
 });
+
+test('PPh 29 yang disetor Januari 2027 tidak dihitung sebagai setoran Desember 2026', () => {
+  const b = book(), d = (id, pajak, a) => ({ id, jenis: 'Lain', sub: 'Bayar pajak', tgl: '2027-01-12', mitra: 'Kas negara', pajak, masa: 0, ntpn: 'NTPN00000000000' + (id % 10), ket: 'Setor', jl: [[a, 100000, 0], ['1101-02', 0, 100000]] });
+  b.docs.push(d(9001, 'PPh 29', '2191-03'), d(9002, 'PPh 21', '2191-04'));
+  const L = open(b, { pilih: 2026, sekarang: '2027-02-10' }).SIM.SETOR.filter(s => s.masa === 12 && s.tgl === '2027-01-12');
+  assert.deepEqual(plain(L.map(s => s.pajak)), ['PPh 25', 'PPh 21']);
+});

@@ -265,3 +265,20 @@ test('utang pajak di jurnal saldo awal 1 Januari bukan pajak masa Januari', () =
   assert.deepEqual([awal.pph.length, awal.ppnK.ppn, awal.setor.length], [0, 0, 0]);
   assert.equal(bacaJurnal({ tgl: '2026-01-31', ket: 'Gaji Januari', jl: [['5311-01', 900000, 0], ['2191-04', 0, 500000], ['1101-02', 0, 400000]] }).pph[0].pph, 500000);
 });
+
+/* setoran PPh 29 dicatat dengan masa 0 = tahun pajak sebelumnya */
+test('PPh 29: jurnal pelunasan 2191-03 dikenali, angsuran dan tahun lain tidak', () => {
+  const { bacaJurnal } = open().PajakInti;
+  const s = (ket, jl) => plain(bacaJurnal({ tgl: '2026-04-28', ket, jl: jl || [['2191-03', 5000000, 0], ['1101-02', 0, 5000000]] }).setor);
+  const ya = [{ pajak: 'PPh 29', masa: 0, nilai: 5000000 }];
+  assert.deepEqual([s('Bayar PPh 29 tahun 2025'), s('Setor PPh Pasal 29'), s('Kurang bayar SPT Tahunan')], [ya, ya, ya]);
+  assert.deepEqual([s('Angsuran PPh 25 masa Maret 2026'), s('Bayar PPh 29 tahun 2023'), s('Bayar utang tanggal 29')], [[], [], []]);
+  assert.deepEqual(s('PPh 29 tahun 2025', [['5601', 5000000, 0], ['2191-03', 0, 5000000]]), []);
+});
+
+test('PPh 29: setoran masuk daftar setor dan jurnalnya mendebit 2191-03, pajak masa tidak ikut berubah', () => {
+  const x = open(S => { S.docs.push({ id: 1, jenis: 'Lain', sub: 'Bayar pajak', tgl: '2026-04-28', mitra: 'Kas negara', pajak: 'PPh 29', masa: 0, ntpn: 'NTPN290000000001', ket: 'Setor PPh 29 tahun pajak 2025', jl: [['2191-03', 5000000, 0], ['1101-02', 0, 5000000]] }); });
+  assert.deepEqual(plain(x.SIM.SETOR), [{ pajak: 'PPh 29', masa: 0, tgl: '2026-04-28', nilai: 5000000, ntpn: 'NTPN290000000001' }]);
+  assert.equal(x.SIM.engine('2026-12-31').bal['2191-03'], 5000000);
+  assert.equal(x.SIM.bayarRows().some(r => r.pajak === 'PPh 29'), false);
+});
