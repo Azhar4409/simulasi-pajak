@@ -45,6 +45,13 @@
   /* tepat/telat = sudah dipenuhi; lewat = belum padahal batasnya lewat; segera = masanya berakhir, batasnya belum; nanti = masanya belum berakhir */
   const statusMonitor = ({ tgl, due, akhir, hariIni, telat }) => (tgl ? (tgl > due || telat ? 'telat' : 'tepat') : hariIni > due ? 'lewat' : hariIni > akhir ? 'segera' : 'nanti');
 
+  /* Coretax baru menerbitkan BPE setelah kurang bayar SPT-nya dibayar. Jadi kekurangan setoran yang sudah masuk SPT ber-BPE berarti
+     tinggal buktinya yang belum dicatat. k9 = kekurangan atas pajak di SPT normal, k8 = kekurangan atas pajak yang baru ada di pembetulan */
+  const buktiSetor = ({ bpe, lapor, normal, pembetulan, wajib, k9, k8 }) => {
+    const ada = !!(String(bpe || '').trim() && lapor);
+    return { b9: ada && normal != null ? k9 : 0, b8: ada && pembetulan != null && wajib - pembetulan <= 1000 ? k8 : 0 };
+  };
+
   /* k tambahan: {npwp, akhirMasa, hariIni, draf, dikunci, bupotDraft, belumDipotong, fakturKeluar, fakturMasuk} */
   function periksa(r, k) {
     const out = [], wajib = (kunci, teks, ke) => out.push({ kunci, berat: 'wajib', teks, ke }), cek = (kunci, teks, ke) => out.push({ kunci, berat: 'cek', teks, ke });
@@ -165,5 +172,5 @@
     return { isi, ragu };
   }
 
-  root.SptMasa = Object.freeze({ JENIS, STATUS, statusDokumen, statusMonitor, kode, terakhir, baca, periksa, ubah, kbSpt, nomorPasti, contohBpe, teksBpe });
+  root.SptMasa = Object.freeze({ JENIS, STATUS, statusDokumen, statusMonitor, buktiSetor, kode, terakhir, baca, periksa, ubah, kbSpt, nomorPasti, contohBpe, teksBpe });
 })(typeof window !== 'undefined' ? window : globalThis);

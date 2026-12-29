@@ -201,3 +201,12 @@ test('monitoring: warna mengikuti batas waktu, dan masa yang belum berakhir belu
   const st = d => global.SptMasa.statusMonitor({ tgl: '', akhir: '2026-06-30', due: '2026-07-20', hariIni: '2026-07-10', ...d });
   assert.deepEqual([st({ hariIni: '2026-06-30' }), st({}), st({ hariIni: '2026-07-20' }), st({ hariIni: '2026-07-21' }), st({ tgl: '2026-07-20' }), st({ tgl: '2026-07-21' })], ['nanti', 'segera', 'segera', 'lewat', 'tepat', 'telat']);
 });
+
+test('buktiSetor: kekurangan yang sudah ada di SPT ber-BPE tinggal dicatat buktinya', () => {
+  const b = x => { const h = SM.buktiSetor({ bpe: 'BPE-1', lapor: '2026-03-18', normal: 0, pembetulan: null, wajib: 500000, k9: 0, k8: 0, ...x }); return [h.b9, h.b8]; };
+  assert.deepEqual(b({ normal: 165000, wajib: 165000, k9: 165000 }), [165000, 0]);
+  assert.deepEqual(b({ k8: 500000 }), [0, 0], 'tidak ada di SPT');
+  assert.deepEqual(b({ k8: 500000, pembetulan: 500000 }), [0, 500000], 'ada di pembetulan');
+  assert.deepEqual(b({ k8: 500000, pembetulan: 200000 }), [0, 0], 'pembetulan masih kurang');
+  assert.deepEqual([b({ k9: 9, normal: 9, bpe: ' ' }), b({ k9: 9, normal: 9, lapor: '' }), b({ k9: 9, normal: null })], [[0, 0], [0, 0], [0, 0]]);
+});
