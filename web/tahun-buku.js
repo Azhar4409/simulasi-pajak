@@ -128,5 +128,12 @@
   const NOL = { pj: 0, hpp: 0, beban: 0, lain: 0, laba: 0 };
   const pembanding = S => (info.get(S) ? info.get(S).akhir.LR : (S || {}).pid === 'contoh' ? CONTOH_LALU : NOL);
 
-  root.TahunBuku = Object.freeze({ awal, tanggal, adaSaldoAwal, mundur, sajikan, bakukan, pembanding, turunan: S => info.has(S), info: S => info.get(S), KHUSUS, SETUP_TAHUN });
+  /* stok opname setahun, urut tanggal. Bentuk sekarang {1: {tgl, qty, wip}, 2: ...}; bentuk lama satu {tgl, qty, wip} untuk setahun */
+  const daftarOpname = S => {
+    const o = (S || {}).opname;
+    if (!o || typeof o !== 'object') return [];
+    return (typeof o.tgl === 'string' ? [o] : Object.values(o)).filter(x => x && x.tgl && x.qty).sort((a, b) => (a.tgl < b.tgl ? -1 : a.tgl > b.tgl ? 1 : 0));
+  };
+
+  root.TahunBuku = Object.freeze({ awal, daftarOpname, tanggal, adaSaldoAwal, mundur, sajikan, bakukan, pembanding, turunan: S => info.has(S), info: S => info.get(S), KHUSUS, SETUP_TAHUN });
 })(typeof window === 'undefined' ? globalThis : window);

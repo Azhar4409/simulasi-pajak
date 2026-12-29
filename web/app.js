@@ -344,11 +344,11 @@ function engine(cut){
  ds.forEach(x=>{if(x.jenis==='Pembelian')x.lines.forEach(l=>{if(q[l.brg]){q[l.brg].beli+=+l.qty;q[l.brg].vb+=l.dpp+(S.setup.pkp===false?+l.ppn||0:0)}});if(x.jenis==='Penjualan')x.lines.forEach(l=>{if(q[l.brg])q[l.brg].jual+=+l.qty})});
  ds.forEach(x=>{if(x.retur)(x.retur.lines||[]).forEach(l=>{const o=q[l.brg];if(!o)return;if(x.retur.arah==='J')o.jual-=+l.qty;else{o.beli-=+l.qty;o.vb-=l.dpp+(S.setup.pkp===false?+l.ppn||0:0)}})});
  ds.forEach(x=>{if(x.mv)x.mv.forEach(m=>{const o=q[m.brg];if(!o)return;if(m.dir==='in'){o.beli+=m.qty;o.vb+=m.v}else o.jual+=m.qty})});
- const op=S.opname&&S.opname.tgl<=cut?S.opname:null;
+ const OPN=TahunBuku.daftarOpname(S).filter(o=>o.tgl<=cut),op=OPN[OPN.length-1]||null;/* mutasi satu barang sesudah tanggal t, termasuk retur dan pindah stok */const gerak=(n,t)=>ds.reduce((s,x)=>{if(x.tgl<=t)return s;const j=L=>(L||[]).reduce((a,l)=>l.brg===n?a+ +l.qty:a,0);if(x.jenis==='Pembelian')s+=j(x.lines);if(x.jenis==='Penjualan')s-=j(x.lines);if(x.retur)s+=(x.retur.arah==='J'?1:-1)*j(x.retur.lines);(x.mv||[]).forEach(m=>{if(m.brg===n)s+=(m.dir==='in'?1:-1)*m.qty});return s},0);
  let items;
  if(fifo){const F=fifoRun(ds,cut);items=BRG.map(b=>{const o=q[b.n];const L=F.lay[b.n]||[];const qty=L.reduce((a,t)=>a+t.q,0),nilai=R(L.reduce((a,t)=>a+t.q*t.c,0));return {n:b.n,sat:b.sat,awal:o.awal,beli:o.beli,jual:o.jual,qty:o.awal+o.beli-o.jual,avg:qty?nilai/qty:b.hb,nilai,fisik:null}})}
  else items=BRG.map(b=>{const o=q[b.n];let qty=o.awal+o.beli-o.jual;const avg=(o.awal+o.beli)?(o.awal*(b.hbA??b.hb)+o.vb)/(o.awal+o.beli):b.hb;let fisik=null;
-  if(op&&op.qty[b.n]!=null&&op.qty[b.n]!==''){const after=ds.filter(x=>x.tgl>op.tgl);const bi=after.filter(x=>x.jenis==='Pembelian').reduce((a,x)=>a+x.lines.filter(l=>l.brg===b.n).reduce((s,l)=>s+ +l.qty,0),0),ju=after.filter(x=>x.jenis==='Penjualan').reduce((a,x)=>a+x.lines.filter(l=>l.brg===b.n).reduce((s,l)=>s+ +l.qty,0),0);fisik=+op.qty[b.n];qty=fisik+bi-ju}
+  const oB=OPN.filter(o=>o.qty[b.n]!=null&&o.qty[b.n]!=='').pop();if(oB){fisik=+oB.qty[b.n];qty=fisik+gerak(b.n,oB.tgl)}
   return {n:b.n,sat:b.sat,awal:o.awal,beli:o.beli,jual:o.jual,vb:o.vb,qty,buku:o.awal+o.beli-o.jual,avg,nilai:R(qty*avg),fisik}});
  const {gol,prod}=fifo?{gol:[],prod:null}:tutupStok(cut,op,items,add,J,ds);
  const akhir=items.reduce((a,i)=>a+i.nilai,0);
@@ -1884,7 +1884,7 @@ function todoList(e,lama){const it=[];const ms=[...new Set(ekual().flatMap(p=>p.
  if(ms.length)it.push(['Selisih ekualisasi: '+ms.join(', '),'ekualisasi','Telusuri','p-bad']);
  if(bs.length)it.push([bs.length+' setoran pajak belum/kurang','bayar','Setor','p-bad']);
  if(bl.length)it.push([bl.length+' SPT lewat jatuh tempo belum dicatat','upload-spt','SPT','p-bad']);
- if(!e.fifo&&!SIM.S.opname)it.push(['Stok opname akhir tahun belum diisi','persediaan','Persediaan','p-mute']);
+ const opI=window.__opIngat?window.__opIngat():'';if(opI)it.push([opI,'persediaan','Persediaan','p-mute']);
  window.__sp2dkIngat().forEach(x=>it.unshift(x));
  if(!it.length)it.push(['Tidak ada pekerjaan tertunda','beranda','OK','p-ok']);
  return it.slice(0,6).map(([t,h,l,c])=>`<div><span>${t}</span><a href="#${h}">${pill(l,c)}</a></div>`).join('')}
@@ -2699,7 +2699,7 @@ function cekTutup(m){const S=SS();const e=EM[m];const end=mE(m);const out=[];con
  BANKS().forEach(ak=>{const need=hasMove(ak,m);const s=rkStatus(ak,m);out.push({t:'Rekonsiliasi '+an(ak),ok:!need||s.ok,blk:1,info:need?s.t:'Tidak ada mutasi',a:need&&!s.ok?link('Rekon '+BLN[m-1],'tb-rk',`data-ak="${ak}" data-m="${m}"`):''})});
  const sum=Object.values(e.bal).reduce((a,v)=>a+v,0);out.push({t:'Neraca saldo seimbang',ok:Math.abs(sum)<1,blk:1,info:Math.abs(sum)<1?'Debit = kredit':'Selisih '+rp(sum),a:Math.abs(sum)<1?'':go('buku-besar','Buku besar')});
  const sv=susut(end).find(s=>s.m===m);out.push({t:'Penyusutan '+BLNL[m-1],ok:true,info:sv?'Dijurnal otomatis '+rp(sv.v):'Tidak ada aset yang disusutkan',a:go('aset','Aset tetap')});
- out.push({t:'Persediaan & HPP',ok:e.fifo||m<12||!!e.op,info:e.fifo?'HPP '+S.setup.metode+' dihitung per penjualan':m===12?(e.op?'Stok opname '+fd(e.op.tgl):'Akhir tahun wajib stok opname'):'Periodik: persediaan akhir = saldo buku × harga rata-rata '+rp(e.akhir),a:go('persediaan','Persediaan')});
+ const opT=e.fifo?{ok:true,info:'HPP '+S.setup.metode+' dihitung per penjualan'}:window.__opTutup(m);out.push({t:'Persediaan & HPP',ok:opT.ok,info:opT.info,a:go('persediaan','Persediaan')});
  out.push({t:'PPN masukan dipindahkan ke utang PPN',ok:true,info:'Otomatis '+rp(TX.ppnM[m]||0)+' · PPN kurang bayar masa ini '+rp(PPNKB[m]||0),a:go(PG.kewajiban?'kewajiban':'pajak','Pajak bulan ini')});
  KAS().forEach(a=>{const v=e.bal[a]||0;if(v<-0.5)out.push({t:'Saldo '+an(a)+' minus',ok:false,warn:1,info:rp(v)+' per '+fd(end)+': ada penerimaan yang belum dicatat atau pengeluaran dobel',a:`<button type="button" class="btn s o" data-acc="${a}" onclick="location.hash='#buku-besar'">Buku besar</button>`})});
  const neg=(e.items||[]).filter(i=>i.qty<-0.0001);if(neg.length)out.push({t:'Stok minus',ok:false,warn:1,info:neg.map(i=>i.n+' '+rp(i.qty)).join(', ')+': ada pembelian yang belum dicatat',a:go('persediaan','Persediaan')});
@@ -4395,7 +4395,7 @@ ACT['rek-nama']=()=>{const n=window.__rekNamaSave(document.getElementById('fRek'
   const gol=f.elements.gol?g('gol'):x.gol||'';const pj=!gol||gol==='jadi';if(!(nv(g('hb'))>0)||pj&&!(nv(g('hj'))>0)){toast(pj?'Isi harga beli dan jual':'Isi harga beli');return}
   if(gol)x.gol=gol;else delete x.gol;const old=x.n;Object.assign(x,{n,sat:g('sat')||'Pcs',kode:g('kode'),ppn:g('ppn')==='1',hb:nv(g('hb')),hj:nv(g('hj'))});
   if(old!==n){const fix=L=>(L||[]).forEach(l=>{if(l&&l.brg===old)l.brg=n});[...S.docs,...S.drafts].forEach(d=>{fix(d.lines);if(d.retur)fix(d.retur.lines);if(d.x&&d.x.lines)fix(d.x.lines)});
-   const e=S.ext&&S.ext.barang;if(e&&e[old]){e[n]=e[old];delete e[old]}const q=S.opname&&(S.opname.q||S.opname);if(q&&typeof q==='object'&&old in q){q[n]=q[old];delete q[old]}}
+   const e=S.ext&&S.ext.barang;if(e&&e[old]){e[n]=e[old];delete e[old]}TahunBuku.daftarOpname(S).forEach(o=>{if(old in o.qty){o.qty[n]=o.qty[old];delete o.qty[old]}})}
   syncPers();logAct('Mengubah barang',old+(old!==n?' → '+n:''));SIM.commit();toast('Barang disimpan'+(old!==n?'; nama di transaksi lama ikut diganti':''));rerender()};
  /* ubah nama akun di akun bawaan */
  ACT['coa-nama']=()=>{const f=document.getElementById('fCoaNm');const k=f.elements.k.value,v=f.elements.n.value.trim();if(!COA[k]||!v){toast('Pilih akun dan isi nama baru');return}
@@ -7182,6 +7182,47 @@ const _ap=approve;approve=function(ids){const ragu=ids.filter(id=>{const d=SS().
 if(window.__RULES)window.__RULES.push(['jt-ragu','Jenis transaksi belum pasti','Pengirim memilih Tidak yakin; transaksi tertahan sampai jenisnya dipilih','bad']);
 const _rj=window.__revJenis;window.__revJenis=(x,add,live)=>{if(x.jt==='?')add('jt-ragu','Jenis transaksi belum dipilih');return _rj?_rj(x,add,live):undefined};
 const css=document.createElement('style');css.textContent='#jtKartu td input{width:100%;min-width:min(260px,30vw)}#jtInfo:empty{display:none}#jtInfo{font-weight:400}@media(max-width:700px){#jtKartu td input{min-width:0}}';document.head.appendChild(css);
+})();
+
+/* ===== Stok opname per bulan (metode periodik) =====
+   Disimpan di S.opname = {1:{tgl,qty,wip}, 2:{...}}, satu per bulan. Bentuk lama {tgl,qty,wip} tetap terbaca lewat TahunBuku.daftarOpname.
+   Hitungannya ada di mesin (engine): tiap barang memakai hitungan fisik terakhirnya, ditambah mutasi sesudahnya. */
+(()=>{
+const daftar=()=>TahunBuku.daftarOpname(SS()),opBln=m=>daftar().filter(o=>mon(o.tgl)===m).pop()||null,kunci=()=>SS().setup.kunci||'';
+const mulai=()=>Math.min(SIM.masaPertama(),ST.per),akhirBln=m=>EM[m].cut,terkunci=m=>!!kunci()&&kunci()>=akhirBln(m),rpS=v=>v<0?'('+rp(-v)+')':rp(v),angka=v=>(Math.round(v*1000)/1000).toLocaleString('id-ID');
+const terisi=(o,n)=>!!o&&o.qty[n]!=null&&o.qty[n]!=='';
+/* kartu stok satu bulan. harus = stok awal bulan + masuk - keluar; selisih = stok akhir - harus, hanya untuk barang yang dihitung bulan itu */
+function kartuBln(m){const o=opBln(m),L=m>1?EM[m-1].items:[];return EM[m].items.map(i=>{const p=L.find(z=>z.n===i.n)||{qty:i.awal,beli:0,jual:0,prod:0},masuk=i.beli-p.beli+(i.prod||0)-(p.prod||0),keluar=i.jual-p.jual,harus=p.qty+masuk-keluar,fisik=terisi(o,i.n)?+o.qty[i.n]:null,b=BRG.find(z=>z.n===i.n)||{};
+ return {n:i.n,sat:i.sat,awal:p.qty,masuk,keluar,harus,fisik,avg:i.avg,akhir:i.qty,nilai:i.nilai,selisih:fisik==null||b.gol==='jadi'?null:i.qty-harus,bahan:!!b.gol&&b.gol!=='jadi'}})}
+const HO={lengkap:['Sudah diisi','p-ok'],sebagian:['Baru sebagian','p-warn'],belum:['Belum diisi','p-warn'],kosong:['Tidak ada stok','p-mute']};
+const status=K=>{const P=K.filter(k=>k.awal||k.masuk||k.keluar||k.akhir),n=P.filter(k=>k.fisik!=null).length;return !P.length?'kosong':!n?'belum':n<P.length?'sebagian':'lengkap'};
+function riwayat(kini){const M=Array.from({length:ST.per-mulai()+1},(_,i)=>i+mulai());
+ return `<div class="card" id="opRiwayat" style="margin-top:16px"><h3>Stok opname per bulan, ${Y}</h3>${tbl(['Bulan','Tanggal opname','Status','>Nilai selisih','>Persediaan akhir','>HPP bulan ini',''],M.map(m=>{const o=opBln(m),K=kartuBln(m),S=K.filter(k=>k.selisih!=null&&!k.bahan),h=EM[m].L.hpp-(m>1?EM[m-1].L.hpp:0);
+  return `<tr${m===kini?' class="sub"':''}><td>${BLNL[m-1]}</td><td>${o?fds(o.tgl):'–'}</td><td>${pill(...HO[status(K)])}${terkunci(m)?' <small class="hint">bulan dikunci</small>':''}</td><td class="r">${S.length?rpS(R(S.reduce((s,k)=>s+k.selisih*k.avg,0))):'–'}</td><td class="r">${rp(EM[m].akhir)}</td><td class="r">${rpS(h)}</td><td>${m===kini?'<small class="hint">sedang dibuka</small>':`<button type="button" class="btn s o" data-op="${m}">${o||terkunci(m)?'Lihat':'Isi'}</button>`}</td></tr>`}),'stack')}
+ <p class="hint">Bulan yang belum diisi memakai stok menurut buku. Angka dalam kurung berarti barang fisiknya kurang dari buku.</p></div>`}
+const lama=PG.persediaan;PG.persediaan=()=>{const e=E();if(e.fifo)return lama();const m=Math.max(mulai(),Math.min(ST.per,+ST.opM||ST.per)),em=EM[m],o=opBln(m),K=kartuBln(m),lk=terkunci(m),mati=lk?' disabled':'',h=em.L.hpp-(m>1?EM[m-1].L.hpp:0),ganda=/^[MX]$/.test(SS().setup.jenisUsaha||'');
+ return ph('Kas, aset & persediaan','Persediaan','Metode periodik: persediaan akhir tiap bulan diambil dari stok opname bulan itu.',`<label style="display:flex;gap:8px;align-items:center;white-space:nowrap">Bulan <select id="opBln">${Array.from({length:ST.per-mulai()+1},(_,i)=>i+mulai()).map(b=>`<option value="${b}"${b===m?' selected':''}>${BLNL[b-1]} ${Y}</option>`).join('')}</select></label>`)+
+ `<div class="grid g4">${kpi('box','c1','Persediaan akhir '+BLNL[m-1],rps(em.akhir),o?'opname '+fds(o.tgl):'menurut buku, belum opname')}${kpi('chart','c2','HPP '+BLNL[m-1],rps(h),'bulan ini saja')}${kpi('chart','c3','HPP s.d. '+BLNL[m-1],rps(em.L.hpp),'awal + pembelian − akhir')}${kpi('gear','c4','Metode','Periodik','ganti di Cara pembukuan')}</div>
+ <form class="card" data-sf="opname" novalidate style="margin-top:16px"><input type="hidden" name="m" value="${m}"><h3>Stok opname ${BLNL[m-1]} ${Y} ${pill(...HO[status(K)])}</h3>${lk?`<p class="note i">${BLNL[m-1]} sudah dikunci, jadi opname-nya tidak bisa diubah. Buka kuncinya dulu di <a href="#tutup">Tutup buku</a>.</p>`:''}
+ <div class="form" style="max-width:420px;margin-bottom:10px"><label>Tanggal opname<input type="date" name="tgl" min="${SIM.D(m,1)}" max="${em.cut}" value="${o?o.tgl:em.cut}"${mati}></label>${ganda?`<label>Nilai barang dalam proses (Rp)<input name="wip" type="number" min="0" step="any" value="${o&&o.wip!=null?o.wip:''}" placeholder="kosong = tidak ditutup"${mati}></label>`:''}</div>
+ ${tbl(['Barang','>Stok awal','>Masuk','>Keluar','>Seharusnya','>Fisik (opname)','>Selisih','>Harga rata-rata','>Nilai akhir'],K.map(k=>`<tr><td><b>${esc(k.n)}</b><br><small class="hint">${esc(k.sat||'')}</small></td><td class="r">${angka(k.awal)}</td><td class="r">${angka(k.masuk)}</td><td class="r">${angka(k.keluar)}</td><td class="r">${angka(k.harus)}</td><td class="r"><input name="op_${esc(k.n)}" type="number" min="0" step="any" value="${k.fisik!=null?k.fisik:''}" placeholder="hitung fisik" aria-label="Fisik ${esc(k.n)}" style="max-width:120px"${mati}></td><td class="r"${k.selisih&&!k.bahan?' style="color:var(--red);font-weight:700"':''}>${k.selisih==null?'–':k.selisih<0?'('+angka(-k.selisih)+')':angka(k.selisih)}</td><td class="r">${rp(k.avg)}</td><td class="r">${rp(k.nilai)}</td></tr>`),'stack')}
+ ${lk?'':`<div class="acts" style="margin-top:12px"><button class="btn" type="submit">Simpan opname ${BLNL[m-1]}</button>${o?'<button class="btn o" type="button" data-sim="del-opname">Hapus opname '+BLNL[m-1]+'</button>':''}</div>`}<p class="hint">Isi jumlah barang yang dihitung di gudang. Selisihnya masuk ke HPP bulan ini, dan jumlah fisiknya menjadi stok awal bulan berikutnya.${K.some(k=>k.bahan)?' Untuk bahan, selisih adalah pemakaian produksi.':''}</p></form>${riwayat(m)}`+simNote2};
+/* bentuk lama (satu opname) diubah menjadi per bulan saat pertama kali disimpan */
+const simpan=(m,isi)=>{const B={};daftar().forEach(o=>{B[mon(o.tgl)]=o});if(isi)B[m]=isi;else delete B[m];SS().opname=Object.keys(B).length?B:null};
+const izin=m=>{if(terkunci(m)){toast(BLNL[m-1]+' sudah dikunci. Buka kuncinya dulu di Tutup buku');return false}return true};
+const lamaF=FORMS.opname;FORMS.opname=f=>{if(!f.elements.m)return lamaF(f);const m=+f.elements.m.value,tgl=f.elements.tgl.value,q={};if(!izin(m))return;
+ if(!(tgl>=SIM.D(m,1)&&tgl<=akhirBln(m))){toast('Tanggal opname harus di bulan '+BLNL[m-1]+' '+Y);return}if(kunci()&&tgl<=kunci()){toast('Tanggal itu sudah dikunci. Pakai tanggal sesudah '+fd(kunci()));return}
+ for(const b of BRG){const el=f.elements['op_'+b.n];if(!el)continue;if(el.validity&&el.validity.badInput||+el.value<0){toast('Jumlah fisik '+b.n+' belum benar');return}if(el.value!=='')q[b.n]=nv(el.value)}
+ const n=Object.keys(q).length,w=f.elements.wip&&f.elements.wip.value!==''?nv(f.elements.wip.value):null;if(!n&&w==null){toast('Isi minimal satu hitungan fisik');return}
+ simpan(m,{tgl,qty:q,...(w!=null?{wip:w}:{})});logAct('Stok opname '+BLNL[m-1],n+' barang per '+tgl);SIM.commit();toast('Opname '+BLNL[m-1]+' disimpan. HPP dan laba dihitung ulang');rerender()};
+const lamaH=ACT['del-opname'];ACT['del-opname']=(...a)=>{const f=document.querySelector('form[data-sf="opname"]');if(!f||!f.elements.m)return lamaH(...a);const m=+f.elements.m.value;if(!izin(m)||!window.__dua('Hapus stok opname '+BLNL[m-1]+'?'))return;simpan(m,null);logAct('Menghapus stok opname',BLNL[m-1]);SIM.commit();rerender()};
+V.addEventListener('change',e=>{if(e.target.id==='opBln'){ST.opM=+e.target.value;rerender()}});
+V.addEventListener('click',e=>{const b=e.target.closest('[data-op]');if(b){ST.opM=+b.dataset.op;rerender();scrollTo(0,0)}});
+document.getElementById('fBln').addEventListener('change',()=>{ST.opM=0},true);
+/* pengingat Beranda dan pemeriksaan tutup bulan */
+window.__opIngat=()=>{const m=ST.per;return !EM[m]||EM[m].fifo||['lengkap','kosong'].includes(status(kartuBln(m)))?'':'Stok opname '+BLNL[m-1]+(opBln(m)?' baru sebagian':' belum diisi')};
+window.__opTutup=m=>{const s=status(kartuBln(m)),o=opBln(m);return {ok:s==='lengkap'||s==='kosong'||m<12&&!daftar().length,info:o?'Stok opname '+fd(o.tgl)+(s==='sebagian'?', belum semua barang dihitung':''):s==='kosong'?'Tidak ada stok barang':m===12?'Akhir tahun wajib stok opname':'Opname '+BLNL[m-1]+' belum diisi, jadi persediaan memakai stok menurut buku '+rp(EM[m].akhir)}};
+const css=document.createElement('style');css.textContent='form[data-sf="opname"] h3 .p-ok{color:var(--green)}form[data-sf="opname"] h3 .p-warn{color:var(--orange)}form[data-sf="opname"] h3 .p-mute{color:var(--mute)}#opBln{background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:40px;padding:0 10px;color:var(--ink);font:inherit}#opRiwayat .pill{white-space:nowrap}';document.head.appendChild(css);
 })();
 
 /* ===== Persediaan bahan (manufaktur) =====

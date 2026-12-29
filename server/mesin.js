@@ -344,11 +344,11 @@ function engine(cut){
  ds.forEach(x=>{if(x.jenis==='Pembelian')x.lines.forEach(l=>{if(q[l.brg]){q[l.brg].beli+=+l.qty;q[l.brg].vb+=l.dpp+(S.setup.pkp===false?+l.ppn||0:0)}});if(x.jenis==='Penjualan')x.lines.forEach(l=>{if(q[l.brg])q[l.brg].jual+=+l.qty})});
  ds.forEach(x=>{if(x.retur)(x.retur.lines||[]).forEach(l=>{const o=q[l.brg];if(!o)return;if(x.retur.arah==='J')o.jual-=+l.qty;else{o.beli-=+l.qty;o.vb-=l.dpp+(S.setup.pkp===false?+l.ppn||0:0)}})});
  ds.forEach(x=>{if(x.mv)x.mv.forEach(m=>{const o=q[m.brg];if(!o)return;if(m.dir==='in'){o.beli+=m.qty;o.vb+=m.v}else o.jual+=m.qty})});
- const op=S.opname&&S.opname.tgl<=cut?S.opname:null;
+ const OPN=TahunBuku.daftarOpname(S).filter(o=>o.tgl<=cut),op=OPN[OPN.length-1]||null;/* mutasi satu barang sesudah tanggal t, termasuk retur dan pindah stok */const gerak=(n,t)=>ds.reduce((s,x)=>{if(x.tgl<=t)return s;const j=L=>(L||[]).reduce((a,l)=>l.brg===n?a+ +l.qty:a,0);if(x.jenis==='Pembelian')s+=j(x.lines);if(x.jenis==='Penjualan')s-=j(x.lines);if(x.retur)s+=(x.retur.arah==='J'?1:-1)*j(x.retur.lines);(x.mv||[]).forEach(m=>{if(m.brg===n)s+=(m.dir==='in'?1:-1)*m.qty});return s},0);
  let items;
  if(fifo){const F=fifoRun(ds,cut);items=BRG.map(b=>{const o=q[b.n];const L=F.lay[b.n]||[];const qty=L.reduce((a,t)=>a+t.q,0),nilai=R(L.reduce((a,t)=>a+t.q*t.c,0));return {n:b.n,sat:b.sat,awal:o.awal,beli:o.beli,jual:o.jual,qty:o.awal+o.beli-o.jual,avg:qty?nilai/qty:b.hb,nilai,fisik:null}})}
  else items=BRG.map(b=>{const o=q[b.n];let qty=o.awal+o.beli-o.jual;const avg=(o.awal+o.beli)?(o.awal*(b.hbA??b.hb)+o.vb)/(o.awal+o.beli):b.hb;let fisik=null;
-  if(op&&op.qty[b.n]!=null&&op.qty[b.n]!==''){const after=ds.filter(x=>x.tgl>op.tgl);const bi=after.filter(x=>x.jenis==='Pembelian').reduce((a,x)=>a+x.lines.filter(l=>l.brg===b.n).reduce((s,l)=>s+ +l.qty,0),0),ju=after.filter(x=>x.jenis==='Penjualan').reduce((a,x)=>a+x.lines.filter(l=>l.brg===b.n).reduce((s,l)=>s+ +l.qty,0),0);fisik=+op.qty[b.n];qty=fisik+bi-ju}
+  const oB=OPN.filter(o=>o.qty[b.n]!=null&&o.qty[b.n]!=='').pop();if(oB){fisik=+oB.qty[b.n];qty=fisik+gerak(b.n,oB.tgl)}
   return {n:b.n,sat:b.sat,awal:o.awal,beli:o.beli,jual:o.jual,vb:o.vb,qty,buku:o.awal+o.beli-o.jual,avg,nilai:R(qty*avg),fisik}});
  const {gol,prod}=fifo?{gol:[],prod:null}:tutupStok(cut,op,items,add,J,ds);
  const akhir=items.reduce((a,i)=>a+i.nilai,0);
