@@ -34,3 +34,18 @@ test('kata di judul kolom dan isi tidak terpotong di tengah', () => {
   const T = [...s.matchAll(/\((.*?)\) Tj/g)].flatMap(m => m[1].split(' '));
   ['Jangka', 'Pemanfaatan', 'pemanfaatan', 'Pengurangan', 'penghasilan', 'Penyusutan'].forEach(k => assert.ok(T.includes(k), k)); assert.ok(!T.includes('n') && !T.includes('a'));
 });
+
+test('laporan bersambung: beberapa tabel dan paragraf di halaman yang sama', () => {
+  const b = { usaha: 'CV Uji', judul: 'Laporan', periode: 'Maret' }, s = isi([{ ...b, bab: '1. Kesimpulan', teks: ['Tidak ada koreksi.'] }, lap({ ...b, sambung: 1, bab: '2. Hasil' }), { ...b, sambung: 1, bab: '3. Catatan', teks: ['kata '.repeat(3000)], ttd: { usaha: 'Disusun oleh', nama: 'Rina', jabatan: 'Konsultan' } }]);
+  assert.ok(+s.match(/\/Count (\d+)/)[1] > 1); assert.equal(s.split('(Maret)').length, 2);
+  const h1 = s.slice(0, s.indexOf('endstream')); for (const t of ['1. Kesimpulan', '2. Hasil', '1.500.000', '3. Catatan']) assert.ok(h1.includes('(' + t + ')'), t);
+  assert.ok(s.includes('(Disusun oleh)') && s.includes('(Rina)')); for (const m of s.matchAll(/Tf (-?[\d.]+) (-?[\d.]+) Td/g)) assert.ok(+m[2] >= 30, m[0]);
+});
+
+test('tanda tangan tidak sendirian: bagian penutup ikut pindah halaman', () => {
+  const b = { usaha: 'CV Uji', judul: 'Laporan', periode: 'Maret' };
+  for (let n = 30; n < 60; n++) {
+    const H = isi([lap({ ...b, baris: Array.from({ length: n }, (_, i) => ({ s: ['B' + i, i] })) }), { ...b, sambung: 1, bab: '2. Catatan', teks: ['Isi catatan.'], ttd: { usaha: 'Disusun oleh', nama: 'Rina', jabatan: '' } }]).split('endstream');
+    assert.ok(H.find(h => h.includes('(Rina)')).includes('(2. Catatan)'), 'baris ' + n);
+  }
+});

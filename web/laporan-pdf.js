@@ -1,6 +1,6 @@
 /* Laporan ke PDF tanpa pustaka luar, supaya angka klien tidak keluar dari browser. Layarnya di tools/addon-unduh.js.
    Satu laporan: {usaha, judul, periode, lebar, kolom:[{t, r, p}], baris:[{g, i, s:[..]}], ttd:{jabatan, nama}}
-   r: kolom angka, p: lebar pas isi (tanggal, kode). g: hd judul kelompok, sub subjumlah, tot jumlah, ket catatan. i: menjorok. */
+   r: kolom angka, p: lebar pas isi (tanggal, kode). sambung: diteruskan di halaman yang sama, bab: judul bagian, teks: paragraf sebelum tabel (kolom boleh tidak ada). g: hd judul kelompok, sub subjumlah, tot jumlah, ket catatan. i: menjorok. */
 ((root, make) => { if (typeof module === 'object' && module.exports) module.exports = make(); else root.LaporanPdf = make(); })(typeof self !== 'undefined' ? self : this, () => {
   'use strict';
   /* lebar huruf Helvetica dan Helvetica-Bold, karakter 32 sampai 126, per seribu ukuran huruf */
@@ -51,12 +51,11 @@
   }
 
   function buat(daftar) {
-    const hal = [];
+    const hal = []; let h, y;
     const esc = s => s.replace(/[\\()]/g, '\\$&');
     for (const R of daftar) {
-      const [PW, PH] = R.lebar ? [842, 595] : [595, 842], ruang = PW - 2 * TEPI, { z, lebar } = ukur(R, ruang), tg = z * 1.3;
+      const [PW, PH] = R.lebar ? [842, 595] : [595, 842], ruang = PW - 2 * TEPI, { z, lebar } = R.kolom ? ukur(R, ruang) : { z: 9, lebar: [] }, tg = z * 1.3;
       const x0 = lebar.map((_, c) => TEPI + lebar.slice(0, c).reduce((s, a) => s + a, 0)), nama = bersih(R.usaha), judul = bersih(R.judul);
-      let h, y;
       const tulis = (s, x, yy, u, b) => { if (s) h.isi.push(`BT /F${b ? 2 : 1} ${u} Tf ${x.toFixed(2)} ${yy.toFixed(2)} Td (${esc(s)}) Tj ET`); };
       const garis = (yy, t) => h.isi.push(`${t} w ${TEPI} ${yy.toFixed(2)} m ${PW - TEPI} ${yy.toFixed(2)} l S`);
       const tengah = (s, u, b) => potong(bersih(s), ruang, u, b).forEach(t => { tulis(t, (PW - lebarTeks(t, u, b)) / 2, y, u, b); y -= u * 1.35; });
@@ -73,9 +72,14 @@
         if (pertama) { tengah(R.usaha, 13, 1); tengah(R.judul, 11.5, 1); tengah(R.periode, 9.5, 0); y -= 8; }
         else { const t = nama + ' - ' + judul + ' (lanjutan)'; tulis(potong(t, ruang, 8.5, 0)[0], TEPI, y, 8.5, 0); y -= 12; }
       };
-      baru(true); kepala();
       const BAWAH = TEPI + 14;
-      R.baris.forEach((b, n) => {
+      if (!R.sambung || !h) baru(true); else y -= 12;
+      /* bagian penutup pindah halaman bersama tanda tangannya */
+      if (R.sambung && R.ttd && !R.kolom) { const t = 131 + (R.teks || []).reduce((n, s) => n + potong(teks(s), ruang, 9.5, 0).length * 13 + 3, 0); if (y - t < TEPI && t < PH - 2 * TEPI - 30) baru(false); }
+      if (R.bab) { if (y - 60 < BAWAH) baru(false); tulis(potong(bersih(R.bab), ruang, 11, 1)[0], TEPI, y - 9, 11, 1); y -= 17; }
+      (R.teks || []).forEach(s => { potong(teks(s), ruang, 9.5, 0).forEach(t => { if (y - 13 < BAWAH) baru(false); tulis(t, TEPI, y - 9, 9.5, 0); y -= 13; }); y -= 3; });
+      if (R.kolom) kepala();
+      (R.kolom ? R.baris : []).forEach((b, n) => {
         const tb = tebal(b.g), penuh = b.g === 'hd' || b.g === 'ket', S = penuh ? [potong(teks(b.s[0]), ruang - 2 * PAD, z, tb)] : R.kolom.map((_, c) => sel(b, c, tb));
         const t = Math.max(...S.map(s => s.length)) * tg + (b.g === 'hd' ? 6 : 2.5);
         /* judul kelompok tidak ditinggal sendirian di bawah halaman */
@@ -89,7 +93,7 @@
       if (R.ttd) {
         if (y - 114 < TEPI) baru(false);
         const x = PW - TEPI - 200, w = 200, T = (s, d, b) => { const p = potong(bersih(s), w, 9.5, b)[0]; tulis(p, x + (w - lebarTeks(p, 9.5, b)) / 2, y - d, 9.5, b); };
-        T('.........................., ..........................', 28, 0); T(R.usaha, 42, 1); T(R.ttd.nama || '(.......................................)', 100, 1); T(R.ttd.jabatan, 113, 0);
+        T('.........................., ..........................', 28, 0); T(R.ttd.usaha || R.usaha, 42, 1); T(R.ttd.nama || '(.......................................)', 100, 1); T(R.ttd.jabatan, 113, 0);
       }
     }
     hal.forEach((h, i) => { const t = `Halaman ${i + 1} dari ${hal.length}`; h.isi.push(`BT /F1 8 Tf ${(h.PW - TEPI - lebarTeks(t, 8, 0)).toFixed(2)} ${TEPI - 10} Td (${t}) Tj ET`); });

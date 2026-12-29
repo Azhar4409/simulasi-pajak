@@ -497,7 +497,7 @@ const bungaSetor=(wajib,due,ss,hari=HARI)=>{const KMK=PajakInti.tarifKMK(due).v;
 }
 /* koleksi aturan pajak tetap satu sumber: pajak.js */
 const rules = between(fs.readFileSync(path.join(ROOT, 'pajak.js'), 'utf8'), 'const ATURAN = [', '\n];').text;
-const addon = ['addon.js', 'addon-pajak.js', 'addon-bupot.js', 'addon-spt.js', 'addon-cocok.js', 'addon-sp2dk.js', 'addon-fiskal.js', 'addon-badan.js', 'addon-neraca.js', 'addon-coa.js', 'addon-bukuklien.js', 'addon-jenis.js', 'addon-opname.js', 'addon-bahan.js', 'addon-input.js', 'addon-rekap.js', 'addon-umur.js', 'addon-hakwajib.js', 'addon-monitor.js', 'addon-dokumen.js', 'addon-bacaspt.js', 'addon-formspt.js', 'addon-kkp.js', 'addon-kkpunduh.js', 'addon-sptbadan.js', 'addon-unduh.js'].map(name => fs.readFileSync(path.join(ROOT, 'tools', name), 'utf8')).join('\n');
+const addon = ['addon.js', 'addon-pajak.js', 'addon-bupot.js', 'addon-spt.js', 'addon-cocok.js', 'addon-sp2dk.js', 'addon-fiskal.js', 'addon-badan.js', 'addon-neraca.js', 'addon-coa.js', 'addon-bukuklien.js', 'addon-jenis.js', 'addon-opname.js', 'addon-bahan.js', 'addon-input.js', 'addon-rekap.js', 'addon-umur.js', 'addon-hakwajib.js', 'addon-monitor.js', 'addon-dokumen.js', 'addon-bacaspt.js', 'addon-formspt.js', 'addon-kkp.js', 'addon-kkpunduh.js', 'addon-lapklien.js', 'addon-sptbadan.js', 'addon-unduh.js'].map(name => fs.readFileSync(path.join(ROOT, 'tools', name), 'utf8')).join('\n');
 /* tahun yang ditulis di teks layar mengikuti tahun buku yang dibuka */
 app = yearText(app, [app.indexOf('function genSeed()'), app.indexOf('/* ====== pajak per masa dari buku')]);
 app = app.replace('/*ADDON*/', () => `window.ATURAN_PAJAK=[${rules}\n];\n${addon}`);

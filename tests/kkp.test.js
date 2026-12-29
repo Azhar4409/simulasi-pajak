@@ -73,3 +73,17 @@ test('PPh Badan: Induk lengkap, SPT ringkas, dan SPT yang belum ada', () => {
   assert.deepEqual(b.pkp, [90000, 10000]); assert.deepEqual(b.pph, [9900, 1100]); assert.deepEqual(b.laba, [null, null]); assert.deepEqual(b.kb, [null, null]); assert.deepEqual(b.dipotong, [null, null]);
   assert.ok(K.badan(null, P).every(x => x.spt === null && x.koreksi === null));
 });
+
+test('laporan klien: kalimat hasil, tugas, dan kesimpulan', () => {
+  assert.equal(K.hasilKlien({ spt: null }, null, 1000, 'Maret'), 'SPT belum ada');
+  assert.equal(K.hasilKlien({ spt: 1, koreksi: 500 }, null, 1000, 'Maret'), 'Sesuai. SPT Maret belum ada');
+  assert.equal(K.hasilKlien({ spt: 1, koreksi: 0 }, { koreksi: 5e6 }, 1000, ''), 'Pajak sama, dasar pengenaannya berbeda');
+  assert.equal(K.hasilKlien({ spt: 1, koreksi: -5e6 }, null, 1000, ''), 'Ada koreksi');
+  assert.match(K.tugasKlien({ jalur: 'setor', st: 'lewat', bayar: 5 }), /kekurangannya/); assert.match(K.tugasKlien({ jalur: 'lapor', st: 'lewat' }), /BPE/);
+  assert.match(K.tugasKlien({ jalur: 'lapor', st: 'telat', sanksi: 100000 }), /terlambat.*STP/); assert.equal(K.tugasKlien({ jalur: 'setor', st: 'tepat', sanksi: 0 }), ''); assert.equal(K.tugasKlien({ jalur: 'setor', st: 'nanti', sanksi: 0 }), '');
+  const x = { masa: 'Maret 2026', ada: true, belum: [], koreksi: 0 };
+  assert.match(K.simpulKlien(x)[0], /Tidak ada koreksi\. Angka SPT sesuai/); assert.match(K.simpulKlien({ ...x, ada: false })[0], /belum bisa disimpulkan/);
+  assert.match(K.simpulKlien({ ...x, koreksi: 2, buka: 1, putus: 1, lewat: 3, sanksi: '100.000' })[0], /Ada 2 koreksi: 1 masih kami periksa, 1 sedang diperbaiki\..*3 kewajiban.*Rp100\.000/);
+});
+
+test('bulan berurutan diringkas', () => { assert.deepEqual(K.rentang([5, 3, 4, 8, 10, 11]), [[3, 5], [8, 8], [10, 10], [11, 11]]); assert.deepEqual(K.rentang([]), []); });

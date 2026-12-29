@@ -106,6 +106,38 @@
     ].map(b => ({ ...b, koreksi: koreksi(b.spt, b.penelaah) }));
   }
 
-  root.Kkp = Object.freeze({ koreksi, ppn, jumlah, hasil, ekualisasi, pegawai, badan });
+  /* ---------- laporan untuk klien: kalimatnya saja ---------- */
+  /* p = baris pajak, d = baris DPP/bruto, belum = nama masa yang SPT-nya belum ada */
+  function hasilKlien(p, d, batas, belum) {
+    if (p.spt == null) return 'SPT belum ada';
+    const beda = b => b && b.koreksi != null && Math.abs(b.koreksi) > batas;
+    return (beda(p) ? 'Ada koreksi' : beda(d) ? 'Pajak sama, dasar pengenaannya berbeda' : 'Sesuai') + (belum ? '. SPT ' + belum + ' belum ada' : '');
+  }
+  /* [3,4,5,8] jadi [[3,5],[8,8]]; dua bulan berurutan tetap ditulis satu-satu */
+  function rentang(L) {
+    const O = [];
+    [...new Set(L)].sort((a, b) => a - b).forEach(m => { const z = O[O.length - 1]; if (z && z[1] === m - 1) z[1] = m; else O.push([m, m]); });
+    return O.flatMap(([a, b]) => (b - a === 1 ? [[a, a], [b, b]] : [[a, b]]));
+  }
+  /* yang perlu dilakukan klien untuk satu baris Monitoring; kosong = tidak ada */
+  function tugasKlien(r) {
+    const setor = r.jalur === 'setor';
+    if (r.st === 'hitung') return 'Kirim data pegawai supaya pajaknya bisa dihitung';
+    if (r.st === 'bukti') return 'Kirim bukti setornya (NTPN)';
+    if (r.st === 'lewat' || r.st === 'segera') return setor ? (r.bayar ? 'Setor kekurangannya, lalu kirim bukti setornya (NTPN)' : 'Setor, lalu kirim bukti setornya (NTPN)') : 'Lapor di Coretax. Kalau sudah, kirim bukti lapornya (BPE)';
+    return r.sanksi > 0 ? 'Sudah ' + (setor ? 'disetor' : 'dilapor') + (r.st === 'telat' ? ' terlambat' : '') + '. Sanksinya dibayar setelah ada STP' : '';
+  }
+  function simpulKlien(x) {
+    const L = ['Kami membandingkan pembukuan dengan SPT untuk masa ' + x.masa + '.'];
+    if (!x.ada && !x.koreksi) L.push('SPT-nya belum kami terima, jadi hasilnya belum bisa disimpulkan.');
+    else if (!x.koreksi) L.push(x.sebagian ? 'Dari SPT yang sudah ada, tidak ada koreksi.' : 'Tidak ada koreksi. Angka SPT sesuai dengan pembukuan.');
+    else L.push('Ada ' + x.koreksi + ' koreksi: ' + [[x.putus, 'masih kami periksa'], [x.buka, 'sedang diperbaiki'], [x.jelas, 'sudah dijelaskan dan tidak perlu dikoreksi'], [x.selesai, 'sudah selesai']].filter(a => a[0]).map(a => a.join(' ')).join(', ') + '.');
+    if (x.belum.length) L.push('Yang belum dilapor atau belum kami terima: ' + x.belum.join('; ') + '.');
+    if (x.lewat) L.push('Ada ' + x.lewat + ' kewajiban setor atau lapor yang sudah lewat batas waktu.');
+    if (x.sanksi) L.push('Perkiraan sanksi seluruhnya Rp' + x.sanksi + '.');
+    return [L.join(' ')];
+  }
+
+  root.Kkp = Object.freeze({ rentang, hasilKlien, tugasKlien, simpulKlien, koreksi, ppn, jumlah, hasil, ekualisasi, pegawai, badan });
   if (typeof module !== 'undefined') module.exports = root.Kkp;
 })(typeof window !== 'undefined' ? window : globalThis);
