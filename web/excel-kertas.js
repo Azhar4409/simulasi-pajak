@@ -96,6 +96,7 @@
       if ((a < 0 || b < 0) && /SPT$/.test(T.kepala[c - 2] || '') && /Penelaah$/.test(T.kepala[c - 1] || '')) { a = c - 2; b = c - 1; }
       if (a >= 0 && b >= 0) selisih.push([c, a, b]);
     });
+    const tanpa = T.kepala.indexOf('Masa tanpa SPT');   /* KKP gabungan: Koreksi = Penelaah - Masa tanpa SPT - SPT */
     const out = [{ sel: T.kepala.map(h => ({ v: h, g: 'kepala' })) }], num = x => x && typeof x.v === 'number', dekat = (a, b) => Math.abs(a - b) < 1.5;
     let grup = [];
     T.baris.forEach((b, i) => {
@@ -108,7 +109,10 @@
       while (L.length < K) L.push({ v: '', g: `teks${tebal}` });
       const jumlah = /^Jumlah\b/.test(String(L[0].v)) && grup.length;
       if (jumlah) L.forEach((x, c) => { if (num(x) && dekat(grup.reduce((s, z) => s + (num(z.L[c]) ? z.L[c].v : 0), 0), x.v)) x.f = `SUM(${kolom(c)}${grup[0].r}:${kolom(c)}${grup[grup.length - 1].r})`; });
-      selisih.forEach(([c, a, p]) => { if (num(L[c]) && num(L[a]) && num(L[p]) && dekat(L[p].v - L[a].v, L[c].v)) L[c].f = `${kolom(p)}${r}-${kolom(a)}${r}`; });
+      selisih.forEach(([c, a, p]) => {
+        const t = tanpa >= 0 && num(L[tanpa]) ? L[tanpa].v : 0;
+        if (num(L[c]) && num(L[a]) && num(L[p]) && dekat(L[p].v - t - L[a].v, L[c].v)) L[c].f = `${kolom(p)}${r}-${kolom(a)}${r}${t ? `-${kolom(tanpa)}${r}` : ''}`;
+      });
       grup = b.g ? [] : [...grup, { r, L }];
       out.push({ sel: L, gabung });
     });

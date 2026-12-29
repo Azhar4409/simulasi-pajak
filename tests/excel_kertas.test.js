@@ -31,3 +31,7 @@ test('kepala kolom yang melipat mendapat baris lebih tinggi, dan lembar pendek m
   const panjang = X.berkas([{ nama: 'A', lebar: [20], baris: Array.from({ length: 200 }, () => ({ sel: [{ v: 'x', g: 'teks' }] })) }])['xl/worksheets/sheet1.xml'];
   assert.match(panjang, /fitToHeight="0"/);
 });
+test('tabel: KKP gabungan, Koreksi dikurangi juga dengan masa yang SPT-nya belum ada', () => {
+  const R = X.tabel({ kepala: ['Uraian', 'SPT', 'Penelaah', 'Masa tanpa SPT', 'Koreksi'], baris: [{ g: '', sel: [t('DPP'), a(100), a(170), a(50), a(20)] }, { g: '', sel: [t('PPN'), a(100), a(120), a(0), a(20)] }] }, 1);
+  assert.equal(R[1].sel[4].f, 'C2-B2-D2'); assert.equal(R[2].sel[4].f, 'C3-B3');
+});

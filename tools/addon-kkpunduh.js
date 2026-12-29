@@ -14,7 +14,7 @@ function sel(c){const v=rapi(c.textContent),n=c.colSpan||1,r=c.classList.contain
  if(d)return {v:Math.round(Date.UTC(+d[3],d[2]-1,+d[1])/864e5)+25569,k:'tanggal',n};
  if(/^\d+(,\d+)?%$/.test(v))return {v:Math.round(Number(v.slice(0,-1).replace(',','.'))*1e4)/1e6,k:'persen',n};
  return {v:v==='–'?'':v,k:r&&(v==='–'||!v)?'angka':'teks',n}}
-const bacaTabel=T=>({kepala:[...T.querySelectorAll('thead th')].map(h=>rapi(h.textContent)),baris:[...T.querySelectorAll('tbody tr')].map(tr=>({g:T.closest('#kkTahun')?'':tr.classList.contains('kkG')?'hd':['hd','sub','tot'].find(g=>tr.classList.contains(g))||'',sel:[...tr.cells].map(sel)}))});
+const bacaTabel=T=>({kepala:[...T.querySelectorAll('thead th')].map(h=>rapi(h.textContent)),baris:[...T.querySelectorAll('tbody tr')].map(tr=>({g:T.closest('#kkTahun')?tr.classList.contains('tot')?'tot':'':tr.classList.contains('kkG')?'hd':['hd','sub','tot'].find(g=>tr.classList.contains(g))||'',sel:[...tr.cells].map(sel)}))});
 
 function lembar(nama,html,periode,pilih){const D=baca(html),s=SS().setup,B=[],kosong=()=>B.push({sel:[]}),satu=(v,g)=>B.push({sel:[{v,g}],penuh:1}),pasangan=(a,b)=>B.push({sel:[{v:a,g:'label'},{v:b,g:'ket'}],nilai:1});let K=4;
  satu(s.nama||'Perusahaan','judul');satu(rapi((D.querySelector('h1')||{textContent:nama}).textContent)+', '+periode,'sub');
@@ -27,14 +27,15 @@ function lembar(nama,html,periode,pilih){const D=baca(html),s=SS().setup,B=[],ko
  const lebar=Array.from({length:K},(_,c)=>{let w=c?13:20;B.forEach(b=>{const x=b.sel[c];if(!x||b.penuh||b.nilai||b.gabung&&c>=b.gabung[0]&&c<=b.gabung[1]||x.v==null)return;const n=typeof x.v==='number'?/^(tanggal|persen)$/.test(x.g)?11:Math.round(Math.abs(x.v)).toLocaleString('id-ID').length+4:x.g==='kepala'?Math.max(...x.v.split(' ').map(t=>t.length))+3:Math.max(...String(x.v).split('\n').map(t=>t.length))*1.05+2;w=Math.max(w,Math.min(c?32:44,Math.ceil(n)))});return w});
  B.forEach(b=>{if(b.penuh)b.gabung=[0,K-1];if(b.nilai)b.gabung=[1,K-1]});return {nama,lebar,baris:B}}
 
-/* m = nomor masa, atau 0 untuk setahun. Pilihan di layar dikembalikan seperti semula */
+/* m = nomor masa, atau 0 untuk gabungan (Januari s.d. masa yang dipilih; di halaman PPh Badan s.d. bulan terakhir). Pilihan di layar dikembalikan seperti semula */
+const akhir=()=>{const s=document.getElementById('kkMasa');return s&&/^sd/.test(s.value)?+s.value.slice(2):ST.per},teksG=()=>{const a=Math.min(SIM.masaPertama(),ST.per);return 'Masa '+(a<akhir()?BLNL[a-1]+' s.d. ':'')+BLNL[akhir()-1]+' '+Y};
 function susun(m){const dulu=['km','kkT','kkS'].map(k=>[k,ST[k]]),L=[],H=HAL.filter(h=>h[0]!=='kkp-ppn'||pkp());
- try{ST.kkS=1;ST.kkT=m?0:1;if(m)ST.km=m;const per=m?'Masa '+BLNL[m-1]+' '+Y:'Tahun '+Y;L.push(lembar('Ringkasan',PG['kkp-semua'](),per));
-  H.forEach(([k,n])=>L.push(lembar(n,PG[k](),per,m?null:'#kkTahun')));if(!m)L.push(lembar('PPh Badan',PG['kkp-badan'](),per))}
+ try{ST.kkS=1;ST.kkT=m?0:akhir();if(m)ST.km=m;const per=m?'Masa '+BLNL[m-1]+' '+Y:teksG();L.push(lembar('Ringkasan',PG['kkp-semua'](),per));
+  H.forEach(([k,n])=>L.push(lembar(n,PG[k](),per)));if(!m&&akhir()===ST.per)L.push(lembar('PPh Badan',PG['kkp-badan'](),per))}
  finally{dulu.forEach(([k,v])=>{if(v===undefined)delete ST[k];else ST[k]=v})}return L}
-const masaKini=()=>{const s=document.getElementById('kkMasa');return s&&s.value!=='th'?+s.value:0};
+const masaKini=()=>{const s=document.getElementById('kkMasa');return s&&/^\d/.test(s.value)?+s.value:0};
 async function unduh(b){const m=masaKini(),t=b.textContent;b.disabled=true;b.textContent='Menyiapkan…';
- try{const nama=['KKP',SS().setup.nama||'',m?BLNL[m-1]+' '+Y:'Tahun '+Y].join(' ').replace(/[^\w.-]+/g,' ').trim();await window.__glPetak.saveFile(nama+'.xlsx',X.buat(susun(m)),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}
+ try{const nama=['KKP',SS().setup.nama||'',m?BLNL[m-1]+' '+Y:teksG().replace('Masa ','')].join(' ').replace(/[^\w.-]+/g,' ').trim();await window.__glPetak.saveFile(nama+'.xlsx',X.buat(susun(m)),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}
  catch(e){toast('Excel gagal: '+e.message)}finally{b.disabled=false;b.textContent=t}}
 ['kkp','kkp-semua',...HAL.map(h=>h[0]),'kkp-badan'].forEach(k=>{const lama=PG[k];PG[k]=()=>lama().replace(/^(<div class="ph"><div>[\s\S]*?<\/div>)(<div class="acts">)?/,(_,a,b)=>a+'<div class="acts"><button type="button" class="btn o" data-kku>'+(k==='kkp-badan'?'Unduh KKP setahun':'Unduh KKP (Excel)')+'</button>'+(b?'':'</div>'))});
 V.addEventListener('click',e=>{const b=e.target.closest('[data-kku]');if(b)unduh(b)});
