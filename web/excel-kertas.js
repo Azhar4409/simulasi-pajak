@@ -1,14 +1,15 @@
 /* Penulis berkas Excel untuk kertas kerja: garis tabel, huruf tebal, format angka, dan rumus.
    Tidak memakai pustaka luar dan tidak menyentuh layar.
    lembar = [{nama, lebar: [jumlah huruf per kolom], baris: [{sel: [null | {v, f, g}], gabung: [kolom awal, kolom akhir]}]}]
+   satukan = [alamat sel gabungan], beku = {c, r} kolom dan baris yang tetap terlihat, saring = alamat tombol saring.
    v = teks atau angka, f = rumus tanpa tanda sama dengan, g = nama gaya di GAYA. */
 (root => {
   'use strict';
   const HURUF = ['<font><sz val="10"/><name val="Arial"/></font>', '<font><b/><sz val="10"/><name val="Arial"/></font>', '<font><b/><sz val="14"/><name val="Arial"/></font>', '<font><i/><sz val="9"/><color rgb="FF666666"/><name val="Arial"/></font>', '<font><b/><sz val="11"/><name val="Arial"/></font>'];
-  const ISI = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>', ...['FFD9E2F3', 'FFF2F2F2'].map(w => `<fill><patternFill patternType="solid"><fgColor rgb="${w}"/></patternFill></fill>`)];
+  const ISI = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>', ...['FFD9E2F3', 'FFF2F2F2', 'FFFFFFCC'].map(w => `<fill><patternFill patternType="solid"><fgColor rgb="${w}"/></patternFill></fill>`)];
   const FMT = { angka: 164, tanggal: 165, persen: 166 };
   /* nama: [huruf, isi, garis, format, rata] */
-  const GAYA = { biasa: [0, 0, 0, 0, ''], judul: [2, 0, 0, 0, 'judul'], sub: [4, 0, 0, 0, 'judul'], ket: [3, 0, 0, 0, 'teks'], label: [1, 0, 0, 0, ''], kepala: [1, 2, 1, 0, 'kepala'], teks: [0, 0, 1, 0, 'teks'], angka: [0, 0, 1, FMT.angka, ''], tanggal: [0, 0, 1, FMT.tanggal, 'kiri'], persen: [0, 0, 1, FMT.persen, 'kiri'], teksT: [1, 3, 1, 0, 'teks'], angkaT: [1, 3, 1, FMT.angka, ''], tandatangan: [0, 0, 2, 0, ''] };
+  const GAYA = { biasa: [0, 0, 0, 0, ''], kepalaG: [1, 4, 1, 0, 'kepala'], glT: [0, 0, 1, 0, ''], ket1: [3, 0, 0, 0, ''], judul: [2, 0, 0, 0, 'judul'], sub: [4, 0, 0, 0, 'judul'], ket: [3, 0, 0, 0, 'teks'], label: [1, 0, 0, 0, ''], kepala: [1, 2, 1, 0, 'kepala'], teks: [0, 0, 1, 0, 'teks'], angka: [0, 0, 1, FMT.angka, ''], tanggal: [0, 0, 1, FMT.tanggal, 'kiri'], persen: [0, 0, 1, FMT.persen, 'kiri'], teksT: [1, 3, 1, 0, 'teks'], angkaT: [1, 3, 1, FMT.angka, ''], tandatangan: [0, 0, 2, 0, ''] };
   const RATA = { '': '<alignment vertical="top"/>', judul: '<alignment vertical="center"/>', teks: '<alignment vertical="top" wrapText="1"/>', kiri: '<alignment horizontal="left" vertical="top"/>', kepala: '<alignment horizontal="center" vertical="center" wrapText="1"/>' };
   const NOMOR = Object.fromEntries(Object.keys(GAYA).map((k, i) => [k, i]));
   const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -43,11 +44,11 @@
     return T.reduce((s, x) => s + x, 0) * skala <= h * 1.35;
   }
   function lembar(L) {
-    const G = [], T = L.baris.map(b => tinggi(b, L.lebar)), isi = L.baris.map((b, i) => {
+    const G = [...(L.satukan || [])], bk = L.beku, T = L.baris.map(b => tinggi(b, L.lebar)), isi = L.baris.map((b, i) => {
       if (b.gabung && b.gabung[1] > b.gabung[0]) G.push(`${kolom(b.gabung[0])}${i + 1}:${kolom(b.gabung[1])}${i + 1}`);
       return `<row r="${i + 1}" ht="${T[i]}" customHeight="1">${b.sel.map((x, c) => sel(x, i + 1, c)).join('')}</row>`;
     }).join('');
-    return `${XML}<worksheet xmlns="${NS}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${L.lebar.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${isi}</sheetData>${G.length ? `<mergeCells count="${G.length}">${G.map(g => `<mergeCell ref="${g}"/>`).join('')}</mergeCells>` : ''}<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${rebah(L) ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="${muat(L, T) ? 1 : 0}"/></worksheet>`;
+    return `${XML}<worksheet xmlns="${NS}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0" workbookViewId="0"${bk ? `><pane xSplit="${bk.c}" ySplit="${bk.r}" topLeftCell="${kolom(bk.c)}${bk.r + 1}" activePane="bottomRight" state="frozen"/></sheetView>` : '/>'}</sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${L.lebar.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${isi}</sheetData>${L.saring ? `<autoFilter ref="${L.saring}"/>` : ''}${G.length ? `<mergeCells count="${G.length}">${G.map(g => `<mergeCell ref="${g}"/>`).join('')}</mergeCells>` : ''}<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${rebah(L) ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="${muat(L, T) ? 1 : 0}"/></worksheet>`;
   }
   /* nama lembar: paling panjang 31 huruf, tanpa tanda yang dilarang Excel, dan tidak kembar */
   function namaLembar(L) {
@@ -69,13 +70,13 @@
   const TABEL = Uint32Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
   const crc = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = TABEL[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
   /* zip tanpa pemampatan */
-  function zip(F) {
+  function zip(F, padat = {}) {
     const enc = new TextEncoder(), out = [], pusat = []; let pos = 0;
     const angka = (...P) => { const b = new Uint8Array(P.reduce((s, p) => s + p[1], 0)), d = new DataView(b.buffer); let i = 0; P.forEach(([v, n]) => { n === 4 ? d.setUint32(i, v, true) : d.setUint16(i, v, true); i += n; }); return b; };
     const taruh = b => { out.push(b); pos += b.length; };
     Object.entries(F).forEach(([n, t]) => {
-      const nm = enc.encode(n), d = enc.encode(t), c = crc(d), umum = [[20, 2], [0x800, 2], [0, 2], [0, 2], [0x21, 2], [c, 4], [d.length, 4], [d.length, 4], [nm.length, 2], [0, 2]], awal = pos;
-      taruh(angka([0x04034b50, 4], ...umum)); taruh(nm); taruh(d);
+      const nm = enc.encode(n), d = enc.encode(t), c = crc(d), p = padat[n] || d, umum = [[20, 2], [0x800, 2], [padat[n] ? 8 : 0, 2], [0, 2], [0x21, 2], [c, 4], [p.length, 4], [d.length, 4], [nm.length, 2], [0, 2]], awal = pos;
+      taruh(angka([0x04034b50, 4], ...umum)); taruh(nm); taruh(p);
       pusat.push(angka([0x02014b50, 4], [20, 2], ...umum, [0, 2], [0, 2], [0, 2], [0, 4], [awal, 4]), nm);
     });
     const mulai = pos; pusat.forEach(taruh);
@@ -83,6 +84,12 @@
     const semua = new Uint8Array(pos); let i = 0; out.forEach(b => { semua.set(b, i); i += b.length; }); return semua;
   }
   const buat = L => zip(berkas(L));
+  /* sama dengan buat, tetapi dimampatkan browser. Untuk lembar yang ribuan baris */
+  const buatPadat = async L => {
+    const F = berkas(L), P = {};
+    if (typeof CompressionStream !== 'undefined') for (const n of Object.keys(F)) P[n] = new Uint8Array(await new Response(new Blob([F[n]]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+    return zip(F, P);
+  };
 
   /* ---------- satu tabel layar menjadi baris Excel ----------
      T = {kepala: [teks], baris: [{g: ''|'hd'|'sub'|'tot', sel: [{v, k: 'angka'|'tanggal'|'persen'|'teks', n: jumlah kolom}]}]}, mulai = nomor baris Excel untuk kepala tabel.
@@ -119,6 +126,6 @@
     return out;
   }
 
-  root.ExcelKertas = Object.freeze({ buat, berkas, zip, tabel, kolom, namaLembar, GAYA: Object.keys(GAYA) });
+  root.ExcelKertas = Object.freeze({ buat, buatPadat, berkas, zip, tabel, kolom, namaLembar, GAYA: Object.keys(GAYA) });
   if (typeof module !== 'undefined') module.exports = root.ExcelKertas;
 })(typeof window !== 'undefined' ? window : globalThis);

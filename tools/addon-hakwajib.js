@@ -252,7 +252,7 @@ window.__hkSusun=()=>{hitung(masa());return HK};
    PPh 25 dan PPh final tidak ikut karena kedua layar itu sudah menghitungnya sendiri per masa */
 window.__hkMasa=(dari,sampai)=>{const H=semua(),bl=r=>r.bln||mon(r.tgl),di=r=>bl(r)>=dari&&bl(r)<=sampai,P=HW.perMasa(H.rows.filter(r=>!r.masa),H.lepas,bl);
  const K=[0],a=(SS().setup.saPajak||{}).ppnLb;for(let m=1;m<=12;m++)K[m]=TX.ppnK[m]+((P['PPN keluaran']||[])[m]||{belum:0}).belum;const B=HW.kurangBayar(K,TX.ppnM,a),B0=HW.kurangBayar(TX.ppnK,TX.ppnM,a);
- return {ambil:(pj,m)=>(P[pj]||[])[m]||{n:0,seh:0,dij:0,belum:0,kosong:0},jenis:Object.keys(P),ppnSetor:m=>B[m]-B0[m],rows:H.rows.filter(r=>r.st==='pasti'&&!r.masa&&di(r)),tanya:H.rows.filter(r=>r.st==='tanya'&&di(r)).length}};
+ return {ambil:(pj,m)=>(P[pj]||[])[m]||{n:0,seh:0,dij:0,belum:0,kosong:0},jenis:Object.keys(P),ppnSetor:m=>B[m]-B0[m],rows:H.rows.filter(r=>r.st==='pasti'&&!r.masa&&di(r)),tanya:H.rows.filter(r=>r.st==='tanya'&&di(r)).length,seluruh:H.rows.filter(r=>!r.masa&&di(r))}};
 window.__hkCatatan=n=>n?`<p class="note" style="margin:12px 0 0">${n} transaksi belum teridentifikasi pajaknya, jadi belum ikut dihitung di sini. <a href="#hk-belum" data-hkb="|">Buka Belum teridentifikasi</a></p>`:'';
 /* tautan dari layar lain: membuka masa dan jenis pajak yang dimaksud */
 V.addEventListener('click',e=>{const b=e.target.closest('[data-hkb]');if(!b)return;const [pj,m]=b.dataset.hkb.split('|');if(+m){ST.hkT=0;ST.km=+m}else ST.hkT=1;ST.hkF={};if(b.tagName!=='A')location.hash=jenisHal(pj)},true);
