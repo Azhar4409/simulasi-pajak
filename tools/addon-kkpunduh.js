@@ -29,15 +29,15 @@ function lembar(nama,html,periode,pilih){const D=baca(html),s=SS().setup,B=[],ko
 
 /* m = nomor masa, atau 0 untuk gabungan (Januari s.d. masa yang dipilih; di halaman PPh Badan s.d. bulan terakhir). Pilihan di layar dikembalikan seperti semula */
 const akhir=()=>{const s=document.getElementById('kkMasa');return s&&/^sd/.test(s.value)?+s.value.slice(2):ST.per},teksG=()=>{const a=Math.min(SIM.masaPertama(),ST.per);return 'Masa '+(a<akhir()?BLNL[a-1]+' s.d. ':'')+BLNL[akhir()-1]+' '+Y};
-function susun(m){const dulu=['km','kkT','kkS'].map(k=>[k,ST[k]]),L=[],H=HAL.filter(h=>h[0]!=='kkp-ppn'||pkp());
- try{ST.kkS=1;ST.kkT=m?0:akhir();if(m)ST.km=m;const per=m?'Masa '+BLNL[m-1]+' '+Y:teksG();L.push(lembar('Ringkasan',PG['kkp-semua'](),per));
+function susun(m){const dulu=['km','kkT','kkS','kkX'].map(k=>[k,ST[k]]),L=[],H=HAL.filter(h=>h[0]!=='kkp-ppn'||pkp());
+ try{ST.kkS=1;ST.kkX=1;ST.kkT=m?0:akhir();if(m)ST.km=m;const per=m?'Masa '+BLNL[m-1]+' '+Y:teksG();L.push(lembar('Ringkasan',PG['kkp-semua'](),per));
   H.forEach(([k,n])=>L.push(lembar(n,PG[k](),per)));if(!m&&akhir()===ST.per)L.push(lembar('PPh Badan',PG['kkp-badan'](),per))}
  finally{dulu.forEach(([k,v])=>{if(v===undefined)delete ST[k];else ST[k]=v})}return L}
 const masaKini=()=>{const s=document.getElementById('kkMasa');return s&&/^\d/.test(s.value)?+s.value:0};
 async function unduh(b){const m=masaKini(),t=b.textContent;b.disabled=true;b.textContent='Menyiapkan…';
  try{const nama=['KKP',SS().setup.nama||'',m?BLNL[m-1]+' '+Y:teksG().replace('Masa ','')].join(' ').replace(/[^\w.-]+/g,' ').trim();await window.__glPetak.saveFile(nama+'.xlsx',X.buat(susun(m)),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}
  catch(e){toast('Excel gagal: '+e.message)}finally{b.disabled=false;b.textContent=t}}
-['kkp','kkp-semua',...HAL.map(h=>h[0]),'kkp-badan'].forEach(k=>{const lama=PG[k];PG[k]=()=>lama().replace(/^(<div class="ph"><div>[\s\S]*?<\/div>)(<div class="acts">)?/,(_,a,b)=>a+'<div class="acts"><button type="button" class="btn o" data-kku>'+(k==='kkp-badan'?'Unduh KKP setahun':'Unduh KKP (Excel)')+'</button>'+(b?'':'</div>'))});
+['buku-vs-coretax','kkp-semua',...HAL.map(h=>h[0]),'kkp-badan'].forEach(k=>{const lama=PG[k];PG[k]=()=>lama().replace(/^(<div class="ph"><div>[\s\S]*?<\/div>)(<div class="acts">)?/,(_,a,b)=>a+'<div class="acts"><button type="button" class="btn o" data-kku>'+(k==='kkp-badan'?'Unduh KKP setahun':'Unduh KKP (Excel)')+'</button>'+(b?'':'</div>'))});
 V.addEventListener('click',e=>{const b=e.target.closest('[data-kku]');if(b)unduh(b)});
 window.__kkpExcel=susun;
 })();

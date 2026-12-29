@@ -378,6 +378,19 @@ const due20=m=>D(m+1,20)`],
   ["PPh 29: aktivitas", "txt:`Setor ${s.pajak} ${s.masa?", "txt:`Setor ${s.pajak} ${s.pajak==='PPh 29'?'tahun '+TAHUN.lalu:s.masa?"],
   /* setoran yang sama bisa sudah masuk lewat PDF bukti setor atau form, dengan keterangan yang berbeda */
   ["Unggah Excel: setoran yang NTPN-nya sudah dicatat","const L=M.get(sidik(g.x,nilaiDok(g.x)));","const nt=x=>String(x.ntpn||'').toUpperCase().replace(/\\s/g,'');if(g.x.sub==='Bayar pajak'&&nt(g.x)){const sm=x=>x.sub==='Bayar pajak'&&x.pajak===g.x.pajak&&nt(x)===nt(g.x),d=SS().docs.some(sm);if(d||SS().drafts.some(sm)){g.ada=true;g.dibuku=d;return}}const L=M.get(sidik(g.x,nilaiDok(g.x)));"],
+  /* Uji kewajiban digabung ke KKP: kunci menunya tetap buku-vs-coretax, isinya digambar addon-kkp.js */
+  ['kkp 1: langkah', "['4','Uji kewajiban','buku-vs-coretax']", "['4','KKP','buku-vs-coretax']"],
+  ['kkp 2: alur', "['4','Uji kewajiban perpajakan','sesudah lapor'", "['4','KKP (kertas kerja pajak)','sesudah lapor'"],
+  ['kkp 3: alur, tautan', "[['buku-vs-coretax','Buku vs Coretax'],['sp2dk','Potensi SP2DK']]", "[['buku-vs-coretax','KKP'],['sp2dk','Potensi SP2DK']]"],
+  ['kkp 4: cara kerja', "['4. Uji kewajiban perpajakan','Buku vs Coretax: sama, beda, dijelaskan'", "['4. KKP (kertas kerja pajak)','Buku vs Coretax: sama, beda, dijelaskan'"],
+  ['kkp 5: menu', "['buku-vs-coretax','Uji kewajiban perpajakan','scale',[['buku-vs-coretax','Buku vs Coretax']", "['buku-vs-coretax','KKP (kertas kerja pajak)','list',[['buku-vs-coretax','Ringkasan']"],
+  ['kkp 6: pencarian', "'Uji kewajiban perpajakan: buku vs Coretax','scale','baru'", "'KKP (kertas kerja pajak): uji kewajiban, buku vs Coretax','list','baru'"],
+  ['kkp 7: kembali', 'Kembali ke <a href="#buku-vs-coretax">Uji kewajiban perpajakan</a>', 'Kembali ke <a href="#buku-vs-coretax">KKP</a>'],
+  ['kkp 8: penjelasan dokumen', "di menu Uji kewajiban perpajakan.", "di menu KKP."],
+  ['kkp 9: lanjut', '>5. Buku vs Coretax</a>', '>KKP</a>'],
+  ['kkp 10: lanjut', '>C. Buku vs Coretax</a>', '>KKP</a>'],
+  ['kkp 11: bupot', "Uji kewajiban perpajakan › Bupot pelanggan", "KKP › Bupot pelanggan"],
+  ['kkp 12: telusuri', "ST.kmc=+m;ST.bvc=k;if(location.hash!=='#buku-vs-coretax')location.hash='buku-vs-coretax';else rerender()", "window.__telusur(+m,k)"],
   ['pintu untuk jembatan', 'window.ST=ST;route();', 'window.ST=ST;window.__ui={toast:t=>toast(t),rerender:()=>rerender()};\n/*ADDON*/\nSIM.segarTahun();route();']
 ];
 
